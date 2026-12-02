@@ -1,0 +1,45 @@
+# ---- 真实用户数据：不得入库 ----
+# CS2 demo 及其压缩包
+*.dem
+*.dem.gz
+*.dem.bz2
+*.dem.zst
+# 用户上传与本地数据目录
+/uploads/
+/data/
+# demo 解析产物
+*.parquet
+
+# ---- 依赖与缓存 ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---- 构建程序与构建结果 ----
+build/
+dist/
+out/
+*.egg-info/
+
+# ---- 临时文件 ----
+tmp/
+*.tmp
+*.log
+
+# ---- 环境与密钥 ----
+.env
+.env.*
+!.env.example
+
+# ---- 编辑器与系统 ----
+.DS_Store
+.idea/
+.vscode/
