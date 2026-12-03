@@ -7,7 +7,7 @@ export const cn = createCn({
       'font-size': [
         {
           text: [
-            'label', 'aux', 'body', 'point', 'lead', 'card', 'num', 'section',
+            'label-sm', 'label', 'aux', 'body', 'point', 'lead', 'card', 'num', 'section',
             'summary', 'intro', 'hero-zh', 'hero-en', 'map', 'map-site',
           ],
         },

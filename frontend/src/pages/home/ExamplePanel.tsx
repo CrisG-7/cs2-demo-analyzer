@@ -29,8 +29,8 @@ export function ExamplePanel({
   return (
     <Card className={className}>
       <div className="mb-3 flex justify-between gap-3">
-        <SectionLabel>{t(label)}</SectionLabel>
-        <SectionLabel>{t('common.example')}</SectionLabel>
+        <SectionLabel variant="intro">{t(label)}</SectionLabel>
+        <SectionLabel variant="intro">{t('common.example')}</SectionLabel>
       </div>
       <Heading id={titleId} className={cn('mb-3 font-display text-section leading-[1.2] font-semibold', titleClassName)}>
         {t(title)}

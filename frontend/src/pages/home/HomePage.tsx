@@ -37,7 +37,7 @@ function Hero() {
       </svg>
       <div className="page-container relative flex flex-wrap items-center gap-x-12 gap-y-10 py-[clamp(40px,5.6vw,72px)]">
         <div className="min-w-0 flex-[1_1_320px]">
-          <SectionLabel className="text-accent">{t('home.hero.label')}</SectionLabel>
+          <SectionLabel variant="intro" className="text-accent">{t('home.hero.label')}</SectionLabel>
           <h1 className="mt-4 mb-6 font-cjk text-hero-zh leading-[1.1] font-semibold en:font-display en:text-hero-en en:leading-[0.95] en:font-bold en:uppercase">
             <span className="block">{t('home.hero.titleLine1')}</span>
             <span className="block text-accent">{t('home.hero.titleLine2')}</span>
@@ -131,7 +131,7 @@ function PositionsPanel() {
 
 function ColumnName({ name }: { name: string }) {
   const { t } = useTranslation()
-  return <SectionLabel className="-mt-1 mb-1.5 text-right">{t(name)}</SectionLabel>
+  return <SectionLabel variant="intro" className="-mt-1 mb-1.5 text-right">{t(name)}</SectionLabel>
 }
 
 function EconomyPanel() {
@@ -146,7 +146,7 @@ function EconomyPanel() {
               {t(text)}
               <RoundTags {...rounds} />
             </div>
-            <BuyTag buy={buy} />
+            <BuyTag buy={buy} variant="intro" />
             <span className={RESULT_CLASS}>{result}</span>
           </li>
         ))}

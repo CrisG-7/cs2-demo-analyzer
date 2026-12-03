@@ -21,7 +21,11 @@
   --font-cjk: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
   --font-mono: 'JetBrains Mono', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', monospace;
 
+  /* 英文标签的字距。 */
+  --tracking-label: 0.14em;
+
   /* 字号。新增名称时，同步登记到 lib/utils.ts。 */
+  --text-label-sm: 11px;
   --text-label: 12px;
   --text-aux: 13px;
   --text-body: 14px;
