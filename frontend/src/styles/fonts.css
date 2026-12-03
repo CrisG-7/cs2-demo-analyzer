@@ -1,0 +1,25 @@
+/* 字体自行托管，只包含页面用到的字重；许可文件在 assets/fonts/OFL-*.txt。中文用系统黑体。 */
+@font-face {
+  font-family: 'Saira Condensed';
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/saira-condensed-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Saira Condensed';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/saira-condensed-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/inter-tight-latin-400-normal.woff2') format('woff2');
+}
