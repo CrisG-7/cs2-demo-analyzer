@@ -1,0 +1,29 @@
+/* 颜色令牌：取值以 docs/facts/design.md 第 2 节为准，页面里不直接写色值。 */
+:root {
+  /* 基础色 */
+  --bg: #09090b;
+  --bg-hero: #0b0b0e;
+  --panel: #0f0f12;
+  --raised: #18181b;
+  --border: #27272a;
+  --border-strong: #3f3f46;
+  --text: #fafafa;
+  --text-2: #a1a1aa;
+  --text-3: #8b8b94;
+  --text-dim: #71717a;
+
+  /* 主色 */
+  --accent: #cbbe8c;
+  --accent-hover: #e3d9ae;
+  --on-accent: #09090b;
+
+  /* 语义色 */
+  --ct: #5b9bf0;
+  --t: #f0913a;
+  --buy-full: #4ade80;
+  --buy-force: #a78bfa;
+  --buy-eco: #a1a1aa;
+  --success: #4ade80;
+  --danger: #f87171;
+  --warning: #facc15;
+}
