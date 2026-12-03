@@ -1,0 +1,65 @@
+{
+  "app": {
+    "name": "CS2 DEMO 分析"
+  },
+  "language": {
+    "group": "语言",
+    "zhShort": "中",
+    "zhName": "中文",
+    "enShort": "EN",
+    "enName": "English"
+  },
+  "common": {
+    "example": "示例"
+  },
+  "buy": {
+    "full": "全起",
+    "force": "强起",
+    "eco": "eco"
+  },
+  "home": {
+    "hero": {
+      "label": "[ CS2 赛前对手分析 ]",
+      "titleLine1": "未开局",
+      "titleLine2": "先知彼",
+      "description": "上传对手的 demo，开赛前看清他们怎么起枪、守哪里、走哪条路。",
+      "uploadStatus": "demo 上传功能开发中"
+    },
+    "summary": {
+      "label": "[ AI 要点摘要 ]",
+      "title": "怎么打这个对手",
+      "point1": "两次输掉手枪局，下一回合都强起。",
+      "point2": "T 方 12 回合里有 7 次打 B 点。",
+      "point3": "CT 方 12 回合里有 9 次只留一人守 A 点。"
+    },
+    "evidence": {
+      "title": "每条结论都带回合号",
+      "note": "进游戏就能核对"
+    },
+    "positions": {
+      "label": "[ 站位与路线 ]",
+      "title": "守哪里，走哪条路",
+      "legendCt": "CT 默认站位",
+      "legendT": "T 进攻路线",
+      "legendCount": "×7 = 出现 7 次",
+      "ctFinding": "A 点只留一人 ×9",
+      "tFinding": "进攻 B 点 ×7"
+    },
+    "economy": {
+      "label": "[ 经济 ]",
+      "title": "什么时候强起",
+      "column": "胜 / 负",
+      "afterLostPistol": "手枪局输后",
+      "losingStreak": "连败后",
+      "againstEco": "对方 eco 时"
+    },
+    "players": {
+      "label": "[ 选手 ]",
+      "title": "谁拿狙，谁打第一个",
+      "column": "首杀 / 首死",
+      "k1": "狙击手 · 常守中路",
+      "m4": "突破手 · 常守 B 点",
+      "r7": "自由人 · 常守 A 点"
+    }
+  }
+}

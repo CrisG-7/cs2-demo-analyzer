@@ -1,0 +1,65 @@
+{
+  "app": {
+    "name": "CS2 DEMO ANALYZER"
+  },
+  "language": {
+    "group": "Language",
+    "zhShort": "中",
+    "zhName": "中文",
+    "enShort": "EN",
+    "enName": "English"
+  },
+  "common": {
+    "example": "Example"
+  },
+  "buy": {
+    "full": "Full buy",
+    "force": "Force buy",
+    "eco": "Eco"
+  },
+  "home": {
+    "hero": {
+      "label": "[ CS2 OPPONENT SCOUTING ]",
+      "titleLine1": "Know them",
+      "titleLine2": "before round one",
+      "description": "Upload your opponent’s demo. See how they buy, where they hold and which way they push.",
+      "uploadStatus": "Demo upload in development"
+    },
+    "summary": {
+      "label": "[ AI SUMMARY ]",
+      "title": "How to beat this team",
+      "point1": "Lost both pistol rounds and force-bought right after.",
+      "point2": "Hit B in 7 of 12 T rounds.",
+      "point3": "Left one player on A in 9 of 12 CT rounds."
+    },
+    "evidence": {
+      "title": "Every read comes with round numbers",
+      "note": "Check them in-game"
+    },
+    "positions": {
+      "label": "[ POSITIONS ]",
+      "title": "Where they hold, where they push",
+      "legendCt": "CT default positions",
+      "legendT": "T attack routes",
+      "legendCount": "×7 = seen 7 times",
+      "ctFinding": "One player on A ×9",
+      "tFinding": "B hits ×7"
+    },
+    "economy": {
+      "label": "[ ECONOMY ]",
+      "title": "When they force",
+      "column": "W / L",
+      "afterLostPistol": "After a lost pistol",
+      "losingStreak": "On a losing streak",
+      "againstEco": "Against an eco"
+    },
+    "players": {
+      "label": "[ PLAYERS ]",
+      "title": "Who AWPs, who goes first",
+      "column": "First kills / deaths",
+      "k1": "AWPer · holds mid",
+      "m4": "Entry · holds B",
+      "r7": "Lurker · holds A"
+    }
+  }
+}
