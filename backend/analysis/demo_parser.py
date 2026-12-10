@@ -28,8 +28,6 @@ DEMO_MAGIC = b"PBDEMS2\x00"
 SAMPLE_RATE_HZ = 8
 # 没有“开始下包”事件时，用下包完成时间减去下包所需的时间。
 PLANT_SECONDS = 3.0
-# 道具落点区域取最近的站位抽样点；超过这个距离（游戏单位）就留空。
-LAND_AREA_MAX_DISTANCE = 300.0
 # 常规时间回合数和每段加时的回合数（demo 没有写明时的默认值）。
 DEFAULT_MAX_ROUNDS = 24
 DEFAULT_OVERTIME_ROUNDS = 6
@@ -40,6 +38,7 @@ _SIDE = {"counter-terrorist": CT, "terrorist": T}
 
 PARQUET_FILES = ("rounds", "team_rounds", "kills", "grenades", "positions")
 NO_BOMBSITE_NOTE = "这张地图的 demo 里没有包点地点名，T 方进点只按下包时间判断"
+INCOMPLETE_LABEL = "比赛提前结束或 demo 不完整"
 
 
 class DemoError(Exception):
@@ -58,6 +57,7 @@ class ParseResult:
     score_b: int
     team_names: dict[str, str | None]
     warnings: list[str] = field(default_factory=list)
+    incomplete: bool = False
     bombsite_places_missing: bool = False
     plant_start_estimated: bool = False
 
@@ -194,58 +194,23 @@ def match_end_problem(score_a: int, score_b: int, max_rounds: int, overtime_roun
         n = (win - base - ot_half - 1) // ot_half
         if base + ot_half * n <= lose <= base + ot_half * n + ot_half - 1:
             return None
-    return f"没有一方达到获胜分（{score_a}:{score_b}），比赛可能提前结束（投降或断线）或 demo 不完整"
+    return f"没有一方达到获胜分（A {score_a} : {score_b} B）：{INCOMPLETE_LABEL}"
 
 
-# ---------------------------------------------------------------------------
-# 地点名
-# ---------------------------------------------------------------------------
+def first_kill_flags(kills: pl.DataFrame) -> pl.Series:
+    """每回合最早的一次击杀对手标为首杀。
 
-
-def nearest_area(points: pl.DataFrame, labelled: pl.DataFrame, max_distance: float) -> list[str | None]:
-    """给每个点找最近的、带地点名的点，取它的地点名；太远就留空。
-
-    points: 列 x, y, z。labelled: 列 x, y, z, area（area 不为空）。
+    kills 需要列 round_num、seq（击杀先后）、attacker_side、victim_side。
+    自杀、误杀队友、摔死等（双方同阵营或没有击杀者）不算击杀对手；
+    本回合没有击杀对手时不标首杀。
     """
-    if points.height == 0:
-        return []
-    if labelled.height == 0:
-        return [None] * points.height
-    # 按 32 个单位一格去重，减少比较次数
-    ref = (
-        labelled.select(
-            (pl.col("x") / 32).round().cast(pl.Int32).alias("gx"),
-            (pl.col("y") / 32).round().cast(pl.Int32).alias("gy"),
-            (pl.col("z") / 32).round().cast(pl.Int32).alias("gz"),
-            "area",
-        )
-        .group_by("gx", "gy", "gz")
-        .agg(pl.col("area").mode().first())
-        .select(
-            (pl.col("gx") * 32).cast(pl.Float32).alias("rx"),
-            (pl.col("gy") * 32).cast(pl.Float32).alias("ry"),
-            (pl.col("gz") * 32).cast(pl.Float32).alias("rz"),
-            "area",
-        )
+    enemy = (
+        pl.col("attacker_side").is_not_null()
+        & pl.col("victim_side").is_not_null()
+        & (pl.col("attacker_side") != pl.col("victim_side"))
     )
-    pts = points.select("x", "y", "z").with_row_index("i")
-    out: list[str | None] = [None] * points.height
-    chunk = max(1, 2_000_000 // max(ref.height, 1))
-    for start in range(0, pts.height, chunk):
-        part = pts.slice(start, chunk)
-        best = (
-            part.join(ref, how="cross")
-            .with_columns(
-                ((pl.col("x") - pl.col("rx")) ** 2 + (pl.col("y") - pl.col("ry")) ** 2 + (pl.col("z") - pl.col("rz")) ** 2).alias("d2")
-            )
-            .sort("d2")
-            .group_by("i", maintain_order=True)
-            .first()
-        )
-        for i, d2, area in best.select("i", "d2", "area").iter_rows():
-            if d2 is not None and d2 <= max_distance**2:
-                out[i] = area
-    return out
+    first_seq = kills.filter(enemy).group_by("round_num").agg(pl.col("seq").min())["seq"]
+    return kills["seq"].is_in(first_seq.implode()).alias("is_first_kill")
 
 
 # ---------------------------------------------------------------------------
@@ -356,14 +321,17 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         in_round = bomb.filter(pl.col("tick").is_between(fe, end))
         starts = in_round.filter(pl.col("event") == "start_plant")["tick"].to_list()
         finishes = in_round.filter(pl.col("event") == "finish_plant")
+        # 只有下包完成的回合才有下包点和下包时间；开始下包后被打断、没下完的不算
         site = finishes["bombsite"][0] if finishes.height else None
-        if starts:
-            plant_tick = min(starts)
-        elif finishes.height:
-            plant_tick = max(fe, finishes["tick"][0] - plant_offset)
-            plant_start_estimated = True
-        else:
-            plant_tick = None
+        plant_tick = None
+        if finishes.height:
+            finished_at = finishes["tick"][0]
+            started = [t for t in starts if t <= finished_at]
+            if started:
+                plant_tick = max(started)  # 完成的那一次是从哪个 tick 开始的
+            else:
+                plant_tick = max(fe, finished_at - plant_offset)
+                plant_start_estimated = True
         round_rows.append(
             {
                 "round_num": rn,
@@ -436,22 +404,8 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         .otherwise(pl.col("attacker_steamid").cast(pl.String))
         .alias("attacker_steam_id"),
         pl.col("victim_steamid").cast(pl.String).alias("victim_steam_id"),
-        (
-            pl.col("attacker_side").is_not_null()
-            & pl.col("victim_side").is_not_null()
-            & (pl.col("attacker_side") != pl.col("victim_side"))
-        ).alias("enemy"),
     )
-    first_seq = (
-        kills.sort("seq")
-        .group_by("round_num")
-        .agg(
-            pl.when(pl.col("enemy").any())
-            .then(pl.col("seq").filter(pl.col("enemy")).first())
-            .otherwise(pl.col("seq").first())
-            .alias("first_seq")
-        )
-    )["first_seq"].to_list()
+    kills = kills.with_columns(first_kill_flags(kills))
     att_place = places.rename({"steam_id": "attacker_steam_id", "area": "attacker_area"})
     vic_place = places.rename({"steam_id": "victim_steam_id", "area": "victim_area"})
     kills_df = (
@@ -467,7 +421,7 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             pl.col("headshot").fill_null(False),
             "attacker_area",
             "victim_area",
-            pl.col("seq").is_in(first_seq).alias("is_first_kill"),
+            "is_first_kill",
         )
     )
 
@@ -508,10 +462,9 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             )
         )
         g = with_round(g, "throw_tick")
-        labelled = positions_df.filter(pl.col("area").is_not_null()).select("x", "y", "z", "area")
-        land_area = nearest_area(g.select(pl.col("land_x").alias("x"), pl.col("land_y").alias("y"), pl.col("land_z").alias("z")), labelled, LAND_AREA_MAX_DISTANCE)
         grenades_df = g.with_columns(
-            pl.Series("land_area", land_area, dtype=pl.String),
+            # demo 里道具落点只有坐标；落点区域等有地图资料后再补（SPEC-004、SPEC-006）
+            pl.lit(None, dtype=pl.String).alias("land_area"),
             pl.when(pl.col("thrower_steamid").is_null() | (pl.col("thrower_steamid") == 0))
             .then(None)
             .otherwise(pl.col("thrower_steamid").cast(pl.String))
@@ -560,15 +513,13 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
     if not bombsite_seen:
         warnings.append(NO_BOMBSITE_NOTE)
     if plant_start_estimated:
-        warnings.append(f"demo 里没有“开始下包”事件，开始下包时间按下包完成时间减 {PLANT_SECONDS:g} 秒估算")
+        warnings.append(f"demo 里没有“开始下包”事件，开始下包时间按下包完成时间减去下包所需的时间（约 {PLANT_SECONDS:g} 秒）估算")
 
     meta = {
         "map": map_name,
         "parser": parser_version(),
         "sample_rate_hz": SAMPLE_RATE_HZ,
         "tick_rate": tick_rate,
-        "source_file": demo_path.name,
-        "rounds": rounds_df.height,
         "teams": [
             {"team": team, "name": team_names[team], "final_score": score[team]} for team in ("A", "B")
         ],
@@ -576,13 +527,6 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             ({"steam_id": sid, "name": names.get(sid, ""), "team": team} for sid, team in team_of.items()),
             key=lambda p: (p["team"], p["name"]),
         ),
-        "notes": {
-            "teams": "A = 第一回合打 CT 的一方，整场不变",
-            "seconds": "回合开始后的秒数从冻结时间结束算起",
-            "land_area": f"道具落点区域取本场离落点最近的站位抽样点的地点名，超过 {LAND_AREA_MAX_DISTANCE:g} 个游戏单位留空，是近似值",
-            "plant_tick": "开始下包的 tick；demo 没有开始下包事件时按下包完成时间减 3 秒估算",
-        },
-        "warnings": warnings,
     }
     tables = {
         "rounds": rounds_df,
@@ -602,6 +546,7 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         score_b=score["B"],
         team_names=team_names,
         warnings=warnings,
+        incomplete=end_problem is not None,
         bombsite_places_missing=not bombsite_seen,
         plant_start_estimated=plant_start_estimated,
     )

@@ -70,10 +70,27 @@ def test_finished_matches(a, b):
 
 @pytest.mark.parametrize(("a", "b"), [(12, 10), (13, 12), (5, 3), (15, 14), (16, 15), (17, 15)])
 def test_unfinished_matches_are_flagged(a, b):
-    assert "没有一方达到获胜分" in match_end_problem(a, b, 24, 6)
+    assert match_end_problem(a, b, 24, 6).endswith("比赛提前结束或 demo 不完整")
 
 
 def test_expected_sides_with_overtime():
     sides = "".join(expected_a_side(rn, 24, 6)[0] for rn in range(1, 37))
     # 常规时间上半场 CT、下半场 T；每段加时前一半沿用上一段的阵营，后一半换边
     assert sides == "C" * 12 + "T" * 12 + "TTTCCC" + "CCCTTT"
+
+
+def test_first_kill_only_counts_kills_of_opponents():
+    import polars as pl
+
+    from analysis.demo_parser import first_kill_flags
+
+    kills = pl.DataFrame(
+        {
+            "round_num": [1, 1, 1, 2, 2, 3, 3],
+            "seq": [0, 1, 2, 3, 4, 5, 6],
+            # 回合 1：先误杀队友、再自杀，然后才击杀对手；回合 2：只有摔死和误杀；回合 3：直接击杀对手
+            "attacker_side": ["T", "CT", "CT", None, "T", "CT", "T"],
+            "victim_side": ["T", "CT", "T", "CT", "T", "T", "CT"],
+        }
+    )
+    assert first_kill_flags(kills).to_list() == [False, False, True, False, False, True, False]

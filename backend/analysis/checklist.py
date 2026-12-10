@@ -119,12 +119,13 @@ def _money(v: int | None) -> str:
     return "—" if v is None else f"${v:,}"
 
 
-def render_checklist(match: Match) -> str:
+def render_checklist(match: Match, notes: list[str] | None = None) -> str:
+    """notes：解析时发现的注意事项（命令 2 从解析进程拿到后传进来）。"""
     table = round_table(match)
     score_a = next(t["final_score"] for t in match.meta["teams"] if t["team"] == "A")
     score_b = next(t["final_score"] for t in match.meta["teams"] if t["team"] == "B")
     lines = [
-        f"# 逐回合核对表：{match.meta.get('source_file', match.dir.name)}",
+        f"# 逐回合核对表：{match.dir.name}",
         "",
         f"- 地图：{match.meta['map']}",
         f"- 比分：A {score_a} : {score_b} B",
@@ -144,7 +145,7 @@ def render_checklist(match: Match) -> str:
         f"- T 方节奏：{rules.FAST_MAX_SECONDS:g} 秒以内为快攻，{rules.FAST_MAX_SECONDS:g} 至 {rules.NORMAL_MAX_SECONDS:g} 秒为常规，"
         f"超过 {rules.NORMAL_MAX_SECONDS:g} 秒为慢打；回合结束前没人进包点也没下包为未进点",
     ]
-    notes = list(match.meta.get("warnings", []))
+    notes = list(notes or [])
     if not bombsite_places_present(match) and NO_BOMBSITE_NOTE not in notes:
         notes.append(NO_BOMBSITE_NOTE)
     if notes:
@@ -178,8 +179,8 @@ def render_checklist(match: Match) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_checklist(match_dir: str | Path, out_file: str | Path) -> Path:
+def write_checklist(match_dir: str | Path, out_file: str | Path, notes: list[str] | None = None) -> Path:
     out = Path(out_file)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render_checklist(load_match(match_dir)), encoding="utf-8")
+    out.write_text(render_checklist(load_match(match_dir), notes), encoding="utf-8")
     return out

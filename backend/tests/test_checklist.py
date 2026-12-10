@@ -56,6 +56,12 @@ def test_checklist_columns_and_header(match):
     assert cells[3][9] == "未进点" and cells[3][8] == "—"
     assert cells[14][3] == "T" and cells[14][10] == "B" and cells[14][2] == "炸弹爆炸"
     assert NO_BOMBSITE_NOTE not in text
+    assert "注意：" not in text
+
+
+def test_parse_notes_are_listed(match):
+    text = render_checklist(match, ["没有一方达到获胜分（A 12 : 10 B）：比赛提前结束或 demo 不完整"])
+    assert "注意：" in text and "比赛提前结束或 demo 不完整" in text
 
 
 def test_map_without_bombsite_places_uses_plant_only_and_says_so(tmp_path):

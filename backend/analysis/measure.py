@@ -39,7 +39,7 @@ from pathlib import Path  # noqa: E402
 from typing import Any  # noqa: E402
 
 from analysis.checklist import write_checklist  # noqa: E402
-from analysis.demo_parser import SAMPLE_RATE_HZ  # noqa: E402
+from analysis.demo_parser import INCOMPLETE_LABEL, SAMPLE_RATE_HZ  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -163,7 +163,7 @@ def measure_demo(demo: Path, out_dir: Path) -> DemoResult:
         return result
     result.output_bytes = _dir_size(match_dir)
     result.notes = list(result.parse.payload.get("warnings") or [])
-    result.checklist = write_checklist(match_dir, checklist)
+    result.checklist = write_checklist(match_dir, checklist, result.notes)
     return result
 
 
@@ -382,6 +382,8 @@ def render_report(results: list[DemoResult], demo_dir: Path, out_dir: Path, mach
         roster_secs = r.roster.payload.get("seconds") if r.roster and r.roster.payload.get("ok") else None
         score = f"A {p['score_a']} : {p['score_b']} B" if r.ok else "—"
         outcome = "成功" if r.ok else f"失败：{r.error}"
+        if r.ok and p.get("incomplete"):
+            outcome += f"；{INCOMPLETE_LABEL}"
         if r.ok and not r.passed:
             outcome += "；" + _failure_guess(r)
         lines.append(

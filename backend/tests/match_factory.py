@@ -97,13 +97,9 @@ def make_match(directory: Path, specs: list[RoundSpec], *, bombsite_places: bool
         "parser": "test",
         "sample_rate_hz": 8,
         "tick_rate": TICK_RATE,
-        "source_file": "test.dem",
-        "rounds": len(specs),
         "teams": [{"team": "A", "name": "Alpha", "final_score": score["A"]}, {"team": "B", "name": None, "final_score": score["B"]}],
         "players": [{"steam_id": sid, "name": n, "team": "A"} for sid, n in A_PLAYERS]
         + [{"steam_id": sid, "name": n, "team": "B"} for sid, n in B_PLAYERS],
-        "notes": {},
-        "warnings": [],
     }
     (directory / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
     return directory

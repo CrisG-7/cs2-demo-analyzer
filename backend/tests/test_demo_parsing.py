@@ -99,9 +99,28 @@ def test_files_follow_the_schema(matches):
         for table, schema in SCHEMA.items():
             assert dict(tables[table].schema) == schema, (name, table)
         meta = tables["meta"]
+        # A8：meta.json 只写数据库文档列出的内容
+        assert set(meta) == {"map", "parser", "sample_rate_hz", "tick_rate", "teams", "players"}, name
         assert meta["map"].startswith("de_") and meta["parser"].startswith("awpy ") and meta["sample_rate_hz"] == 8
-        assert {t["team"] for t in meta["teams"]} == {"A", "B"}
+        assert meta["tick_rate"] > 0
+        assert [t["team"] for t in meta["teams"]] == ["A", "B"]
+        assert all(set(t) == {"team", "name", "final_score"} for t in meta["teams"])
+        assert all(t["name"] is None or (t["name"] and t["name"] == t["name"].strip()) for t in meta["teams"])
         assert all(set(p) == {"steam_id", "name", "team"} for p in meta["players"])
+        assert all(p["name"] == p["name"].strip() and p["team"] in ("A", "B") for p in meta["players"])
+
+
+def test_values_follow_the_schema(matches):
+    for name, t in matches.items():
+        r = t["rounds"]
+        assert set(r["winner"].drop_nulls().unique()) <= {"A", "B"}, name
+        assert set(r["bomb_site"].drop_nulls().unique()) <= {"A", "B"}, name
+        assert (r["plant_tick"].is_null() == r["bomb_site"].is_null()).all(), name
+        tr = t["team_rounds"]
+        assert set(tr["team"].unique()) == {"A", "B"} and set(tr["side"].unique()) == {"CT", "T"}, name
+        assert set(tr["buy_type"].unique()) <= {"pistol", "eco", "force", "full"}, name
+        # A8：道具落点区域全部留空
+        assert t["grenades"].height > 0 and t["grenades"]["land_area"].null_count() == t["grenades"].height, name
 
 
 # ---- A2、A3 ----
@@ -155,10 +174,26 @@ def test_positions_sample_every_eighth_of_a_second_from_freeze_end(matches):
 # ---- A5 ----
 
 
-def test_exactly_one_first_kill_per_round_with_kills(matches):
+def test_first_kill_is_the_earliest_kill_of_an_opponent(matches):
     for name, t in matches.items():
-        per_round = t["kills"].group_by("round_num").agg(pl.col("is_first_kill").sum())
-        assert (per_round["is_first_kill"] == 1).all(), name
+        team = {p["steam_id"]: p["team"] for p in t["meta"]["players"]}
+        kills = t["kills"].with_columns(
+            pl.col("attacker_steam_id").replace_strict(team, default=None).alias("att_team"),
+            pl.col("victim_steam_id").replace_strict(team, default=None).alias("vic_team"),
+        ).with_columns(
+            (pl.col("att_team").is_not_null() & pl.col("vic_team").is_not_null() & (pl.col("att_team") != pl.col("vic_team"))).alias("enemy")
+        )
+        per_round = kills.group_by("round_num").agg(
+            pl.col("is_first_kill").sum().alias("firsts"),
+            pl.col("enemy").any().alias("has_enemy"),
+            pl.col("tick").filter(pl.col("enemy")).min().alias("first_enemy_tick"),
+            pl.col("tick").filter(pl.col("is_first_kill")).first().alias("first_tick"),
+        )
+        # A5：有击杀对手的回合恰好一次首杀，而且是最早的那次；没有的回合没有首杀
+        assert (per_round["firsts"] == per_round["has_enemy"].cast(pl.UInt32)).all(), name
+        with_enemy = per_round.filter("has_enemy")
+        assert (with_enemy["first_tick"] == with_enemy["first_enemy_tick"]).all(), name
+        assert kills.filter(pl.col("is_first_kill") & ~pl.col("enemy")).height == 0, name
 
 
 # ---- B2、B3、B4、B6、E1 ----
