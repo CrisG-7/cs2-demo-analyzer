@@ -21,10 +21,10 @@ check_tools() {
   fi
   if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
     missing=1
-    printf '\n缺少 Node.js（运行前端）。请安装 22.12 或更新的版本：\n  https://nodejs.org/\n' >&2
-  elif ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)'; then
+    printf '\n缺少 Node.js（运行前端）。请安装 26 或更新的版本：\n  https://nodejs.org/\n' >&2
+  elif ! node -e 'const [a] = process.versions.node.split(".").map(Number); process.exit(a >= 26 ? 0 : 1)'; then
     missing=1
-    printf '\nNode.js 版本太旧（当前 %s），需要 22.12 或更新的版本：\n  https://nodejs.org/\n' "$(node -v)" >&2
+    printf '\nNode.js 版本太旧（当前 %s），需要 26 或更新的版本：\n  https://nodejs.org/\n' "$(node -v)" >&2
   fi
   if [ "$missing" = 1 ]; then
     printf '\n装好后重新打开终端，再运行 ./start.sh。\n' >&2
