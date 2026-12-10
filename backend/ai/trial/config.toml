@@ -1,0 +1,37 @@
+# DeepSeek 摘要试跑的配置（SPEC-002 命令 3）。
+# 价格按 docs/facts/technical-solution.md 第 9 节，单位：元 / 百万 tokens。
+
+base_url = "https://api.deepseek.com/anthropic"
+models = ["deepseek-flash", "deepseek-v4-pro"]
+languages = ["zh", "en"]
+max_tokens = 2000
+timeout_seconds = 180
+# 累计费用达到这个数就停止（元）
+cost_cap_yuan = 5.0
+
+# 高峰时段：北京时间周一至周五 9:00–12:00、14:00–18:00，其余为空闲时段。
+# 官方还把法定节假日算作空闲时段；这里没有节假日表，节假日按高峰价算（只会估高）。
+[peak]
+utc_offset_hours = 8
+weekdays = [1, 2, 3, 4, 5]
+windows = [["09:00", "12:00"], ["14:00", "18:00"]]
+
+[prices.deepseek-flash.peak]
+cache_hit = 0.04
+cache_miss = 2.0
+output = 8.0
+
+[prices.deepseek-flash.off_peak]
+cache_hit = 0.02
+cache_miss = 1.0
+output = 4.0
+
+[prices.deepseek-v4-pro.peak]
+cache_hit = 0.30
+cache_miss = 9.0
+output = 27.0
+
+[prices.deepseek-v4-pro.off_peak]
+cache_hit = 0.15
+cache_miss = 4.5
+output = 13.5

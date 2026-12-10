@@ -1,0 +1,267 @@
+"""用真实 demo 测命令 1 和命令 2（SPEC-002 A1 至 A7、B1 至 B6、C1、C2）。
+
+用环境变量 CS2_DEMO_DIR 指定 demo 文件夹，没有指定时整个文件跳过：
+    CS2_DEMO_DIR=<项目根目录>/demo uv run pytest tests/test_demo_parsing.py
+demo 只读；所有输出写在 pytest 的临时目录里。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+DEMO_DIR = os.environ.get("CS2_DEMO_DIR")
+pytestmark = pytest.mark.skipif(not DEMO_DIR, reason="没有设置 CS2_DEMO_DIR，跳过需要真实 demo 的测试")
+
+BACKEND = Path(__file__).resolve().parents[1]
+
+SCHEMA = {
+    "rounds": {
+        "round_num": pl.Int32, "start_tick": pl.Int32, "freeze_end_tick": pl.Int32, "end_tick": pl.Int32,
+        "winner": pl.String, "win_reason": pl.String, "bomb_site": pl.String, "plant_tick": pl.Int32,
+        "score_a": pl.Int32, "score_b": pl.Int32,
+    },
+    "team_rounds": {"round_num": pl.Int32, "team": pl.String, "side": pl.String, "equipment_value": pl.Int32, "buy_type": pl.String},
+    "kills": {
+        "tick": pl.Int32, "round_num": pl.Int32, "attacker_steam_id": pl.String, "victim_steam_id": pl.String,
+        "weapon": pl.String, "headshot": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String, "is_first_kill": pl.Boolean,
+    },
+    "grenades": {
+        "round_num": pl.Int32, "thrower_steam_id": pl.String, "type": pl.String, "throw_tick": pl.Int32,
+        "throw_x": pl.Float32, "throw_y": pl.Float32, "throw_z": pl.Float32, "land_tick": pl.Int32,
+        "land_x": pl.Float32, "land_y": pl.Float32, "land_z": pl.Float32, "land_area": pl.String,
+    },
+    "positions": {
+        "tick": pl.Int32, "round_num": pl.Int32, "seconds": pl.Float32, "steam_id": pl.String,
+        "x": pl.Float32, "y": pl.Float32, "z": pl.Float32, "area": pl.String, "is_alive": pl.Boolean,
+    },
+}
+
+
+def _stat(paths):
+    return {p.name: (p.stat().st_size, p.stat().st_mtime_ns) for p in paths}
+
+
+@pytest.fixture(scope="module")
+def demos() -> list[Path]:
+    files = sorted(p for p in Path(DEMO_DIR).iterdir() if p.is_file() and p.suffix.lower() == ".dem")
+    assert files, f"{DEMO_DIR} 里没有 .dem 文件"
+    return files
+
+
+@pytest.fixture(scope="module")
+def before(demos):
+    return _stat(demos)
+
+
+@pytest.fixture(scope="module")
+def measured(tmp_path_factory, demos, before):
+    from analysis.measure import measure_folder
+
+    out = tmp_path_factory.mktemp("results")
+    results, report = measure_folder(DEMO_DIR, out, progress=lambda s: None)
+    return out, results, report
+
+
+@pytest.fixture(scope="module")
+def matches(measured):
+    out, results, _ = measured
+    loaded = {}
+    for r in results:
+        d = out / "matches" / Path(r.file).stem
+        loaded[r.file] = {name: pl.read_parquet(d / f"{name}.parquet") for name in SCHEMA}
+        loaded[r.file]["meta"] = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    return loaded
+
+
+# ---- B1、A1 ----
+
+
+def test_every_demo_has_a_result(measured, demos):
+    out, results, report = measured
+    assert [r.file for r in results] == [d.name for d in demos]
+    assert all(r.ok for r in results), [(r.file, r.error) for r in results if not r.ok]
+    for r in results:
+        d = out / "matches" / Path(r.file).stem
+        assert sorted(p.name for p in d.iterdir()) == sorted([f"{n}.parquet" for n in SCHEMA] + ["meta.json"])
+        assert (out / "核对表" / f"{Path(r.file).stem}.md").is_file()
+
+
+def test_files_follow_the_schema(matches):
+    for name, tables in matches.items():
+        for table, schema in SCHEMA.items():
+            assert dict(tables[table].schema) == schema, (name, table)
+        meta = tables["meta"]
+        assert meta["map"].startswith("de_") and meta["parser"].startswith("awpy ") and meta["sample_rate_hz"] == 8
+        assert {t["team"] for t in meta["teams"]} == {"A", "B"}
+        assert all(set(p) == {"steam_id", "name", "team"} for p in meta["players"])
+
+
+# ---- A2、A3 ----
+
+
+def test_round_count_equals_final_score(matches):
+    for name, t in matches.items():
+        rounds, meta = t["rounds"], t["meta"]
+        final = {x["team"]: x["final_score"] for x in meta["teams"]}
+        assert rounds["round_num"].to_list() == list(range(1, rounds.height + 1)), name
+        last = rounds.row(-1, named=True)
+        assert (last["score_a"], last["score_b"]) == (final["A"], final["B"]), name
+        if rounds["winner"].null_count() == 0:
+            assert rounds.height == final["A"] + final["B"], name
+        else:
+            assert any("没有胜方" in w for w in meta["warnings"]), name
+
+
+def test_team_a_starts_on_ct_and_keeps_its_label(matches):
+    for name, t in matches.items():
+        a = t["team_rounds"].filter(pl.col("team") == "A").sort("round_num")
+        sides = a["side"].to_list()
+        assert sides[0] == "CT", name
+        if len(sides) >= 13:
+            assert set(sides[:12]) == {"CT"} and sides[12] == "T", name
+        assert t["team_rounds"].height == 2 * t["rounds"].height
+        players = t["meta"]["players"]
+        assert len({p["steam_id"] for p in players}) == len(players)
+        assert {p["team"] for p in players} == {"A", "B"}
+
+
+# ---- A4 ----
+
+
+def test_positions_sample_every_eighth_of_a_second_from_freeze_end(matches):
+    for name, t in matches.items():
+        pos, rounds, meta = t["positions"], t["rounds"], t["meta"]
+        roster = {p["steam_id"] for p in meta["players"]}
+        assert set(pos["steam_id"].unique().to_list()) <= roster, name
+        per_tick = pos.group_by("tick").len()["len"]
+        assert per_tick.max() <= 10 and per_tick.median() == 10, name
+        step = round(meta["tick_rate"] / 8)
+        firsts = pos.group_by("round_num").agg(pl.col("tick").min(), pl.col("seconds").min()).join(rounds, on="round_num")
+        assert (firsts["tick"] == firsts["freeze_end_tick"]).all(), name
+        assert (firsts["seconds"] == 0).all(), name
+        gaps = pos.select("round_num", "tick").unique().sort("tick").with_columns(pl.col("tick").diff().over("round_num").alias("gap"))
+        assert set(gaps["gap"].drop_nulls().unique().to_list()) == {step}, name
+        assert pos.filter(~pl.col("is_alive")).height > 0, name  # 死亡的选手也在，只是标为不存活
+
+
+# ---- A5 ----
+
+
+def test_exactly_one_first_kill_per_round_with_kills(matches):
+    for name, t in matches.items():
+        per_round = t["kills"].group_by("round_num").agg(pl.col("is_first_kill").sum())
+        assert (per_round["is_first_kill"] == 1).all(), name
+
+
+# ---- B2、B3、B4、B6、E1 ----
+
+
+def test_report_has_everything_the_spec_lists(measured):
+    _, results, report = measured
+    text = report.read_text(encoding="utf-8")
+    for item in ["运行日期", "本机型号", "CPU", "内存", "线程数", "awpy 版本", "## 每场结果", "## 汇总", "## 建议", "单文件上限", "抽样频率"]:
+        assert item in text, item
+    header = "| 文件名 | 文件大小 | 地图 | tick 频率 | 比赛时长 | 回合数 | 比分 | 只读名单耗时 | 完整解析耗时 | 内存峰值 | 明细文件大小 | 是否达标 | 成功或失败原因 |"
+    assert header in text
+    for r in results:
+        assert f"| {r.file} |" in text
+    assert "AWPY_TICK_SEGMENTS=2" in text and "POLARS_MAX_THREADS=2" in text
+
+
+def test_parsing_uses_at_most_two_threads(measured):
+    _, results, _ = measured
+    for r in results:
+        p = r.parse.payload
+        assert p["cpu_seconds"] / p["seconds"] <= 2.0, (r.file, p["cpu_seconds"], p["seconds"])
+
+
+def test_each_demo_runs_in_its_own_process(measured):
+    _, results, _ = measured
+    pids = [r.parse.payload["pid"] for r in results]
+    assert len(set(pids)) == len(pids) and os.getpid() not in pids
+    assert all(r.memory_mb and r.memory_mb > 0 for r in results)
+
+
+def test_pass_mark_follows_the_limits(measured):
+    from analysis.measure import MAX_MEMORY_MB, MAX_PARSE_SECONDS
+
+    _, results, _ = measured
+    for r in results:
+        assert r.passed == (r.memory_mb <= MAX_MEMORY_MB and r.parse_seconds <= MAX_PARSE_SECONDS)
+
+
+# ---- C1、C2 ----
+
+
+def test_checklists_mark_pistol_rounds(measured, matches):
+    out, results, _ = measured
+    for r in results:
+        text = (out / "核对表" / f"{Path(r.file).stem}.md").read_text(encoding="utf-8")
+        assert "A = 第一回合打 CT 的一方" in text
+        rows = [line for line in text.splitlines() if line.startswith("| ") and line[2].isdigit()]
+        assert len(rows) == matches[r.file]["rounds"].height
+        for line in rows:
+            cells = [c.strip() for c in line.split("|")[1:-1]]
+            pistol = int(cells[0]) in (1, 13)
+            assert (cells[5] == "手枪局") == pistol and (cells[7] == "手枪局") == pistol, line
+
+
+# ---- B5 ----
+
+
+def test_broken_file_does_not_stop_the_batch(tmp_path, demos):
+    from analysis.measure import measure_folder
+
+    folder = tmp_path / "mixed"
+    folder.mkdir()
+    smallest = min(demos, key=lambda p: p.stat().st_size)
+    (folder / smallest.name).symlink_to(smallest)
+    (folder / "aaa_broken.dem").write_bytes(b"PBDEMS2\x00" + b"\x00garbage" * 100)
+    results, report = measure_folder(folder, tmp_path / "out", progress=lambda s: None)
+    by_name = {r.file: r for r in results}
+    assert not by_name["aaa_broken.dem"].ok and "文件损坏" in by_name["aaa_broken.dem"].error
+    assert by_name[smallest.name].ok
+    assert "失败：文件损坏" in report.read_text(encoding="utf-8")
+
+
+# ---- 命令 1、不联网 ----
+
+
+def test_command_one_prints_summary(tmp_path, demos):
+    smallest = min(demos, key=lambda p: p.stat().st_size)
+    out = tmp_path / "matches" / smallest.stem
+    proc = subprocess.run([sys.executable, "-m", "analysis.parse", str(smallest), str(out)], cwd=BACKEND, capture_output=True, text=True, timeout=600)
+    assert proc.returncode == 0, proc.stderr
+    for label in ("地图：", "回合数：", "比分：", "耗时：", "输出位置："):
+        assert label in proc.stdout
+    assert (out / "meta.json").is_file()
+
+
+def test_parsing_does_not_touch_the_network(tmp_path, demos, monkeypatch):
+    from analysis.demo_parser import parse_demo
+
+    def blocked(*args, **kwargs):
+        raise AssertionError("解析时不应访问网络")
+
+    monkeypatch.setattr(socket.socket, "connect", blocked)
+    monkeypatch.setattr(socket, "create_connection", blocked)
+    smallest = min(demos, key=lambda p: p.stat().st_size)
+    result = parse_demo(smallest, tmp_path / "m")
+    assert result.rounds > 0
+
+
+# ---- A7：放在最后，检查前面所有测试都没改动 demo ----
+
+
+def test_zz_demos_are_untouched(before, demos, measured):
+    assert _stat(demos) == before
+    now = sorted(p.name for p in Path(DEMO_DIR).iterdir() if p.is_file() and p.suffix.lower() == ".dem")
+    assert now == sorted(before)
