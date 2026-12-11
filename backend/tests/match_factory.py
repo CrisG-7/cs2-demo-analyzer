@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import polars as pl
@@ -17,22 +17,44 @@ ALL_STEAM_IDS = [sid for sid, _ in A_PLAYERS + B_PLAYERS]
 
 
 @dataclass
+class TAt:
+    """某一时刻一名 T 的状态。player 是 T 方第几名选手（0 至 4）。"""
+
+    seconds: float
+    player: int
+    zone: str | None  # A、B 或 None（不在包点范围里）
+    has_bomb: bool = False
+    alive: bool = True
+
+
+@dataclass
 class RoundSpec:
     winner: str = "A"
     win_reason: str = "ct_win"
     a_side: str = "CT"
+    # 全队合计（美元），默认 5 人
     a_value: int = 25_000
+    a_money: int = 5_000
+    a_players: int = 5
     b_value: int = 25_000
-    entry_seconds: float | None = None  # 第一名存活的 T 进入包点地点的时间
+    b_money: int = 5_000
+    b_players: int = 5
+    entry_seconds: float | None = None  # 这一刻带 C4 的 T 和另外 2 名 T 一起在 B 点
     plant_seconds: float | None = None  # 开始下包的时间
     bomb_site: str | None = None
+    t_states: list[TAt] = field(default_factory=list)  # 额外的 T 方状态
 
 
-def make_match(directory: Path, specs: list[RoundSpec], *, bombsite_places: bool = True, map_name: str = "de_test") -> Path:
+def entry_group(seconds: float, zone: str = "B") -> list[TAt]:
+    """带 C4 的 T 和另外 2 名存活的 T 同时在一个包点里：满足进点条件。"""
+    return [TAt(seconds, 0, zone, has_bomb=True), TAt(seconds, 1, zone), TAt(seconds, 2, zone)]
+
+
+def make_match(directory: Path, specs: list[RoundSpec], *, map_name: str = "de_test", bomb_zones: bool = True) -> Path:
+    """bomb_zones=False 时 positions 里没有任何人进过包点范围（模拟 demo 缺少包点范围信息）。"""
     directory.mkdir(parents=True, exist_ok=True)
     rounds, team_rounds, positions, kills, grenades = [], [], [], [], []
     score = {"A": 0, "B": 0}
-    site_place = "BombsiteA" if bombsite_places else "SiteArea"
     for rn, s in enumerate(specs, 1):
         fe = 10_000 * rn
         end = fe + int(100 * TICK_RATE)
@@ -47,20 +69,24 @@ def make_match(directory: Path, specs: list[RoundSpec], *, bombsite_places: bool
         )
         b_side = "T" if s.a_side == "CT" else "CT"
         team_rounds += [
-            {"round_num": rn, "team": "A", "side": s.a_side, "equipment_value": s.a_value, "buy_type": rules.classify_buy(rn, s.a_value)},
-            {"round_num": rn, "team": "B", "side": b_side, "equipment_value": s.b_value, "buy_type": rules.classify_buy(rn, s.b_value)},
+            {"round_num": rn, "team": "A", "side": s.a_side, "player_count": s.a_players, "equipment_value": s.a_value,
+             "money": s.a_money, "buy_type": rules.classify_buy(rn, s.a_value, s.a_money, s.a_players)},
+            {"round_num": rn, "team": "B", "side": b_side, "player_count": s.b_players, "equipment_value": s.b_value,
+             "money": s.b_money, "buy_type": rules.classify_buy(rn, s.b_value, s.b_money, s.b_players)},
         ]
         t_players = A_PLAYERS if s.a_side == "T" else B_PLAYERS
         ct_players = B_PLAYERS if s.a_side == "T" else A_PLAYERS
-        t_ids = {sid for sid, _ in t_players}
         for sid, _ in A_PLAYERS + B_PLAYERS:
-            positions.append(_pos(fe, rn, 0.0, sid, "TSpawn" if sid in t_ids else "CTSpawn", True))
-        # 一名 CT 一开始就在包点，不能算 T 进点
-        positions.append(_pos(fe + 8, rn, 0.125, ct_players[0][0], site_place, True))
-        # 一名已经阵亡的 T 在包点，不能算进点
-        positions.append(_pos(fe + 16, rn, 0.25, t_players[1][0], site_place, False))
+            positions.append(_pos(fe, rn, 0.0, sid, None, alive=True, has_bomb=(sid == t_players[0][0])))
+        # 3 名 CT 一开始就在 B 点，不能算 T 进点
+        for sid, _ in ct_players[:3]:
+            positions.append(_pos(fe + 8, rn, 0.125, sid, "B", alive=True, has_bomb=False))
+        states = list(s.t_states)
         if s.entry_seconds is not None:
-            positions.append(_pos(fe + int(s.entry_seconds * TICK_RATE), rn, s.entry_seconds, t_players[0][0], site_place, True))
+            states += entry_group(s.entry_seconds)
+        for st in states:
+            sec = st.seconds
+            positions.append(_pos(fe + int(sec * TICK_RATE), rn, sec, t_players[st.player][0], st.zone, alive=st.alive, has_bomb=st.has_bomb))
         kills += [
             {"tick": fe + 500, "round_num": rn, "attacker_steam_id": ct_players[0][0], "victim_steam_id": t_players[2][0], "weapon": "awp",
              "headshot": True, "attacker_area": "CTSpawn", "victim_area": "Mid", "is_first_kill": True},
@@ -69,19 +95,23 @@ def make_match(directory: Path, specs: list[RoundSpec], *, bombsite_places: bool
         ]
         grenades.append(
             {"round_num": rn, "thrower_steam_id": t_players[0][0], "type": "smoke", "throw_tick": fe + 100,
-             "throw_x": 0.0, "throw_y": 0.0, "throw_z": 0.0, "land_tick": fe + 200, "land_x": 100.0, "land_y": 100.0, "land_z": 0.0, "land_area": "Mid"}
+             "throw_x": 0.0, "throw_y": 0.0, "throw_z": 0.0, "land_tick": fe + 200, "land_x": 100.0, "land_y": 100.0, "land_z": 0.0, "land_area": None}
         )
+    if not bomb_zones:
+        for p in positions:
+            p["bomb_zone"] = None
 
     pl.DataFrame(rounds, schema={
         "round_num": pl.Int32, "start_tick": pl.Int32, "freeze_end_tick": pl.Int32, "end_tick": pl.Int32, "winner": pl.String,
         "win_reason": pl.String, "bomb_site": pl.String, "plant_tick": pl.Int32, "score_a": pl.Int32, "score_b": pl.Int32,
     }).write_parquet(directory / "rounds.parquet")
     pl.DataFrame(team_rounds, schema={
-        "round_num": pl.Int32, "team": pl.String, "side": pl.String, "equipment_value": pl.Int32, "buy_type": pl.String,
+        "round_num": pl.Int32, "team": pl.String, "side": pl.String, "player_count": pl.Int32, "equipment_value": pl.Int32,
+        "money": pl.Int32, "buy_type": pl.String,
     }).write_parquet(directory / "team_rounds.parquet")
     pl.DataFrame(positions, schema={
         "tick": pl.Int32, "round_num": pl.Int32, "seconds": pl.Float32, "steam_id": pl.String, "x": pl.Float32, "y": pl.Float32,
-        "z": pl.Float32, "area": pl.String, "is_alive": pl.Boolean,
+        "z": pl.Float32, "area": pl.String, "is_alive": pl.Boolean, "has_bomb": pl.Boolean, "bomb_zone": pl.String,
     }).write_parquet(directory / "positions.parquet")
     pl.DataFrame(kills, schema={
         "tick": pl.Int32, "round_num": pl.Int32, "attacker_steam_id": pl.String, "victim_steam_id": pl.String, "weapon": pl.String,
@@ -105,5 +135,9 @@ def make_match(directory: Path, specs: list[RoundSpec], *, bombsite_places: bool
     return directory
 
 
-def _pos(tick: int, rn: int, seconds: float, sid: str, area: str, alive: bool) -> dict:
-    return {"tick": tick, "round_num": rn, "seconds": seconds, "steam_id": sid, "x": 0.0, "y": 0.0, "z": 0.0, "area": area, "is_alive": alive}
+def _pos(tick: int, rn: int, seconds: float, sid: str, zone: str | None, *, alive: bool, has_bomb: bool) -> dict:
+    area = {"A": "BombsiteA", "B": "BombsiteB"}.get(zone or "", "Mid")
+    return {
+        "tick": tick, "round_num": rn, "seconds": seconds, "steam_id": sid, "x": 0.0, "y": 0.0, "z": 0.0, "area": area,
+        "is_alive": alive, "has_bomb": has_bomb, "bomb_zone": zone,
+    }

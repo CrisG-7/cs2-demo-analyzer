@@ -163,7 +163,7 @@ def measure_demo(demo: Path, out_dir: Path) -> DemoResult:
         return result
     result.output_bytes = _dir_size(match_dir)
     result.notes = list(result.parse.payload.get("warnings") or [])
-    result.checklist = write_checklist(match_dir, checklist, result.notes)
+    result.checklist = write_checklist(match_dir, checklist, result.notes, result.parse.payload.get("gear"))
     return result
 
 
@@ -220,6 +220,8 @@ def machine_info() -> dict[str, str]:
 
 
 def _mb(n_bytes: float) -> str:
+    if n_bytes < 1024:
+        return f"{int(n_bytes)} 字节"
     if n_bytes < 100 * 1024:
         return f"{n_bytes / 1024:.1f} KB"
     return f"{n_bytes / 1024**2:.1f} MB"
@@ -466,6 +468,11 @@ def render_report(results: list[DemoResult], demo_dir: Path, out_dir: Path, mach
         "- 内存峰值：解析子进程的最大常驻内存，包括 Python 本身和 awpy 映射进内存的 demo 文件。每场一个进程，互不累加。",
         "- 只读名单耗时：在另一个子进程里只读出地图、双方队伍（A / B）和选手的时间。",
         "- 比赛时长：demo 的录制时长。1G = 1024 MB。",
+        "- 购买类型用的是“买完以后”的装备价值和剩余金钱：在场人数取冻结时间结束时；购买时间结束取 demo 里的“购买时间结束”事件"
+        "（没有事件时按 mp_buytime 推算）。花费是这段时间里每名选手的钱每次减少的数额之和（买枪、买甲、买道具都会让钱减少，"
+        "击杀奖励让钱增加，不计入）。装备价值 = 冻结时间结束时的装备价值 + 花费；剩余金钱 = 冻结时间结束时的钱 − 花费，最少为 0。"
+        "长枪数 = 冻结时间结束时手上的长枪 + 购买时间内买的长枪，最多不超过在场人数，捡来的不算；护甲数 = 购买时间内活着时穿过护甲的人数。"
+        "买了又退回的极少见，按买了算。",
         f"- 逐回合核对表在 `{CHECKLIST_DIR}/`，比赛明细在 `{MATCHES_DIR}/`。",
     ]
     return "\n".join(lines) + "\n"

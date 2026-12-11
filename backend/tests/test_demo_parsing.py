@@ -28,7 +28,10 @@ SCHEMA = {
         "winner": pl.String, "win_reason": pl.String, "bomb_site": pl.String, "plant_tick": pl.Int32,
         "score_a": pl.Int32, "score_b": pl.Int32,
     },
-    "team_rounds": {"round_num": pl.Int32, "team": pl.String, "side": pl.String, "equipment_value": pl.Int32, "buy_type": pl.String},
+    "team_rounds": {
+        "round_num": pl.Int32, "team": pl.String, "side": pl.String, "player_count": pl.Int32,
+        "equipment_value": pl.Int32, "money": pl.Int32, "buy_type": pl.String,
+    },
     "kills": {
         "tick": pl.Int32, "round_num": pl.Int32, "attacker_steam_id": pl.String, "victim_steam_id": pl.String,
         "weapon": pl.String, "headshot": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String, "is_first_kill": pl.Boolean,
@@ -41,6 +44,7 @@ SCHEMA = {
     "positions": {
         "tick": pl.Int32, "round_num": pl.Int32, "seconds": pl.Float32, "steam_id": pl.String,
         "x": pl.Float32, "y": pl.Float32, "z": pl.Float32, "area": pl.String, "is_alive": pl.Boolean,
+        "has_bomb": pl.Boolean, "bomb_zone": pl.String,
     },
 }
 
@@ -118,7 +122,23 @@ def test_values_follow_the_schema(matches):
         assert (r["plant_tick"].is_null() == r["bomb_site"].is_null()).all(), name
         tr = t["team_rounds"]
         assert set(tr["team"].unique()) == {"A", "B"} and set(tr["side"].unique()) == {"CT", "T"}, name
-        assert set(tr["buy_type"].unique()) <= {"pistol", "eco", "force", "full"}, name
+        assert set(tr["buy_type"].unique()) <= {"pistol", "eco", "half", "force", "full"}, name
+        # C7：在场人数、剩余金钱和购买类型一致
+        assert tr["player_count"].min() >= 1 and tr["player_count"].max() <= 5, name
+        assert tr["money"].min() >= 0 and tr["equipment_value"].min() >= 0, name
+        from analysis import rules
+
+        for row in tr.iter_rows(named=True):
+            expect = rules.classify_buy(row["round_num"], row["equipment_value"], row["money"], row["player_count"])
+            assert row["buy_type"] == expect, (name, row)
+        pos = t["positions"]
+        assert set(pos["bomb_zone"].drop_nulls().unique()) == {"A", "B"}, name
+        # 同一时刻最多一人带着 C4，而且是 T
+        carriers = pos.filter("has_bomb")
+        assert carriers.group_by("tick").len()["len"].max() == 1, name
+        team = {p["steam_id"]: p["team"] for p in t["meta"]["players"]}
+        t_team = dict(tr.filter(pl.col("side") == "T").select("round_num", "team").iter_rows())
+        assert all(team[sid] == t_team[rn] for rn, sid in carriers.select("round_num", "steam_id").unique().iter_rows()), name
         # A8：道具落点区域全部留空
         assert t["grenades"].height > 0 and t["grenades"]["land_area"].null_count() == t["grenades"].height, name
 
@@ -245,8 +265,41 @@ def test_checklists_mark_pistol_rounds(measured, matches):
         assert len(rows) == matches[r.file]["rounds"].height
         for line in rows:
             cells = [c.strip() for c in line.split("|")[1:-1]]
+            assert len(cells) == 15, line
             pistol = int(cells[0]) in (1, 13)
-            assert (cells[5] == "手枪局") == pistol and (cells[7] == "手枪局") == pistol, line
+            assert (cells[7] == "手枪局") == pistol and (cells[11] == "手枪局") == pistol, line
+            assert cells[6] != "—" and cells[10] != "—", line  # 长枪数 / 护甲数都有
+
+
+def test_mirage_round_9_rush_b_is_fast(measured, matches):
+    """负责人确认：12.5_mirage 第 9 回合的 rush B 是标准的快攻（SPEC-002 补充细节第 5 条）。"""
+    from analysis.checklist import load_match, round_table
+
+    out, _, _ = measured
+    if "12.5_mirage.dem" not in matches:
+        pytest.skip("demo 文件夹里没有 12.5_mirage.dem")
+    row = round_table(load_match(out / "matches" / "12.5_mirage")).filter(pl.col("round_num") == 9).row(0, named=True)
+    assert row["t_tempo"] == "fast" and row["t_entry_seconds"] == pytest.approx(20.8, abs=0.2)
+    assert row["bomb_site"] == "B"
+
+
+def test_after_buy_values_are_at_least_freeze_end_values(matches):
+    """C7：装备价值按买完以后计，不会低于冻结时间结束时 awpy 算的装备价值；长枪数、护甲数不进明细。"""
+    from awpy import Demo
+
+    if "12.5_mirage.dem" not in matches:
+        pytest.skip("demo 文件夹里没有 12.5_mirage.dem")
+    t = matches["12.5_mirage.dem"]
+    economy = Demo(Path(DEMO_DIR) / "12.5_mirage.dem").round_economy.select(
+        "round_num", pl.col("side").replace_strict({"counter-terrorist": "CT", "terrorist": "T"}).alias("side"),
+        pl.col("equipment_value").alias("freeze_end_value"),
+    )
+    joined = t["team_rounds"].join(economy, on=["round_num", "side"])
+    assert joined.height == t["team_rounds"].height
+    assert (joined["equipment_value"] >= joined["freeze_end_value"]).all()
+    assert (joined["equipment_value"] > joined["freeze_end_value"]).any()  # 有人在冻结结束后还买了东西
+    for table in ("team_rounds", "positions"):
+        assert not {"long_guns", "armor", "rifle_count", "armor_count"} & set(t[table].columns)
 
 
 # ---- B5 ----

@@ -7,6 +7,7 @@ dependencies = [
     "anthropic==2.19.0",
     "awpy==3.6.0",
     "fastapi>=0.165.0",
+    "polars==2.2.0",
     "sqlalchemy>=2.1.9",
     "uvicorn>=0.55.0",
 ]
