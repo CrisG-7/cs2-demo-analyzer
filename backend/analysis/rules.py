@@ -9,6 +9,9 @@ from __future__ import annotations
 # 手枪局：常规时间上下半场的第一回合。加时开局有固定的钱，不算手枪局。
 PISTOL_ROUNDS: frozenset[int] = frozenset({1, 13})
 
+# 手枪局后一回合：赢下上一回合手枪局的一方一律记为全起，不看金额；输掉的一方照常判断。
+PISTOL_FOLLOWUP_ROUNDS: frozenset[int] = frozenset(r + 1 for r in PISTOL_ROUNDS)
+
 # 购买类型：买完以后的人均值（全队合计 ÷ 冻结时间结束时的在场人数，美元）。取法见 demo_parser.after_buy。
 FULL_MIN_EQUIPMENT = 3_500  # 人均装备价值达到它是全起
 ECO_MAX_EQUIPMENT = 1_000  # 人均装备价值低于它是 eco
@@ -51,13 +54,21 @@ def is_pistol_round(round_num: int) -> bool:
     return round_num in PISTOL_ROUNDS
 
 
-def classify_buy(round_num: int, equipment_value: int, money: int, player_count: int) -> str:
+def won_previous_pistol(round_num: int, team: str, winner_of: dict[int, str | None]) -> bool:
+    """这一回合是不是手枪局后一回合，而且 team 赢下了上一回合的手枪局。winner_of：回合号 → 胜方。"""
+    return round_num in PISTOL_FOLLOWUP_ROUNDS and winner_of.get(round_num - 1) == team
+
+
+def classify_buy(round_num: int, equipment_value: int, money: int, player_count: int, won_pistol: bool = False) -> str:
     """一支队伍在一个回合的购买类型：pistol、eco、half、force 或 full。
 
     equipment_value 和 money 是全队合计，按 player_count 折算成人均再判断。
+    won_pistol：这一队赢下了上一回合的手枪局（见 won_previous_pistol），手枪局后一回合直接记全起。
     """
     if is_pistol_round(round_num):
         return PISTOL
+    if won_pistol and round_num in PISTOL_FOLLOWUP_ROUNDS:
+        return FULL
     if player_count <= 0:
         return ECO  # 没有人在场，也就没有装备
     equipment = equipment_value / player_count

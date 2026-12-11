@@ -179,6 +179,8 @@ def render_checklist(match: Match, notes: list[str] | None = None, gear: list[di
         "判断标准（当前标准，阈值见 backend/analysis/rules.py）：",
         "",
         f"- 手枪局：第 {'、'.join(map(str, sorted(rules.PISTOL_ROUNDS)))} 回合；加时回合不算",
+        f"- 手枪局后一回合（第 {'、'.join(map(str, sorted(rules.PISTOL_FOLLOWUP_ROUNDS)))} 回合）：赢下手枪局的一方一律记为全起，"
+        "不看金额；输掉的一方按下面的标准照常判断",
         "- 购买类型（手枪局以外）：看买完以后（购买时间结束时，算上冻结时间结束后买的东西，不算捡来的枪和击杀奖励）"
         "的人均装备价值和人均剩余金钱（全队合计 ÷ 冻结时间结束时的在场人数）。"
         f"人均装备价值 ${rules.FULL_MIN_EQUIPMENT:,} 及以上为全起；低于 ${rules.ECO_MAX_EQUIPMENT:,} 为 eco；"

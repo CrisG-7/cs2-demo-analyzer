@@ -155,6 +155,22 @@ def test_checklist_values(match):
     assert cells[13][3] == "T" and cells[13][13] == "常规"
 
 
+def test_pistol_winner_is_full_in_rounds_2_and_14(tmp_path):
+    # B 赢下第 1 回合手枪局，A 赢下第 13 回合手枪局；后一回合两队都只有很少的钱
+    specs = [RoundSpec(winner="B", win_reason="terrorists_win")]
+    specs += [RoundSpec(a_value=8_000, a_money=2_000, b_value=8_000, b_money=2_000)]  # 2
+    specs += [RoundSpec() for _ in range(10)]  # 3–12
+    specs += [RoundSpec(a_side="T", winner="A", win_reason="terrorists_win")]  # 13
+    specs += [RoundSpec(a_side="T", a_value=17_350, a_money=3_300, b_value=17_350, b_money=3_300)]  # 14
+    specs += [RoundSpec(a_side="T", a_value=17_350, a_money=3_300, b_value=17_350, b_money=3_300)]  # 15
+    text = render_checklist(load_match(make_match(tmp_path / "m", specs)))
+    cells = table_cells(text)
+    assert cells[2][7] == "强起" and cells[2][11] == "全起"  # A 输了手枪局照常判断；B 赢了记全起
+    assert cells[14][7] == "全起" and cells[14][11] == "强起"
+    assert cells[15][7] == "强起" and cells[15][11] == "强起"  # 第 15 回合不受影响
+    assert "手枪局后一回合（第 2、14 回合）：赢下手枪局的一方一律记为全起" in text
+
+
 def test_parse_notes_are_listed(match):
     text = render_checklist(match, ["没有一方达到获胜分（A 12 : 10 B）：比赛提前结束或 demo 不完整"])
     assert "注意：" in text and "比赛提前结束或 demo 不完整" in text

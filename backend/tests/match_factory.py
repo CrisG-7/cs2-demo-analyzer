@@ -55,6 +55,7 @@ def make_match(directory: Path, specs: list[RoundSpec], *, map_name: str = "de_t
     directory.mkdir(parents=True, exist_ok=True)
     rounds, team_rounds, positions, kills, grenades = [], [], [], [], []
     score = {"A": 0, "B": 0}
+    winner_of = {rn: s.winner for rn, s in enumerate(specs, 1)}
     for rn, s in enumerate(specs, 1):
         fe = 10_000 * rn
         end = fe + int(100 * TICK_RATE)
@@ -70,9 +71,11 @@ def make_match(directory: Path, specs: list[RoundSpec], *, map_name: str = "de_t
         b_side = "T" if s.a_side == "CT" else "CT"
         team_rounds += [
             {"round_num": rn, "team": "A", "side": s.a_side, "player_count": s.a_players, "equipment_value": s.a_value,
-             "money": s.a_money, "buy_type": rules.classify_buy(rn, s.a_value, s.a_money, s.a_players)},
+             "money": s.a_money,
+             "buy_type": rules.classify_buy(rn, s.a_value, s.a_money, s.a_players, rules.won_previous_pistol(rn, "A", winner_of))},
             {"round_num": rn, "team": "B", "side": b_side, "player_count": s.b_players, "equipment_value": s.b_value,
-             "money": s.b_money, "buy_type": rules.classify_buy(rn, s.b_value, s.b_money, s.b_players)},
+             "money": s.b_money,
+             "buy_type": rules.classify_buy(rn, s.b_value, s.b_money, s.b_players, rules.won_previous_pistol(rn, "B", winner_of))},
         ]
         t_players = A_PLAYERS if s.a_side == "T" else B_PLAYERS
         ct_players = B_PLAYERS if s.a_side == "T" else A_PLAYERS

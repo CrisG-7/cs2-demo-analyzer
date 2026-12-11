@@ -51,6 +51,36 @@ def test_other_rounds_including_overtime_are_not_pistol(round_num):
     assert rules.classify_buy(round_num, 17_500, 0, 5) == "full"
 
 
+# ---- 手枪局后一回合（第 2、14 回合）----
+
+
+@pytest.mark.parametrize("round_num", [2, 14])
+def test_pistol_winner_is_full_in_the_next_round_whatever_the_money(round_num):
+    winner_of = {round_num - 1: "A"}
+    assert rules.won_previous_pistol(round_num, "A", winner_of)
+    assert not rules.won_previous_pistol(round_num, "B", winner_of)
+    # 赢家：人均 $3,470、剩 $660（12.7_cache 第 14 回合 A 队），甚至人均只有 $500，都记全起
+    assert rules.classify_buy(round_num, 17_350, 3_300, 5, won_pistol=True) == "full"
+    assert rules.classify_buy(round_num, 2_500, 0, 5, won_pistol=True) == "full"
+    # 输家照常判断
+    assert rules.classify_buy(round_num, 17_350, 3_300, 5, won_pistol=False) == "force"
+    assert rules.classify_buy(round_num, 2_500, 0, 5, won_pistol=False) == "eco"
+
+
+@pytest.mark.parametrize("round_num", [3, 13, 15, 25, 26, 29])
+def test_other_rounds_ignore_the_pistol_winner_rule(round_num):
+    # 加时没有手枪局：第 25 回合赢了，第 26 回合也照常判断
+    winner_of = {round_num - 1: "A"}
+    assert not rules.won_previous_pistol(round_num, "A", winner_of)
+    expected = "pistol" if round_num == 13 else "force"
+    assert rules.classify_buy(round_num, 17_350, 3_300, 5, won_pistol=True) == expected
+
+
+def test_no_winner_in_the_pistol_round_means_no_bonus():
+    assert not rules.won_previous_pistol(2, "A", {1: None})
+    assert not rules.won_previous_pistol(2, "A", {})
+
+
 @pytest.mark.parametrize(
     ("weapon", "expected"),
     [("ak47", True), ("m4a1", True), ("m4a1_silencer", True), ("weapon_awp", True), ("ssg08", True), ("galilar", True),
@@ -79,6 +109,7 @@ def test_tempo_thresholds(seconds, expected):
 
 def test_thresholds_live_in_one_place():
     assert rules.PISTOL_ROUNDS == {1, 13}
+    assert rules.PISTOL_FOLLOWUP_ROUNDS == {2, 14}
     assert (rules.ECO_MAX_EQUIPMENT, rules.FULL_MIN_EQUIPMENT, rules.HALF_MIN_MONEY) == (1_000, 3_500, 1_500)
     assert rules.ENTRY_MIN_T_IN_SITE == 3
     assert rules.BOMBSITE_PLACES == {"BombsiteA", "BombsiteB"}
