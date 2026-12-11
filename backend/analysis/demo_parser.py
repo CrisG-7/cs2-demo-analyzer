@@ -476,13 +476,15 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         )
     }
     tr_rows, gear = [], []
+    winner_of = dict(rounds_df.select("round_num", "winner").iter_rows())
     for rn, side in a_side.items():
         for team, team_side in (("A", side), ("B", T if side == CT else CT)):
             players, value, money, long_guns, armor = freeze_team.get((rn, team), (0, 0, 0, 0, 0))
             tr_rows.append(
                 {
                     "round_num": rn, "team": team, "side": team_side, "player_count": players, "equipment_value": value,
-                    "money": money, "buy_type": rules.classify_buy(rn, value, money, players),
+                    "money": money,
+                    "buy_type": rules.classify_buy(rn, value, money, players, rules.won_previous_pistol(rn, team, winner_of)),
                 }
             )
             gear.append({"round_num": rn, "team": team, "long_guns": long_guns, "armor": armor})

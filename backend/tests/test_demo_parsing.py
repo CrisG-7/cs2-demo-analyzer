@@ -128,8 +128,10 @@ def test_values_follow_the_schema(matches):
         assert tr["money"].min() >= 0 and tr["equipment_value"].min() >= 0, name
         from analysis import rules
 
+        winner_of = dict(r.select("round_num", "winner").iter_rows())
         for row in tr.iter_rows(named=True):
-            expect = rules.classify_buy(row["round_num"], row["equipment_value"], row["money"], row["player_count"])
+            won = rules.won_previous_pistol(row["round_num"], row["team"], winner_of)
+            expect = rules.classify_buy(row["round_num"], row["equipment_value"], row["money"], row["player_count"], won)
             assert row["buy_type"] == expect, (name, row)
         pos = t["positions"]
         assert set(pos["bomb_zone"].drop_nulls().unique()) == {"A", "B"}, name
@@ -282,6 +284,21 @@ def test_mirage_round_9_rush_b_is_fast(measured, matches):
     # 开始下包在 20.8 秒；带 C4 的 T 进入 B 点区域更早
     assert row["t_tempo"] == "fast" and row["t_entry_seconds"] <= 20.9
     assert row["bomb_site"] == "B"
+
+
+def test_pistol_winners_are_full_in_the_next_round(matches):
+    """C4：第 2、14 回合赢下手枪局的一方判为全起，例如 12.7_cache 第 14 回合的 A 队（人均 $3,470）。"""
+    for name, t in matches.items():
+        winner_of = dict(t["rounds"].select("round_num", "winner").iter_rows())
+        for rn in (2, 14):
+            if winner_of.get(rn - 1) and rn in winner_of:
+                row = t["team_rounds"].filter((pl.col("round_num") == rn) & (pl.col("team") == winner_of[rn - 1])).row(0, named=True)
+                assert row["buy_type"] == "full", (name, rn)
+    if "12.7_cache.dem" in matches:
+        tr = matches["12.7_cache.dem"]["team_rounds"]
+        a14 = tr.filter((pl.col("round_num") == 14) & (pl.col("team") == "A")).row(0, named=True)
+        assert matches["12.7_cache.dem"]["rounds"].filter(pl.col("round_num") == 13)["winner"][0] == "A"
+        assert a14["buy_type"] == "full" and a14["equipment_value"] / a14["player_count"] < 3_500
 
 
 def test_after_buy_values_are_at_least_freeze_end_values(matches):
