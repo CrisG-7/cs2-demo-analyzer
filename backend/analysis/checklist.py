@@ -112,7 +112,7 @@ def t_entry_seconds(match: Match) -> dict[int, float | None]:
 
 
 def round_table(match: Match, gear: list[dict] | None = None) -> pl.DataFrame:
-    """核对表的每一行（未格式化的值）。gear：冻结时间结束时每队的长枪数和护甲数。"""
+    """核对表的每一行（未格式化的值）。gear：买完以后每队的长枪数和护甲数。"""
 
     def team_cols(team: str) -> pl.DataFrame:
         t = team.lower()
@@ -178,7 +178,8 @@ def render_checklist(match: Match, notes: list[str] | None = None, gear: list[di
         "判断标准（当前标准，阈值见 backend/analysis/rules.py）：",
         "",
         f"- 手枪局：第 {'、'.join(map(str, sorted(rules.PISTOL_ROUNDS)))} 回合；加时回合不算",
-        "- 购买类型（手枪局以外）：看冻结时间结束时的人均装备价值和人均剩余金钱（全队合计 ÷ 在场人数）。"
+        "- 购买类型（手枪局以外）：看买完以后（购买时间结束时，算上冻结时间结束后买的东西，不算捡来的枪和击杀奖励）"
+        "的人均装备价值和人均剩余金钱（全队合计 ÷ 冻结时间结束时的在场人数）。"
         f"人均装备价值 ${rules.FULL_MIN_EQUIPMENT:,} 及以上为全起；低于 ${rules.ECO_MAX_EQUIPMENT:,} 为 eco；"
         f"${rules.ECO_MAX_EQUIPMENT:,} 至 ${rules.FULL_MIN_EQUIPMENT - 1:,} 之间时，人均剩余金钱 ${rules.HALF_MIN_MONEY:,} 及以上为半起，"
         "否则为强起",
@@ -186,7 +187,7 @@ def render_checklist(match: Match, notes: list[str] | None = None, gear: list[di
         f"并且同一个包点里至少有 {rules.ENTRY_MIN_T_IN_SITE} 名存活的 T（含带 C4 的）的最早时刻；开始下包的时刻",
         f"- T 方节奏：{rules.FAST_MAX_SECONDS:g} 秒以内为快攻，{rules.FAST_MAX_SECONDS:g} 至 {rules.NORMAL_MAX_SECONDS:g} 秒为常规，"
         f"超过 {rules.NORMAL_MAX_SECONDS:g} 秒为慢打；回合结束前没有满足进点条件、也没下包为未进点",
-        "- 长枪数 / 护甲数：冻结时间结束时的人数。长枪是步枪和狙击枪，护甲包括半甲和全甲。只用来帮助核对，不参与判断",
+        "- 长枪数 / 护甲数：和装备价值一样按买完以后计的人数。长枪是步枪和狙击枪（捡来的不算），护甲包括半甲和全甲。只用来帮助核对，不参与判断",
     ]
     notes = list(notes or [])
     if not bomb_zone_present(match) and NO_BOMB_ZONE_NOTE not in notes:

@@ -65,7 +65,7 @@ class ParseResult:
     incomplete: bool = False
     bomb_zone_missing: bool = False
     plant_start_estimated: bool = False
-    # 冻结时间结束时每队的长枪数和护甲数：只写进核对表，不进 Parquet
+    # 买完以后每队的长枪数和护甲数：只写进核对表，不进 Parquet
     gear: list[dict[str, Any]] = field(default_factory=list)
 
 

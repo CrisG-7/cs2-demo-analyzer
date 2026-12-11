@@ -123,6 +123,10 @@ def test_checklist_columns_header_and_standards(match):
     for phrase in ["$3,500 及以上为全起", "低于 $1,000 为 eco", "$1,500 及以上为半起", "至少有 3 名存活的 T", "30 秒以内为快攻", "超过 70 秒为慢打", "长枪是步枪和狙击枪"]:
         assert phrase in text, phrase
     assert "注意：" not in text
+    # 表里的数按买完以后算，表头也要这样写（负责人会照着表头进游戏核对）
+    standards = text.split("判断标准")[1].split("| 回合号")[0]
+    assert "买完以后" in standards
+    assert "看冻结时间结束时的人均" not in standards and "冻结时间结束时的人数" not in standards
 
 
 def test_checklist_values(match):

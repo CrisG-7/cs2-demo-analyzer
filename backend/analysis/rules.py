@@ -9,7 +9,7 @@ from __future__ import annotations
 # 手枪局：常规时间上下半场的第一回合。加时开局有固定的钱，不算手枪局。
 PISTOL_ROUNDS: frozenset[int] = frozenset({1, 13})
 
-# 购买类型：冻结时间结束时的人均值（全队合计 ÷ 在场人数，美元）。
+# 购买类型：买完以后的人均值（全队合计 ÷ 冻结时间结束时的在场人数，美元）。取法见 demo_parser.after_buy。
 FULL_MIN_EQUIPMENT = 3_500  # 人均装备价值达到它是全起
 ECO_MAX_EQUIPMENT = 1_000  # 人均装备价值低于它是 eco
 HALF_MIN_MONEY = 1_500  # 介于两者之间时，人均剩余金钱达到它是半起，否则是强起
