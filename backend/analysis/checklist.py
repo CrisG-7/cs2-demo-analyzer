@@ -13,7 +13,7 @@ from typing import Any
 import polars as pl
 
 from analysis import rules
-from analysis.demo_parser import NO_BOMB_ZONE_NOTE
+from analysis.demo_parser import NO_BOMBSITE_NOTE
 
 BUY_LABEL = {rules.PISTOL: "手枪局", rules.ECO: "eco", rules.HALF: "半起", rules.FORCE: "强起", rules.FULL: "全起"}
 TEMPO_LABEL = {rules.FAST: "快攻", rules.NORMAL: "常规", rules.SLOW: "慢打", rules.NO_ENTRY: "未进点"}
@@ -67,17 +67,20 @@ def load_match(match_dir: str | Path) -> Match:
     )
 
 
-def bomb_zone_present(match: Match) -> bool:
-    """demo 里有没有包点范围的信息（全场有没有人进过包点范围）。"""
-    return match.positions["bomb_zone"].null_count() < match.positions.height
+def bombsite_places_present(match: Match) -> bool:
+    """demo 里有没有包点地点名（BombsiteA、BombsiteB）。"""
+    return match.positions.filter(pl.col("area").is_in(list(rules.BOMBSITE_PLACES))).height > 0
 
 
 def t_entry_seconds(match: Match) -> dict[int, float | None]:
-    """每回合 T 方进点用时（秒）。
+    """每回合 T 方进点用时（秒），取下面三种情况最早出现的一刻：
 
-    进点时刻：带 C4 的 T 在包点范围里，并且同一个包点里至少有 rules.ENTRY_MIN_T_IN_SITE 名
-    存活的 T（含带 C4 的）的最早抽样时刻。开始下包也算进点，两者取较早的一个。
-    C4 掉在地上或正在传递时没人带 C4，这些时刻不算。
+    1. 带 C4 的 T 进入包点区域；
+    2. 至少 rules.ENTRY_MIN_T_IN_SITE 名存活的 T 同时在同一个包点区域里（带不带 C4 都算）；
+    3. 开始下包。
+
+    包点区域是地点名 BombsiteA、BombsiteB（positions.area），“同一个包点区域”就是地点名相同。
+    C4 掉在地上或正在传递时没人带，只能靠第 2、3 种。
     """
     t_team = match.team_rounds.filter(pl.col("side") == "T").select("round_num", pl.col("team").alias("t_team"))
     team_of = pl.DataFrame(
@@ -85,26 +88,24 @@ def t_entry_seconds(match: Match) -> dict[int, float | None]:
         schema={"steam_id": pl.String, "team": pl.String},
     )
     in_site = (
-        match.positions.filter(pl.col("is_alive"), pl.col("bomb_zone").is_not_null())
+        match.positions.filter(pl.col("is_alive"), pl.col("area").is_in(list(rules.BOMBSITE_PLACES)))
         .join(team_of, on="steam_id")
         .join(t_team, on="round_num")
         .filter(pl.col("team") == pl.col("t_team"))
     )
-    counts = in_site.group_by("round_num", "tick", "bomb_zone").agg(pl.len().alias("t_in_site"))
-    entered = dict(
-        in_site.filter(pl.col("has_bomb"))
-        .select("round_num", "tick", "seconds", "bomb_zone")
-        .join(counts, on=["round_num", "tick", "bomb_zone"])
+    carrier = in_site.filter(pl.col("has_bomb")).group_by("round_num").agg(pl.col("seconds").min())
+    group = (
+        in_site.group_by("round_num", "tick", "area")
+        .agg(pl.len().alias("t_in_site"), pl.col("seconds").first())
         .filter(pl.col("t_in_site") >= rules.ENTRY_MIN_T_IN_SITE)
         .group_by("round_num")
         .agg(pl.col("seconds").min())
-        .iter_rows()
     )
+    by_carrier = dict(carrier.iter_rows())
+    by_group = dict(group.iter_rows())
     out: dict[int, float | None] = {}
     for rn, fe, plant in match.rounds.select("round_num", "freeze_end_tick", "plant_tick").iter_rows():
-        candidates = []
-        if rn in entered:
-            candidates.append(float(entered[rn]))
+        candidates = [float(d[rn]) for d in (by_carrier, by_group) if rn in d]
         if plant is not None:
             candidates.append((plant - fe) / match.tick_rate)
         out[rn] = min(candidates) if candidates else None
@@ -183,15 +184,16 @@ def render_checklist(match: Match, notes: list[str] | None = None, gear: list[di
         f"人均装备价值 ${rules.FULL_MIN_EQUIPMENT:,} 及以上为全起；低于 ${rules.ECO_MAX_EQUIPMENT:,} 为 eco；"
         f"${rules.ECO_MAX_EQUIPMENT:,} 至 ${rules.FULL_MIN_EQUIPMENT - 1:,} 之间时，人均剩余金钱 ${rules.HALF_MIN_MONEY:,} 及以上为半起，"
         "否则为强起",
-        "- T 方进点用时：从冻结时间结束算起，取下面两者中较早的一个：带 C4 的 T 在包点范围里、"
-        f"并且同一个包点里至少有 {rules.ENTRY_MIN_T_IN_SITE} 名存活的 T（含带 C4 的）的最早时刻；开始下包的时刻",
+        "- T 方进点用时：从冻结时间结束算起，取下面三种情况最早出现的一刻：带 C4 的 T 进入包点区域；"
+        f"至少 {rules.ENTRY_MIN_T_IN_SITE} 名存活的 T 同时在同一个包点区域里（带不带 C4 都算）；开始下包。"
+        f"包点区域指 demo 的地点名 {'、'.join(sorted(rules.BOMBSITE_PLACES))}",
         f"- T 方节奏：{rules.FAST_MAX_SECONDS:g} 秒以内为快攻，{rules.FAST_MAX_SECONDS:g} 至 {rules.NORMAL_MAX_SECONDS:g} 秒为常规，"
-        f"超过 {rules.NORMAL_MAX_SECONDS:g} 秒为慢打；回合结束前没有满足进点条件、也没下包为未进点",
+        f"超过 {rules.NORMAL_MAX_SECONDS:g} 秒为慢打；三种情况都没出现为未进点",
         "- 长枪数 / 护甲数：和装备价值一样按买完以后计的人数。长枪是步枪和狙击枪（捡来的不算），护甲包括半甲和全甲。只用来帮助核对，不参与判断",
     ]
     notes = list(notes or [])
-    if not bomb_zone_present(match) and NO_BOMB_ZONE_NOTE not in notes:
-        notes.append(NO_BOMB_ZONE_NOTE)
+    if not bombsite_places_present(match) and NO_BOMBSITE_NOTE not in notes:
+        notes.append(NO_BOMBSITE_NOTE)
     if notes:
         lines += ["", "注意：", ""] + [f"- {n}" for n in notes]
     lines += [

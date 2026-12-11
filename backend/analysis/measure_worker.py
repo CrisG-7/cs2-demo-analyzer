@@ -33,7 +33,7 @@ def main(argv: list[str]) -> int:
                 "score_b": result.score_b,
                 "warnings": result.warnings,
                 "incomplete": result.incomplete,
-                "bomb_zone_missing": result.bomb_zone_missing,
+                "bombsite_places_missing": result.bombsite_places_missing,
                 "gear": result.gear,
             }
         elif mode == "roster":

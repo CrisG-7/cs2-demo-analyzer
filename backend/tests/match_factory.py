@@ -22,7 +22,7 @@ class TAt:
 
     seconds: float
     player: int
-    zone: str | None  # A、B 或 None（不在包点范围里）
+    zone: str | None  # 所在包点区域：A（地点名 BombsiteA）、B（BombsiteB）或 None
     has_bomb: bool = False
     alive: bool = True
 
@@ -39,19 +39,19 @@ class RoundSpec:
     b_value: int = 25_000
     b_money: int = 5_000
     b_players: int = 5
-    entry_seconds: float | None = None  # 这一刻带 C4 的 T 和另外 2 名 T 一起在 B 点
+    entry_seconds: float | None = None  # 这一刻带 C4 的 T 和另外 2 名 T 一起进入 B 点
     plant_seconds: float | None = None  # 开始下包的时间
     bomb_site: str | None = None
     t_states: list[TAt] = field(default_factory=list)  # 额外的 T 方状态
 
 
 def entry_group(seconds: float, zone: str = "B") -> list[TAt]:
-    """带 C4 的 T 和另外 2 名存活的 T 同时在一个包点里：满足进点条件。"""
+    """带 C4 的 T 和另外 2 名存活的 T 同时进入一个包点区域。"""
     return [TAt(seconds, 0, zone, has_bomb=True), TAt(seconds, 1, zone), TAt(seconds, 2, zone)]
 
 
-def make_match(directory: Path, specs: list[RoundSpec], *, map_name: str = "de_test", bomb_zones: bool = True) -> Path:
-    """bomb_zones=False 时 positions 里没有任何人进过包点范围（模拟 demo 缺少包点范围信息）。"""
+def make_match(directory: Path, specs: list[RoundSpec], *, map_name: str = "de_test", bombsite_places: bool = True) -> Path:
+    """bombsite_places=False 时地点名里没有 BombsiteA、BombsiteB（模拟缺少包点地点名的地图）。"""
     directory.mkdir(parents=True, exist_ok=True)
     rounds, team_rounds, positions, kills, grenades = [], [], [], [], []
     score = {"A": 0, "B": 0}
@@ -78,7 +78,7 @@ def make_match(directory: Path, specs: list[RoundSpec], *, map_name: str = "de_t
         ct_players = B_PLAYERS if s.a_side == "T" else A_PLAYERS
         for sid, _ in A_PLAYERS + B_PLAYERS:
             positions.append(_pos(fe, rn, 0.0, sid, None, alive=True, has_bomb=(sid == t_players[0][0])))
-        # 3 名 CT 一开始就在 B 点，不能算 T 进点
+        # 3 名 CT 一开始就在 B 点区域，不能算 T 进点
         for sid, _ in ct_players[:3]:
             positions.append(_pos(fe + 8, rn, 0.125, sid, "B", alive=True, has_bomb=False))
         states = list(s.t_states)
@@ -97,9 +97,10 @@ def make_match(directory: Path, specs: list[RoundSpec], *, map_name: str = "de_t
             {"round_num": rn, "thrower_steam_id": t_players[0][0], "type": "smoke", "throw_tick": fe + 100,
              "throw_x": 0.0, "throw_y": 0.0, "throw_z": 0.0, "land_tick": fe + 200, "land_x": 100.0, "land_y": 100.0, "land_z": 0.0, "land_area": None}
         )
-    if not bomb_zones:
+    if not bombsite_places:
         for p in positions:
-            p["bomb_zone"] = None
+            if p["area"] in ("BombsiteA", "BombsiteB"):
+                p["area"] = "SiteArea"
 
     pl.DataFrame(rounds, schema={
         "round_num": pl.Int32, "start_tick": pl.Int32, "freeze_end_tick": pl.Int32, "end_tick": pl.Int32, "winner": pl.String,

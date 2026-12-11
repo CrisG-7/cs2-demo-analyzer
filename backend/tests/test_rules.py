@@ -81,6 +81,7 @@ def test_thresholds_live_in_one_place():
     assert rules.PISTOL_ROUNDS == {1, 13}
     assert (rules.ECO_MAX_EQUIPMENT, rules.FULL_MIN_EQUIPMENT, rules.HALF_MIN_MONEY) == (1_000, 3_500, 1_500)
     assert rules.ENTRY_MIN_T_IN_SITE == 3
+    assert rules.BOMBSITE_PLACES == {"BombsiteA", "BombsiteB"}
     assert (rules.FAST_MAX_SECONDS, rules.NORMAL_MAX_SECONDS) == (30.0, 70.0)
 
 

@@ -3,7 +3,7 @@
 import pytest
 
 from analysis.checklist import load_match, render_checklist, round_table
-from analysis.demo_parser import NO_BOMB_ZONE_NOTE
+from analysis.demo_parser import NO_BOMBSITE_NOTE
 from tests.match_factory import RoundSpec, TAt, entry_group, make_match
 
 COLUMNS = (
@@ -24,63 +24,74 @@ def entry(tmp_path, *states, plant=None, specs_before=0, a_side="CT"):
     return row["t_entry_seconds"], row["t_tempo"]
 
 
-# ---- 进点条件（C4）----
+# ---- 进点条件（C4）：三种情况取最早的一刻 ----
 
 
-def test_bomb_carrier_with_two_more_ts_in_the_same_site_is_an_entry(tmp_path):
-    secs, tempo = entry(tmp_path, *entry_group(18.0))
+def test_bomb_carrier_alone_entering_a_site_is_an_entry(tmp_path):
+    secs, tempo = entry(tmp_path, TAt(18.0, 0, "B", has_bomb=True))
     assert secs == pytest.approx(18.0) and tempo == "fast"
 
 
-def test_carrier_in_site_with_fewer_than_three_ts_is_not_an_entry(tmp_path):
-    # 带 C4 的 T 和另 1 名 T 在 B 点（共 2 人），第 3 名在 A 点
-    secs, tempo = entry(tmp_path, TAt(15.0, 0, "B", has_bomb=True), TAt(15.0, 1, "B"), TAt(15.0, 2, "A"))
-    assert secs is None and tempo == "no_entry"
-
-
-def test_three_ts_in_site_without_the_bomb_is_not_an_entry(tmp_path):
-    secs, tempo = entry(tmp_path, TAt(15.0, 1, "B"), TAt(15.0, 2, "B"), TAt(15.0, 3, "B"), TAt(15.0, 0, None, has_bomb=True))
-    assert secs is None and tempo == "no_entry"
-
-
-def test_bomb_on_the_ground_is_not_an_entry(tmp_path):
-    # C4 掉在地上：没人带 C4，3 名 T 在包点也不算；捡起后才算
-    states = [TAt(20.0, i, "A") for i in range(3)] + [TAt(40.0, 0, "A", has_bomb=True), TAt(40.0, 1, "A"), TAt(40.0, 2, "A")]
+def test_three_ts_without_the_bomb_in_one_site_is_an_entry(tmp_path):
+    states = [TAt(40.0, 1, "A"), TAt(40.0, 2, "A"), TAt(40.0, 3, "A"), TAt(40.0, 0, None, has_bomb=True)]
     secs, tempo = entry(tmp_path, *states)
     assert secs == pytest.approx(40.0) and tempo == "normal"
 
 
-def test_dead_ts_do_not_count(tmp_path):
-    states = [TAt(12.0, 0, "B", has_bomb=True), TAt(12.0, 1, "B"), TAt(12.0, 2, "B", alive=False)]
+def test_two_ts_without_the_bomb_in_a_site_is_not_an_entry(tmp_path):
+    states = [TAt(15.0, 1, "B"), TAt(15.0, 2, "B"), TAt(15.0, 0, None, has_bomb=True)]
+    secs, tempo = entry(tmp_path, *states)
+    assert secs is None and tempo == "no_entry"
+
+
+def test_three_ts_split_over_two_sites_is_not_an_entry(tmp_path):
+    states = [TAt(25.0, 1, "A"), TAt(25.0, 2, "A"), TAt(25.0, 3, "B"), TAt(25.0, 0, None, has_bomb=True)]
     secs, _ = entry(tmp_path, *states)
     assert secs is None
 
 
-def test_ts_must_be_in_the_same_site(tmp_path):
-    states = [TAt(25.0, 0, "A", has_bomb=True), TAt(25.0, 1, "B"), TAt(25.0, 2, "B"), TAt(25.0, 3, "B")]
+def test_bomb_on_the_ground_only_counts_three_ts(tmp_path):
+    # C4 掉在地上没人带：2 名 T 在 A 点不算，3 名 T 在 A 点才算
+    states = [TAt(20.0, 1, "A"), TAt(20.0, 2, "A"), TAt(50.0, 1, "A"), TAt(50.0, 2, "A"), TAt(50.0, 3, "A")]
+    secs, tempo = entry(tmp_path, *states)
+    assert secs == pytest.approx(50.0) and tempo == "normal"
+
+
+def test_dead_ts_do_not_count(tmp_path):
+    # 阵亡的带 C4 的 T 在包点区域不算；2 名存活 + 1 名阵亡也不够 3 人
+    states = [TAt(12.0, 0, "B", has_bomb=True, alive=False), TAt(12.0, 1, "B"), TAt(12.0, 2, "B"), TAt(12.0, 3, "B", alive=False)]
     secs, _ = entry(tmp_path, *states)
     assert secs is None
 
 
 def test_cts_in_site_do_not_count(tmp_path):
-    # 工厂在每回合 0.125 秒放了 3 名 CT 在 B 点；这里 T 方只有带 C4 的一个人在 B 点
-    secs, _ = entry(tmp_path, TAt(0.125, 0, "B", has_bomb=True))
-    assert secs is None
+    # 工厂在每回合 0.125 秒放了 3 名 CT 在 B 点区域；T 方没人进包点
+    secs, tempo = entry(tmp_path)
+    assert secs is None and tempo == "no_entry"
 
 
 @pytest.mark.parametrize(
-    ("group_at", "plant_at", "expected"),
-    [(45.0, 30.0, 30.0), (20.0, 50.0, 20.0), (None, 71.0, 71.0)],
+    ("carrier_at", "group_at", "plant_at", "expected"),
+    [
+        (50.0, 40.0, 30.0, 30.0),  # 下包最早
+        (50.0, 40.0, None, 40.0),  # 3 人最早
+        (35.0, 40.0, 60.0, 35.0),  # 带 C4 的 T 最早
+        (None, None, 71.0, 71.0),  # 只有下包
+    ],
 )
-def test_entry_is_the_earlier_of_group_and_plant(tmp_path, group_at, plant_at, expected):
-    states = entry_group(group_at) if group_at is not None else []
+def test_entry_is_the_earliest_of_the_three(tmp_path, carrier_at, group_at, plant_at, expected):
+    states = []
+    if carrier_at is not None:
+        states.append(TAt(carrier_at, 0, "A", has_bomb=True))
+    if group_at is not None:
+        states += [TAt(group_at, i, "B") for i in (1, 2, 3)]
     secs, _ = entry(tmp_path, *states, plant=plant_at)
     assert secs == pytest.approx(expected)
 
 
 @pytest.mark.parametrize(("seconds", "tempo"), [(30.0, "fast"), (30.125, "normal"), (70.0, "normal"), (70.125, "slow")])
 def test_tempo_boundaries_through_the_whole_path(tmp_path, seconds, tempo):
-    assert entry(tmp_path, *entry_group(seconds))[1] == tempo
+    assert entry(tmp_path, TAt(seconds, 0, "B", has_bomb=True))[1] == tempo
 
 
 def test_overtime_round_uses_the_same_rule(tmp_path):
@@ -120,7 +131,7 @@ def test_checklist_columns_header_and_standards(match):
     assert "A = 第一回合打 CT 的一方" in text
     assert "队伍 A：Alpha" in text and "队伍 B：队伍 B" in text
     # 表头写上当前的标准
-    for phrase in ["$3,500 及以上为全起", "低于 $1,000 为 eco", "$1,500 及以上为半起", "至少有 3 名存活的 T", "30 秒以内为快攻", "超过 70 秒为慢打", "长枪是步枪和狙击枪"]:
+    for phrase in ["$3,500 及以上为全起", "低于 $1,000 为 eco", "$1,500 及以上为半起", "带 C4 的 T 进入包点区域", "至少 3 名存活的 T 同时在同一个包点区域里", "BombsiteA、BombsiteB", "30 秒以内为快攻", "超过 70 秒为慢打", "长枪是步枪和狙击枪"]:
         assert phrase in text, phrase
     assert "注意：" not in text
     # 表里的数按买完以后算，表头也要这样写（负责人会照着表头进游戏核对）
@@ -149,10 +160,10 @@ def test_parse_notes_are_listed(match):
     assert "注意：" in text and "比赛提前结束或 demo 不完整" in text
 
 
-def test_demo_without_bomb_zone_info_uses_plant_only_and_says_so(tmp_path):
+def test_map_without_bombsite_places_uses_plant_only_and_says_so(tmp_path):
     specs = [RoundSpec(entry_seconds=10.0, plant_seconds=50.0, bomb_site="A"), RoundSpec(entry_seconds=10.0)]
-    match = load_match(make_match(tmp_path / "m", specs, bomb_zones=False))
+    match = load_match(make_match(tmp_path / "m", specs, bombsite_places=False))
     rows = rows_of(match)
     assert rows[1]["t_entry_seconds"] == pytest.approx(50.0)
     assert rows[2]["t_tempo"] == "no_entry"
-    assert NO_BOMB_ZONE_NOTE in render_checklist(match)
+    assert NO_BOMBSITE_NOTE in render_checklist(match)

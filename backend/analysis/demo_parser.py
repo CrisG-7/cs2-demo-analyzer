@@ -40,7 +40,7 @@ T = "T"
 _SIDE = {"counter-terrorist": CT, "terrorist": T}
 
 PARQUET_FILES = ("rounds", "team_rounds", "kills", "grenades", "positions")
-NO_BOMB_ZONE_NOTE = "demo 里没有包点范围的信息（全场没有人进过包点范围），T 方进点只按下包时间判断"
+NO_BOMBSITE_NOTE = "这张地图的 demo 里没有包点地点名（BombsiteA、BombsiteB），T 方进点只按下包时间判断"
 # m_nWhichBombZone：0 不在包点范围里，1 是 A 点，2 是 B 点（用下包完成时下包人所在的包点核对过）
 BOMB_ZONE_SITE = {1: "A", 2: "B"}
 INCOMPLETE_LABEL = "比赛提前结束或 demo 不完整"
@@ -63,7 +63,7 @@ class ParseResult:
     team_names: dict[str, str | None]
     warnings: list[str] = field(default_factory=list)
     incomplete: bool = False
-    bomb_zone_missing: bool = False
+    bombsite_places_missing: bool = False
     plant_start_estimated: bool = False
     # 买完以后每队的长枪数和护甲数：只写进核对表，不进 Parquet
     gear: list[dict[str, Any]] = field(default_factory=list)
@@ -621,9 +621,9 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         votes = Counter(clan[s] for s, t in team_of.items() if t == team and s in clan)
         team_names[team] = votes.most_common(1)[0][0] if votes else None
 
-    bomb_zone_seen = positions_df["bomb_zone"].null_count() < positions_df.height
-    if not bomb_zone_seen:
-        warnings.append(NO_BOMB_ZONE_NOTE)
+    bombsite_seen = positions_df.filter(pl.col("area").is_in(list(rules.BOMBSITE_PLACES))).height > 0
+    if not bombsite_seen:
+        warnings.append(NO_BOMBSITE_NOTE)
     if plant_start_estimated:
         warnings.append(f"demo 里没有“开始下包”事件，开始下包时间按下包完成时间减去下包所需的时间（约 {PLANT_SECONDS:g} 秒）估算")
 
@@ -659,7 +659,7 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         team_names=team_names,
         warnings=warnings,
         incomplete=end_problem is not None,
-        bomb_zone_missing=not bomb_zone_seen,
+        bombsite_places_missing=not bombsite_seen,
         gear=gear,
         plant_start_estimated=plant_start_estimated,
     )

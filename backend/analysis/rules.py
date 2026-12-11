@@ -14,8 +14,12 @@ FULL_MIN_EQUIPMENT = 3_500  # 人均装备价值达到它是全起
 ECO_MAX_EQUIPMENT = 1_000  # 人均装备价值低于它是 eco
 HALF_MIN_MONEY = 1_500  # 介于两者之间时，人均剩余金钱达到它是半起，否则是强起
 
-# T 方进点：带 C4 的 T 在包点范围里，并且同一个包点里至少有这么多名存活的 T（含带 C4 的那位）。
+# T 方进点：下面三种情况最早出现的一刻——带 C4 的 T 进入包点区域；至少这么多名存活的 T
+# 同时在同一个包点区域里（带不带 C4 都算）；开始下包。
 ENTRY_MIN_T_IN_SITE = 3
+
+# 包点区域：demo 自带的地点名（地图上的包点区域，不是游戏里能下包的那一小块范围）。
+BOMBSITE_PLACES: frozenset[str] = frozenset({"BombsiteA", "BombsiteB"})
 
 # T 方节奏：进点用时（秒，从冻结时间结束算起）。
 FAST_MAX_SECONDS = 30.0  # 不超过它是快攻
