@@ -168,6 +168,14 @@ def test_model_input_has_no_steam_id(results_dir):
     assert names == {"A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3", "B4", "B5"}
 
 
+def test_glossary_says_values_are_after_buying(results_dir):
+    data = build_match_data(load_match(results_dir / "matches" / "m1"))
+    _, zh = build_messages(data, "zh")
+    _, en = build_messages(data, "en")
+    assert "买完以后" in zh and "冻结时间结束时的人均" not in zh
+    assert "after the buy period" in en and "at freeze-time end" not in en
+
+
 def test_model_input_has_the_agreed_fields(results_dir):
     data = build_match_data(load_match(results_dir / "matches" / "m1"))
     assert data["teams"]["A"]["final_score"] == 5 and data["teams"]["B"]["final_score"] == 3

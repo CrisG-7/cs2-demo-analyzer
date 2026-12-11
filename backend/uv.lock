@@ -115,6 +115,7 @@ dependencies = [
     { name = "anthropic" },
     { name = "awpy" },
     { name = "fastapi" },
+    { name = "polars" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
 ]
@@ -131,6 +132,7 @@ requires-dist = [
     { name = "anthropic", specifier = "==2.19.0" },
     { name = "awpy", specifier = "==3.6.0" },
     { name = "fastapi", specifier = ">=0.165.0" },
+    { name = "polars", specifier = "==2.2.0" },
     { name = "sqlalchemy", specifier = ">=2.1.9" },
     { name = "uvicorn", specifier = ">=0.55.0" },
 ]

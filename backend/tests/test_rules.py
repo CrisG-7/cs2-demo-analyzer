@@ -6,34 +6,58 @@ from analysis import rules
 from analysis.demo_parser import expected_a_side, match_end_problem
 
 
+# 全队合计按 5 人折算：人均装备价值 $1,000、$3,500 和人均剩余金钱 $1,500 两侧
 @pytest.mark.parametrize(
-    ("value", "expected"),
+    ("equipment_pp", "money_pp", "expected"),
     [
-        (0, "eco"),
-        (9_999, "eco"),
-        (10_000, "force"),
-        (19_999, "force"),
-        (20_000, "full"),
-        (35_000, "full"),
+        (0, 0, "eco"),
+        (999, 5_000, "eco"),  # 装备不到 $1,000，钱再多也是 eco
+        (1_000, 1_499, "force"),
+        (1_000, 1_500, "half"),
+        (3_499, 1_499, "force"),
+        (3_499, 1_500, "half"),
+        (3_500, 0, "full"),  # 装备达到 $3,500，不看钱
+        (3_500, 9_000, "full"),
+        (6_000, 200, "full"),
     ],
 )
-def test_buy_type_thresholds(value, expected):
-    assert rules.classify_buy(2, value) == expected
+def test_buy_type_thresholds(equipment_pp, money_pp, expected):
+    assert rules.classify_buy(2, equipment_pp * 5, money_pp * 5, 5) == expected
+
+
+def test_buy_type_uses_per_player_values_when_someone_is_missing():
+    # 4 人在场：合计 $14,000 → 人均 $3,500，是全起；按 5 人算就会是 $2,800
+    assert rules.classify_buy(5, 14_000, 0, 4) == "full"
+    assert rules.classify_buy(5, 14_000, 0, 5) == "force"
+    # 人均剩余金钱也按在场人数算：4 人合计 $6,000 → 人均 $1,500
+    assert rules.classify_buy(5, 8_000, 6_000, 4) == "half"
+    assert rules.classify_buy(5, 0, 0, 0) == "eco"
 
 
 @pytest.mark.parametrize("round_num", [1, 13])
-@pytest.mark.parametrize("value", [3_000, 15_000, 25_000])
-def test_pistol_rounds_ignore_equipment_value(round_num, value):
-    assert rules.classify_buy(round_num, value) == "pistol"
+@pytest.mark.parametrize(("value", "money"), [(3_000, 0), (15_000, 10_000), (25_000, 0)])
+def test_pistol_rounds_ignore_equipment_and_money(round_num, value, money):
+    assert rules.classify_buy(round_num, value, money, 5) == "pistol"
     assert rules.is_pistol_round(round_num)
 
 
 @pytest.mark.parametrize("round_num", [2, 12, 14, 24, 25, 28, 31])
 def test_other_rounds_including_overtime_are_not_pistol(round_num):
     assert not rules.is_pistol_round(round_num)
-    # 加时开局的钱是固定的，按装备价值正常分类
-    assert rules.classify_buy(round_num, 9_999) == "eco"
-    assert rules.classify_buy(round_num, 20_000) == "full"
+    # 加时开局的钱是固定的，按人均值正常分类
+    assert rules.classify_buy(round_num, 4_995, 25_000, 5) == "eco"
+    assert rules.classify_buy(round_num, 10_000, 10_000, 5) == "half"
+    assert rules.classify_buy(round_num, 10_000, 5_000, 5) == "force"
+    assert rules.classify_buy(round_num, 17_500, 0, 5) == "full"
+
+
+@pytest.mark.parametrize(
+    ("weapon", "expected"),
+    [("ak47", True), ("m4a1", True), ("m4a1_silencer", True), ("weapon_awp", True), ("ssg08", True), ("galilar", True),
+     ("mp9", False), ("mac10", False), ("mag7", False), ("negev", False), ("deagle", False), (None, False), ("", False)],
+)
+def test_long_guns_are_rifles_and_snipers(weapon, expected):
+    assert rules.is_long_gun(weapon) is expected
 
 
 @pytest.mark.parametrize(
@@ -55,9 +79,10 @@ def test_tempo_thresholds(seconds, expected):
 
 def test_thresholds_live_in_one_place():
     assert rules.PISTOL_ROUNDS == {1, 13}
-    assert (rules.FORCE_MIN_VALUE, rules.FULL_MIN_VALUE) == (10_000, 20_000)
-    assert (rules.FAST_MAX_SECONDS, rules.NORMAL_MAX_SECONDS) == (30.0, 70.0)
+    assert (rules.ECO_MAX_EQUIPMENT, rules.FULL_MIN_EQUIPMENT, rules.HALF_MIN_MONEY) == (1_000, 3_500, 1_500)
+    assert rules.ENTRY_MIN_T_IN_SITE == 3
     assert rules.BOMBSITE_PLACES == {"BombsiteA", "BombsiteB"}
+    assert (rules.FAST_MAX_SECONDS, rules.NORMAL_MAX_SECONDS) == (30.0, 70.0)
 
 
 @pytest.mark.parametrize(
@@ -94,3 +119,62 @@ def test_first_kill_only_counts_kills_of_opponents():
         }
     )
     assert first_kill_flags(kills).to_list() == [False, False, True, False, False, True, False]
+
+
+# ---- “买完以后”的取法（SPEC-002 补充细节第 4 条）----
+
+
+def _after_buy_inputs():
+    import polars as pl
+
+    freeze = pl.DataFrame(
+        {
+            "round_num": [2, 2, 2],
+            "steam_id": ["p1", "p2", "p3"],
+            "equipment_value": [1_000, 3_700, 200],
+            "money": [3_000, 500, 100],
+            "primary_weapon": [None, "ak47", None],
+            "armor": [0, 100, 0],
+        }
+    )
+    # p1：冻结结束后买甲 $650、买 AK $2,700，中间拿到击杀奖励 $300（不算）
+    # p2：什么也没买，但被打掉护甲
+    # p3：钱只有 $100，拿到奖励 $300 后买了 $300 的道具（剩余金钱最少为 0）；死后护甲读数不算
+    window = pl.DataFrame(
+        {
+            "round_num": [2] * 9,
+            "tick": [100, 110, 120, 130, 100, 130, 100, 110, 120],
+            "steam_id": ["p1", "p1", "p1", "p1", "p2", "p2", "p3", "p3", "p3"],
+            "money": [3_000, 2_350, 2_650, 0, 500, 500, 100, 400, 100],
+            "armor": [0, 100, 100, 100, 100, 0, 0, 0, 100],
+            "health": [100, 100, 100, 100, 100, 100, 100, 100, 0],
+        }
+    )
+    purchases = pl.DataFrame({"round_num": [2], "steam_id": ["p1"]}, schema={"round_num": pl.Int64, "steam_id": pl.String})
+    return freeze, window, purchases
+
+
+def test_after_buy_counts_purchases_but_not_kill_rewards():
+    from analysis.demo_parser import after_buy
+
+    freeze, window, purchases = _after_buy_inputs()
+    rows = {r["steam_id"]: r for r in after_buy(freeze, window, purchases).iter_rows(named=True)}
+    # p1：钱 3000 → 2350（-650）→ 2650（+300 奖励）→ 0（-2650）：花费 3300
+    assert rows["p1"]["equipment_value"] == 1_000 + 3_300
+    assert rows["p1"]["money"] == 0  # 3000 - 3300，最少为 0
+    assert rows["p1"]["armored"] and rows["p1"]["long_guns"] == 1
+    assert rows["p2"]["equipment_value"] == 3_700 and rows["p2"]["money"] == 500
+    assert rows["p2"]["armored"] and rows["p2"]["long_guns"] == 1  # 冻结结束时有甲、有长枪
+    assert rows["p3"]["equipment_value"] == 500 and rows["p3"]["money"] == 0
+    assert not rows["p3"]["armored"]
+
+
+def test_buy_end_uses_the_event_or_the_buy_time():
+    import polars as pl
+
+    from analysis.demo_parser import buy_end_ticks
+
+    rounds = pl.DataFrame({"round_num": [1, 2, 3], "freeze_end_tick": [1_000, 10_000, 20_000], "end_tick": [9_000, 10_500, 29_000]})
+    # 第 1 回合有事件；第 2 回合没有事件，按 20 秒推算但不超过回合结束；第 3 回合的事件在回合外，也按推算
+    out = buy_end_ticks(rounds, [2_281, 40_000], 64.0, 20)
+    assert out == {1: 2_281, 2: 10_500, 3: 21_280}

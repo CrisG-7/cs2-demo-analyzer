@@ -34,6 +34,7 @@ def main(argv: list[str]) -> int:
                 "warnings": result.warnings,
                 "incomplete": result.incomplete,
                 "bombsite_places_missing": result.bombsite_places_missing,
+                "gear": result.gear,
             }
         elif mode == "roster":
             payload = {"ok": True, "roster": read_roster(argv[1])}

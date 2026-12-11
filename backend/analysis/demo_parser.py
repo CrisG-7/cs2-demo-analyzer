@@ -11,6 +11,7 @@ rounds、team_rounds、kills、grenades、positions 五个 Parquet 文件和 met
 
 from __future__ import annotations
 
+import bisect
 import json
 import shutil
 import time
@@ -28,6 +29,8 @@ DEMO_MAGIC = b"PBDEMS2\x00"
 SAMPLE_RATE_HZ = 8
 # 没有“开始下包”事件时，用下包完成时间减去下包所需的时间。
 PLANT_SECONDS = 3.0
+# demo 里没有“购买时间结束”事件时，按 mp_buytime（秒）推算；它也没写时用这个默认值。
+DEFAULT_BUY_SECONDS = 20
 # 常规时间回合数和每段加时的回合数（demo 没有写明时的默认值）。
 DEFAULT_MAX_ROUNDS = 24
 DEFAULT_OVERTIME_ROUNDS = 6
@@ -37,7 +40,9 @@ T = "T"
 _SIDE = {"counter-terrorist": CT, "terrorist": T}
 
 PARQUET_FILES = ("rounds", "team_rounds", "kills", "grenades", "positions")
-NO_BOMBSITE_NOTE = "这张地图的 demo 里没有包点地点名，T 方进点只按下包时间判断"
+NO_BOMBSITE_NOTE = "这张地图的 demo 里没有包点地点名（BombsiteA、BombsiteB），T 方进点只按下包时间判断"
+# m_nWhichBombZone：0 不在包点范围里，1 是 A 点，2 是 B 点（用下包完成时下包人所在的包点核对过）
+BOMB_ZONE_SITE = {1: "A", 2: "B"}
 INCOMPLETE_LABEL = "比赛提前结束或 demo 不完整"
 
 
@@ -60,6 +65,8 @@ class ParseResult:
     incomplete: bool = False
     bombsite_places_missing: bool = False
     plant_start_estimated: bool = False
+    # 买完以后每队的长枪数和护甲数：只写进核对表，不进 Parquet
+    gear: list[dict[str, Any]] = field(default_factory=list)
 
 
 def parser_version() -> str:
@@ -218,6 +225,60 @@ def first_kill_flags(kills: pl.DataFrame) -> pl.Series:
 # ---------------------------------------------------------------------------
 
 
+def buy_end_ticks(rounds: pl.DataFrame, ended: list[int], tick_rate: float, buy_seconds: float) -> dict[int, int]:
+    """每回合购买时间结束的 tick：冻结时间结束后的第一个“购买时间结束”事件；没有事件就按购买时长推算。"""
+    ended = sorted(ended)
+    out: dict[int, int] = {}
+    for rn, fe, end in rounds.select("round_num", "freeze_end_tick", "end_tick").iter_rows():
+        if fe is None or end is None or end < fe:
+            continue
+        i = bisect.bisect_left(ended, fe)
+        if i < len(ended) and ended[i] <= end:
+            out[rn] = ended[i]
+        else:
+            out[rn] = min(end, fe + round(buy_seconds * tick_rate))
+    return out
+
+
+def after_buy(freeze_rows: pl.DataFrame, window: pl.DataFrame, purchases: pl.DataFrame) -> pl.DataFrame:
+    """每名选手“买完以后”的装备价值、剩余金钱、长枪和护甲（SPEC-002 补充细节第 4 条）。
+
+    freeze_rows：冻结时间结束时每名在场选手一行（round_num、steam_id、equipment_value、money、primary_weapon、armor）。
+    window：从冻结时间结束到购买时间结束的每个 tick（round_num、tick、steam_id、money、armor、health）。
+    purchases：购买时间内（冻结时间结束之后）买的长枪，每把一行（round_num、steam_id）。
+
+    花费 = 购买时间内钱每次减少的数额之和（买枪、买甲、买道具都会让钱减少；击杀奖励让钱增加，不计入）。
+    装备价值 = 冻结时间结束时的装备价值 + 花费；剩余金钱 = 冻结时间结束时的钱 − 花费，最少为 0。
+    护甲 = 购买时间内活着时穿过护甲（护甲只能买，不能捡）。
+    长枪 = 冻结时间结束时手上的长枪 + 购买时间内买的长枪（捡来的不算）；按队汇总时最多不超过在场人数。
+    """
+    spent = (
+        window.sort("round_num", "steam_id", "tick")
+        .group_by("round_num", "steam_id")
+        .agg(
+            (-pl.col("money").diff().clip(upper_bound=0)).sum().alias("spent"),
+            ((pl.col("armor").fill_null(0) > 0) & (pl.col("health").fill_null(0) > 0)).any().alias("armored"),
+        )
+    )
+    bought_long = purchases.group_by("round_num", "steam_id").agg(pl.len().alias("long_guns_bought"))
+    return (
+        freeze_rows.select("round_num", "steam_id", "equipment_value", "money", "primary_weapon", "armor")
+        .join(spent, on=["round_num", "steam_id"], how="left")
+        .join(bought_long, on=["round_num", "steam_id"], how="left")
+        .select(
+            "round_num",
+            "steam_id",
+            (pl.col("equipment_value").fill_null(0) + pl.col("spent").fill_null(0)).alias("equipment_value"),
+            (pl.col("money").fill_null(0) - pl.col("spent").fill_null(0)).clip(lower_bound=0).alias("money"),
+            (
+                pl.col("primary_weapon").map_elements(rules.is_long_gun, return_dtype=pl.Boolean).fill_null(False).cast(pl.Int32)
+                + pl.col("long_guns_bought").fill_null(0).cast(pl.Int32)
+            ).alias("long_guns"),
+            (pl.col("armored").fill_null(False) | (pl.col("armor").fill_null(0) > 0)).alias("armored"),
+        )
+    )
+
+
 def _int_convar(convars: dict[str, str], name: str, default: int) -> int:
     try:
         value = int(convars.get(name) or default)
@@ -281,11 +342,11 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
     if wrong_sides:
         warnings.append("这些回合的阵营和换边规则对不上：" + "、".join(map(str, wrong_sides[:10])) + ("……" if len(wrong_sides) > 10 else ""))
 
-    # 地点名（demo 自带）：只保留需要的时刻
+    # 地点名和所在包点（demo 自带）：只保留需要的时刻
     kills_raw = _load(demo, "kills")
     need_ticks = pl.concat([samples.select("tick"), kills_raw.select(pl.col("tick").cast(pl.Int32))]).unique()
     places = (
-        _call(demo, "ticks", props=["m_szLastPlaceName"])
+        _call(demo, "ticks", props=["m_szLastPlaceName", "m_nWhichBombZone"])
         .with_columns(pl.col("tick").cast(pl.Int32), pl.col("steamid").cast(pl.String).alias("steam_id"))
         .join(need_ticks, on="tick", how="semi")
         .select(
@@ -295,6 +356,7 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             .then(None)
             .otherwise(pl.col("m_szLastPlaceName"))
             .alias("area"),
+            pl.col("m_nWhichBombZone").replace_strict(BOMB_ZONE_SITE, default=None, return_dtype=pl.String).alias("bomb_zone"),
         )
         .unique(subset=["tick", "steam_id"], keep="last")
     )
@@ -368,20 +430,68 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         warnings.append(end_problem)
 
     # ---- team_rounds ----
-    equip = (
-        freeze_rows.with_columns(team_expr.alias("team"))
-        .group_by("round_num", "team")
-        .agg(pl.col("equipment_value").sum().cast(pl.Int32))
+    # 在场人数取冻结时间结束时；装备价值、剩余金钱、长枪和护甲取“买完以后”（见 after_buy）。
+    try:
+        ended = [int(t) for t in demo.events["buytime_ended"]["tick"].to_list()]
+    except Exception:  # 没有这个事件时按购买时长推算
+        ended = []
+    buy_seconds = _int_convar(convars, "mp_buytime", DEFAULT_BUY_SECONDS)
+    buy_end = buy_end_ticks(rounds, ended, tick_rate, buy_seconds)
+    fe_of = dict(rounds.select("round_num", "freeze_end_tick").iter_rows())
+    window_ticks = pl.DataFrame(
+        [(t, rn) for rn, be in buy_end.items() for t in range(fe_of[rn], be + 1)],
+        schema={"tick": pl.Int32, "round_num": pl.Int32},
+        orient="row",
     )
-    tr_rows = []
+    window = (
+        _call(demo, "snapshots", ticks=window_ticks["tick"].to_list())
+        .filter(pl.col("side").is_in(list(_SIDE)), pl.col("steamid") != 0)
+        .select(pl.col("tick").cast(pl.Int32), pl.col("steamid").cast(pl.String).alias("steam_id"), "money", "armor", "health")
+        .join(window_ticks, on="tick")
+    )
+    items = _load(demo, "item_events")
+    purchases = (
+        items.filter(pl.col("action") == "purchase")
+        .select(pl.col("tick").cast(pl.Int32), pl.col("steamid").cast(pl.String).alias("steam_id"), "item")
+        .filter(pl.col("item").map_elements(rules.is_long_gun, return_dtype=pl.Boolean))
+        .join(window_ticks, on="tick")
+        .filter(pl.col("tick") > pl.col("round_num").replace_strict(fe_of, return_dtype=pl.Int32))
+    )
+    per_player = after_buy(freeze_rows, window, purchases)
+    freeze_team = {
+        (rn, team): row
+        for rn, team, *row in (
+            per_player.with_columns(team_expr.alias("team"))
+            .group_by("round_num", "team")
+            .agg(
+                pl.len().alias("player_count"),
+                pl.col("equipment_value").sum(),
+                pl.col("money").sum(),
+                pl.col("long_guns").sum(),
+                pl.col("armored").sum().alias("armor"),
+            )
+            .with_columns(pl.min_horizontal("long_guns", "player_count").alias("long_guns"))
+            .select("round_num", "team", "player_count", "equipment_value", "money", "long_guns", "armor")
+            .iter_rows()
+        )
+    }
+    tr_rows, gear = [], []
     for rn, side in a_side.items():
         for team, team_side in (("A", side), ("B", T if side == CT else CT)):
-            value = equip.filter((pl.col("round_num") == rn) & (pl.col("team") == team))["equipment_value"]
-            v = int(value[0]) if value.len() else 0
-            tr_rows.append({"round_num": rn, "team": team, "side": team_side, "equipment_value": v, "buy_type": rules.classify_buy(rn, v)})
+            players, value, money, long_guns, armor = freeze_team.get((rn, team), (0, 0, 0, 0, 0))
+            tr_rows.append(
+                {
+                    "round_num": rn, "team": team, "side": team_side, "player_count": players, "equipment_value": value,
+                    "money": money, "buy_type": rules.classify_buy(rn, value, money, players),
+                }
+            )
+            gear.append({"round_num": rn, "team": team, "long_guns": long_guns, "armor": armor})
     team_rounds_df = pl.DataFrame(
         tr_rows,
-        schema={"round_num": pl.Int32, "team": pl.String, "side": pl.String, "equipment_value": pl.Int32, "buy_type": pl.String},
+        schema={
+            "round_num": pl.Int32, "team": pl.String, "side": pl.String, "player_count": pl.Int32,
+            "equipment_value": pl.Int32, "money": pl.Int32, "buy_type": pl.String,
+        },
     )
 
     # 回合归属：从本回合开始到下一回合开始
@@ -406,8 +516,8 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         pl.col("victim_steamid").cast(pl.String).alias("victim_steam_id"),
     )
     kills = kills.with_columns(first_kill_flags(kills))
-    att_place = places.rename({"steam_id": "attacker_steam_id", "area": "attacker_area"})
-    vic_place = places.rename({"steam_id": "victim_steam_id", "area": "victim_area"})
+    att_place = places.select("tick", pl.col("steam_id").alias("attacker_steam_id"), pl.col("area").alias("attacker_area"))
+    vic_place = places.select("tick", pl.col("steam_id").alias("victim_steam_id"), pl.col("area").alias("victim_area"))
     kills_df = (
         kills.join(att_place, on=["tick", "attacker_steam_id"], how="left")
         .join(vic_place, on=["tick", "victim_steam_id"], how="left")
@@ -439,6 +549,8 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             "z",
             "area",
             (pl.col("health").fill_null(0) > 0).alias("is_alive"),
+            pl.col("has_bomb").fill_null(False),
+            "bomb_zone",
         )
     )
 
@@ -548,6 +660,7 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         warnings=warnings,
         incomplete=end_problem is not None,
         bombsite_places_missing=not bombsite_seen,
+        gear=gear,
         plant_start_estimated=plant_start_estimated,
     )
     return tables, meta, result
