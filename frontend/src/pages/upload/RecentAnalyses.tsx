@@ -12,6 +12,8 @@ import { useIsPhone } from '@/lib/useIsPhone'
 import { useTeamName } from '@/lib/useTeamName'
 import { cn } from '@/lib/utils'
 
+import { pollRecent } from './pollRecent'
+
 const STATUS = {
   awaiting_team: { icon: 'attention', color: 'text-warning' },
   analyzing: { icon: 'running', color: 'text-text-2' },
@@ -19,15 +21,10 @@ const STATUS = {
   failed: { icon: 'failed', color: 'text-danger' },
 } as const
 
-type Items = { items: RecentItem[] }
-
-// 还有没处理完的，每 2 秒更新一次状态。
-const pollWhileAnalyzing = ({ items }: Items) => (items.some((item) => item.status === 'analyzing') ? 2000 : null)
-
 export function RecentAnalyses() {
   const { t } = useTranslation()
   const isPhone = useIsPhone()
-  const { data, error, retry } = useApi<Items>('/api/matches', pollWhileAnalyzing)
+  const { data, error, retry } = useApi<{ items: RecentItem[] }>('/api/matches', pollRecent)
 
   return (
     <section aria-labelledby="recent-title" className="flex flex-col gap-2.5 md:gap-3">

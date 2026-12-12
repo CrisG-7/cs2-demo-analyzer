@@ -22,7 +22,7 @@ export function ReportHeader({ report, focus, opponent, focusName, opponentName 
       <div className="page-container relative flex flex-wrap items-end justify-between gap-x-5 gap-y-3.5 py-5 md:gap-y-5 md:py-8">
         <div className="flex min-w-0 flex-col gap-2">
           <SectionLabel>
-            {t('report.label', { count, time: dateTime(report.uploaded_at, i18n.language) })}
+            {t('report.label', { count, time: dateTime(report.uploaded_at, i18n.language, ' ') })}
           </SectionLabel>
           <h1 className="font-display text-map-name-sm leading-[0.95] font-semibold tracking-[0.02em] wrap-anywhere md:text-map-name">
             {mapTitle(report.map)}

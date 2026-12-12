@@ -16,11 +16,12 @@ export function Timeline(context: ReportContext) {
   const rounds = new Map(report.rounds.map((round) => [round.round, round]))
   return (
     <section aria-labelledby="timeline-title" className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      {/* 手机上图例放到全部格子下面 */}
+      <div className="contents flex-wrap items-baseline justify-between gap-x-3 gap-y-1 md:flex">
         <h2 id="timeline-title" className="leading-none">
           <SectionLabel>{t('timeline.title')}</SectionLabel>
         </h2>
-        <span className="text-aux wrap-anywhere text-text-3">{t('timeline.legend', { name: focusName })}</span>
+        <span className="text-aux wrap-anywhere text-text-3 max-md:order-last">{t('timeline.legend', { name: focusName })}</span>
       </div>
       <div className="flex flex-wrap gap-4">
         {report.sections.map((section) => (

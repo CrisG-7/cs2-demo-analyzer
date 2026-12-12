@@ -15,20 +15,14 @@ export function clock(seconds: number): string {
 // de_dust2 → DUST2
 export const mapTitle = (map: string) => map.replace(/^de_/, '').toUpperCase()
 
-// 按浏览器所在时区：中文 12-12 14:20，英文 Dec 12, 14:20。
-export function dateTime(iso: string, language: string): string {
+// 按浏览器所在时区：中文 12-12 14:20，英文 Dec 12, 14:20（separator 是日期和时间之间的部分）。
+// 各浏览器自带的英文日期加时间写法不同，所以自己拼。
+export function dateTime(iso: string, language: string, separator = ', '): string {
   const date = new Date(iso)
-  if (language === 'zh') {
-    const two = (n: number) => String(n).padStart(2, '0')
-    return `${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`
-  }
-  return date.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  })
+  const two = (n: number) => String(n).padStart(2, '0')
+  const time = `${two(date.getHours())}:${two(date.getMinutes())}`
+  if (language === 'zh') return `${two(date.getMonth() + 1)}-${two(date.getDate())} ${time}`
+  return `${date.toLocaleString('en-US', { month: 'short' })} ${date.getDate()}${separator}${time}`
 }
 
 export const otherTeam = (team: Team): Team => (team === 'A' ? 'B' : 'A')
