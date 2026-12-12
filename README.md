@@ -1,6 +1,6 @@
 # cs2-demo-analyzer
 
-上传对手的 CS2 demo，赛前看清他们的经济决策、站位和选手习惯。0.1.0 是项目骨架：产品介绍首页、中英文切换、健康检查接口和第一版的数据库表。0.2.0 加了三条命令，用真实 demo 验证解析、判断标准和 AI 摘要；网站还不能上传 demo。
+上传对手的 CS2 demo，赛前看清他们的经济决策、站位和选手习惯。0.3.0 可以在网站上传 demo、选择研究哪一方，看比赛概览、关键经济局和每回合详情。
 
 ## 需要先安装
 
@@ -19,22 +19,50 @@
 ./start.sh
 ```
 
-看到“网站已启动”后，用浏览器打开终端里显示的网址（<http://127.0.0.1:5173>）。按一次 Ctrl+C，前后端都会停止。
+它同时启动三个程序：Web 服务、解析进程和前端。看到“网站已启动”后，用浏览器打开终端里显示的网址（<http://127.0.0.1:5173>）。按一次 Ctrl+C，三个都会停止；正在分析的比赛放回队列，下次启动后继续。
 
 前端用 5173 端口，后端用 8000 端口。端口被占用时脚本会说明是哪一个。健康检查：<http://127.0.0.1:8000/api/health>。
+
+## 上传 demo 和看报告
+
+1. 在首页点“上传 demo”，选择或拖入一个 `.dem` 文件：一次一张地图，最大 600MB。压缩包要先解压。
+2. 几秒后显示双方队伍和选手，选好研究哪一方，点“开始分析”。
+3. 分析通常不到 10 秒。可以离开页面，之后在上传页的“最近的分析”里打开报告。
+
+报告页上可以换成研究另一方，不用重新上传。
+
+**解析进程** 从数据库的任务表领任务，一次处理一个：先读名单，选好队伍后再完整解析并算出报告。demo 在单独的子进程里解析，限 2 个线程。解析进程意外停掉时，任务在 30 秒后重新排队，一个任务最多运行 3 次。`start.sh` 会启动它，也可以单独运行：
+
+```bash
+(cd backend && uv run python -m worker)
+```
+
+**文件放在哪里**（都在 `data/` 下，不进 Git）：
+
+| 位置 | 内容 |
+|---|---|
+| `data/uploads/` | 上传的原始 demo。分析成功后自动删除，失败的保留 |
+| `data/matches/` | 每场比赛一个目录，放解析出来的比赛明细，报告和回合详情从这里读 |
+| `data/app.db` | 数据库：比赛、名单、任务和算好的报告 |
 
 ## 数据库
 
 数据库文件是 `data/app.db`，不进 Git。每次启动会自动升级到最新，不会清空已有数据。
 
-重建数据库（会删除本地的全部数据）：先停止网站，再运行
+重建数据库（会删除本地的全部数据，包括上传的 demo 和报告）：先停止网站，再运行
 
 ```bash
-rm -f data/app.db data/app.db-wal data/app.db-shm
+rm -rf data/app.db data/app.db-wal data/app.db-shm data/uploads data/matches
 ./start.sh
 ```
 
-完整回退到空库（同样会删除全部数据），再次启动时会重新建表：
+回退到 0.2.0 的表结构，数据保留：
+
+```bash
+(cd backend && uv run alembic downgrade 0001)
+```
+
+完整回退到空库（会删除数据库里的全部数据），再次启动时会重新建表：
 
 ```bash
 (cd backend && uv run alembic downgrade base)
@@ -84,7 +112,7 @@ uv run python -m ai.trial "$ROOT/results/0.2.0" --match 11.28_cache --match 12.1
 (cd frontend && npm ci && npm test)
 ```
 
-需要真实 demo 的解析测试默认跳过。用环境变量指定 demo 文件夹来跑（10 场约 1 分钟）：
+需要真实 demo 的测试（解析，以及从上传到报告的完整流程）默认跳过。用环境变量指定 demo 文件夹来跑（10 场约 2 分钟）：
 
 ```bash
 (cd backend && CS2_DEMO_DIR="$(git rev-parse --path-format=absolute --git-common-dir)/../../demo" uv run pytest)
@@ -96,11 +124,12 @@ uv run python -m ai.trial "$ROOT/results/0.2.0" --match 11.28_cache --match 12.1
 
 | 路径 | 内容 |
 |---|---|
-| `backend/app/` | Web 服务 |
+| `backend/app/` | Web 服务：上传（`uploads.py`）、名单、进度、报告和回合详情（`matches.py`） |
+| `backend/worker/` | 解析进程：任务循环、领取和重试（`jobs.py`）、读名单和分析（`tasks.py`） |
 | `backend/db/` | 数据库连接和迁移 |
-| `backend/analysis/` | 数据工具层：解析 demo、位置抽样、购买类型和 T 方节奏的判断（阈值在 `rules.py`）、批量测量 |
+| `backend/analysis/` | 数据工具层：解析 demo、位置抽样、购买类型和 T 方节奏的判断（阈值在 `rules.py`）、报告页的数据（`report.py`）、批量测量 |
 | `backend/ai/trial/` | DeepSeek 摘要试跑（0.2.0 的试跑代码，正式流程在 SPEC-007 实现） |
-| `backend/worker/`、`knowledge/` | 后续版本实现，目前只有说明 |
+| `backend/knowledge/` | 后续版本实现，目前只有说明 |
 | `backend/tests/` | 后端测试 |
 | `frontend/` | React 页面；翻译文件在 `frontend/src/i18n/` |
 | `deploy/` | 部署文件，SPEC-012 完成 |

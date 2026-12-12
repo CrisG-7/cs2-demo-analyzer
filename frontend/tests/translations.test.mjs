@@ -1,6 +1,6 @@
 // 中文和英文翻译文件的条目必须一一对应，没有空值。运行：node --test
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 
 function load(locale) {
@@ -27,4 +27,16 @@ test('中英文条目一一对应', () => {
 test('翻译没有空值', () => {
   const empty = [...zh, ...en].filter(([, value]) => typeof value !== 'string' || value.trim() === '')
   assert.deepEqual(empty, [])
+})
+
+test('页面里用到的条目都在翻译文件里', () => {
+  const known = new Set(zh.map(([key]) => key))
+  const root = new URL('../src/', import.meta.url).pathname
+  const missing = globSync('**/*.tsx', { cwd: root }).flatMap((file) =>
+    [...readFileSync(root + file, 'utf8').matchAll(/\bt\('([\w.]+)'/g)]
+      .map(([, key]) => key)
+      .filter((key) => !known.has(key) && !known.has(`${key}_other`))
+      .map((key) => `${file}: ${key}`),
+  )
+  assert.deepEqual(missing, [])
 })

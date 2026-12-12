@@ -73,7 +73,7 @@ echo '2/3 把数据库升级到最新……'
 echo '3/3 启动后端、解析进程和前端……'
 trap 'stop_all; exit 0' INT TERM
 trap stop_all EXIT
-(cd backend && exec .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port "$BACKEND_PORT" --log-level warning) &
+(cd backend && exec .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port "$BACKEND_PORT" --log-level warning --timeout-graceful-shutdown 3) &
 BACKEND_PID=$!
 (cd backend && exec .venv/bin/python -m worker) &
 WORKER_PID=$!

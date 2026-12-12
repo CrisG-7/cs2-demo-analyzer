@@ -10,12 +10,45 @@
     "enName": "English"
   },
   "common": {
-    "example": "示例"
+    "example": "示例",
+    "loading": "正在加载…",
+    "loadFailed": "加载失败，请稍后再试。",
+    "retry": "重试",
+    "rounds_one": "{{count}} 回合",
+    "rounds_other": "{{count}} 回合",
+    "vs": "{{a}} vs {{b}}",
+    "scouting": "研究对象：{{name}}"
   },
   "buy": {
     "full": "全起",
     "force": "强起",
-    "eco": "eco"
+    "eco": "eco",
+    "pistol": "手枪局",
+    "half": "半起"
+  },
+  "team": {
+    "A": "上半场 CT 方",
+    "B": "上半场 T 方"
+  },
+  "reason": {
+    "target_bombed": "炸弹爆炸",
+    "bomb_defused": "拆除炸弹",
+    "terrorists_win": "CT 全部阵亡",
+    "ct_win": "T 全部阵亡",
+    "target_saved": "时间耗尽",
+    "t_surrender": "T 方投降",
+    "ct_surrender": "CT 方投降",
+    "round_draw": "平局"
+  },
+  "error": {
+    "not_a_demo": "这不是 CS2 demo 文件。请选择从比赛平台下载的 .dem 文件。",
+    "file_too_large": "文件超过 600MB，无法上传。",
+    "archive": "这是压缩包。请先解压，再上传其中一张地图的 .dem 文件。",
+    "several_files": "一次只能上传一个文件。",
+    "upload_interrupted": "上传中断，请重新上传。",
+    "demo_damaged": "demo 文件不完整，无法解析。请换一个文件重新上传。",
+    "roster_failed": "读不出这场比赛的名单。请换一个文件重新上传。",
+    "analysis_failed": "分析没有完成。请稍后重新上传。"
   },
   "home": {
     "hero": {
@@ -23,7 +56,7 @@
       "titleLine1": "未开局",
       "titleLine2": "先知彼",
       "description": "上传对手的 demo，开赛前看清他们怎么起枪、守哪里、走哪条路。",
-      "uploadStatus": "demo 上传功能开发中"
+      "upload": "上传 demo"
     },
     "summary": {
       "label": "[ AI 要点摘要 ]",
@@ -61,5 +94,148 @@
       "m4": "突破手 · 常守 B 点",
       "r7": "自由人 · 常守 A 点"
     }
+  },
+  "upload": {
+    "title": "上传对手的 demo",
+    "description": "一次上传一张地图的 .dem 文件，最大 600MB。",
+    "drop": "把 .dem 文件拖到这里",
+    "choose": "选择文件",
+    "chooseAnother": "重新选择文件",
+    "cancel": "取消",
+    "uploading": "上传中，请不要关闭页面",
+    "wifi": "文件较大，建议连上 Wi-Fi 再上传。",
+    "progress": "上传进度"
+  },
+  "recent": {
+    "title": "[ 最近的分析 ]",
+    "map": "地图",
+    "match": "对阵",
+    "focus": "研究对象",
+    "status": "状态",
+    "uploaded": "上传时间",
+    "empty": "还没有分析过的比赛。上传第一场 demo 后会显示在这里。",
+    "notChosen": "还没选择",
+    "awaiting_team": "等待选择研究队伍",
+    "analyzing": "分析中",
+    "ready": "已完成",
+    "failed": "失败：{{reason}}",
+    "reason": {
+      "demo_damaged": "文件损坏",
+      "roster_failed": "读不出名单",
+      "analysis_failed": "分析没有完成"
+    }
+  },
+  "choose": {
+    "title": "研究哪一方？",
+    "description": "分析完成后，也可以在报告页换成另一方。",
+    "reading": "正在读取名单…",
+    "legend": "选择研究队伍",
+    "start": "开始分析",
+    "hint": "先选择研究哪一方。",
+    "another": "换一个文件",
+    "firstHalf": "上半场 {{side}}"
+  },
+  "progress": {
+    "running": "正在分析",
+    "ready": "分析完成",
+    "failed": "分析失败",
+    "steps": "分析步骤",
+    "step": {
+      "upload": "上传 demo",
+      "roster": "读取名单",
+      "parse": "解析 demo",
+      "economy": "计算购买类型和经济",
+      "report": "生成报告"
+    },
+    "state": {
+      "done": "完成",
+      "running": "进行中",
+      "waiting": "等待",
+      "failed": "失败"
+    },
+    "elapsed_one": "已用时 {{count}} 秒",
+    "elapsed_other": "已用时 {{count}} 秒",
+    "leave": "可以离开这个页面，分析完成后在上传页的「最近的分析」里打开报告。",
+    "view": "查看报告",
+    "again": "重新上传"
+  },
+  "notFound": {
+    "title": "找不到这份报告。",
+    "back": "回到上传页"
+  },
+  "report": {
+    "label_one": "[ 对手报告 · {{count}} 回合 · {{time}} ]",
+    "label_other": "[ 对手报告 · {{count}} 回合 · {{time}} ]",
+    "focus": "研究对象",
+    "switch": "换成研究 {{name}}",
+    "sections": "报告内容",
+    "overview": "概览",
+    "economy": "经济",
+    "won": "{{name}} 赢",
+    "lost": "{{name}} 输"
+  },
+  "timeline": {
+    "title": "[ 回合时间线 ]",
+    "legend": "实心 = {{name}} 赢　空心 = 输　顶部金条 = 手枪局",
+    "half1": "上半场 · {{name}} {{side}}",
+    "half2": "下半场 · {{name}} {{side}}",
+    "overtime": "加时 {{n}} · {{side}}",
+    "pistol": "{{round}}，手枪局"
+  },
+  "overview": {
+    "title": "[ 每回合 ]",
+    "round": "回合",
+    "winner": "胜方",
+    "end": "回合结束",
+    "note": "金额是买完以后的人均装备价值。",
+    "opponent": "对方"
+  },
+  "summary": {
+    "title": "[ 比赛概况 ]",
+    "halves": "半场比分（{{a}} : {{b}}）",
+    "half1": "上半场 · {{side}}",
+    "half2": "下半场 · {{side}}",
+    "overtime": "加时",
+    "pistols": "手枪局",
+    "won": "{{round}} · 胜",
+    "lost": "{{round}} · 负",
+    "buys_one": "{{name}} 怎么起（{{count}} 回合）",
+    "buys_other": "{{name}} 怎么起（{{count}} 回合）",
+    "count": "{{rounds}} 次 · {{wins}} 胜",
+    "link": "按情境看他们怎么起 →"
+  },
+  "economy": {
+    "title": "关键经济局，他们怎么起",
+    "situation": "情境",
+    "bought": "{{name}} 的选择",
+    "result": "胜 / 负",
+    "rounds": "回合",
+    "none": "本场没有出现",
+    "small": "只有 1 回合的情境样本少，参考时要小心。",
+    "key": {
+      "after_pistol_loss": "手枪局输了以后",
+      "third_after_pistol_win": "赢下手枪局后的第三回合",
+      "after_losing_streak": "连输 2 回合以上之后",
+      "opponent_eco": "对方 eco 时",
+      "opponent_force_or_half": "对方强起或半起时"
+    },
+    "winRate": "[ 每种买法的胜率 ]",
+    "times": "次数",
+    "fullNote": "赢下手枪局后的下一回合一律算全起。"
+  },
+  "round": {
+    "buys": "[ 双方购买 ]",
+    "teamValue": "全队装备价值",
+    "averageValue": "人均装备价值",
+    "moneyLeft": "人均剩余金钱",
+    "kills": "[ 击杀顺序 ]",
+    "killed": "击杀",
+    "headshot": "爆头",
+    "ending": "[ 下包和结束 ]",
+    "site": "下包点",
+    "noPlant": "没有下包",
+    "plantTime": "下包时间",
+    "end": "回合结束",
+    "close": "关闭"
   }
 }
