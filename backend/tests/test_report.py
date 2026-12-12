@@ -162,9 +162,9 @@ def test_round_detail(tmp_path):
     write_kills(directory, [(24.5, b[0], a[0], "ak47_txz02", True), (61.0, a[1], b[0], "deagle", False)])
     detail = round_detail(directory, 1)
     assert detail["kills"] == [
-        {"seconds": 24.5, "attacker": {"name": "B1", "side": "T"}, "victim": {"name": "A1", "side": "CT"},
+        {"seconds": 24.5, "cause": "kill", "attacker": {"name": "B1", "side": "T"}, "victim": {"name": "A1", "side": "CT"},
          "weapon": "AK-47", "headshot": True},
-        {"seconds": 61.0, "attacker": {"name": "A2", "side": "CT"}, "victim": {"name": "B1", "side": "T"},
+        {"seconds": 61.0, "cause": "kill", "attacker": {"name": "A2", "side": "CT"}, "victim": {"name": "B1", "side": "T"},
          "weapon": "Desert Eagle", "headshot": False},
     ]  # fmt: skip
     assert (detail["winner"], detail["win_reason"], detail["end_seconds"]) == ("B", "target_bombed", 100.0)
@@ -187,17 +187,20 @@ def test_leaving_the_server_is_not_a_kill(tmp_path):
             (-30.0, a[0], a[0], "world", False),  # 冻结时间里离开服务器
             (20.0, a[1], a[1], "world", False),  # 回合中摔死
             (50.0, None, a[2], "planted_c4", False),  # 被 C4 炸死
+            (55.0, b[2], b[2], "hegrenade", False),  # 炸死自己
             (60.0, a[3], a[4], "m4a1", False),  # 误杀队友
             (102.0, b[0], a[3], "awp", False),  # 回合结束后的击杀
             (104.0, b[1], b[1], "world", False),  # 回合结束后离开服务器
         ],
     )
     kills = round_detail(directory, 1)["kills"]
-    assert [(k["seconds"], k["attacker"] and k["attacker"]["name"], k["victim"]["name"]) for k in kills] == [
-        (20.0, None, "A2"),
-        (50.0, None, "A3"),
-        (60.0, "A4", "A5"),
-        (102.0, "B1", "A4"),
+    shown = [(k["seconds"], k["cause"], k["attacker"] and k["attacker"]["name"], k["victim"]["name"], k["weapon"]) for k in kills]
+    assert shown == [
+        (20.0, "suicide", None, "A2", None),
+        (50.0, "c4", None, "A3", None),
+        (55.0, "suicide", None, "B3", None),
+        (60.0, "kill", "A4", "A5", "M4A4"),
+        (102.0, "kill", "B1", "A4", "AWP"),
     ]
 
 

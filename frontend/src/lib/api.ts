@@ -93,7 +93,15 @@ export type RoundDetail = {
   bomb_site: 'A' | 'B' | null
   plant_seconds: number | null
   teams: Teams<{ side: Side; buy: Buy; equipment_total: number; equipment: number | null; money: number | null }>
-  kills: { seconds: number; attacker: Player | null; victim: Player; weapon: string; headshot: boolean }[]
+  // attacker 和 weapon 只有 cause 是 kill 时才有
+  kills: {
+    seconds: number
+    cause: 'kill' | 'suicide' | 'c4'
+    attacker: Player | null
+    victim: Player
+    weapon: string | null
+    headshot: boolean
+  }[]
 }
 
 export class ApiError extends Error {

@@ -137,9 +137,9 @@ const PLAYER_CLASS = 'truncate font-display text-point font-semibold uppercase'
 const SIDE_TEXT = { CT: 'text-side-ct', T: 'text-side-t' }
 
 // 手机上放不下一行，武器换到第二行。
-function Kill({ kill: { seconds, attacker, victim, weapon, headshot } }: { kill: RoundDetail['kills'][number] }) {
+function Kill({ kill: { seconds, cause, attacker, victim, weapon, headshot } }: { kill: RoundDetail['kills'][number] }) {
   const { t } = useTranslation()
-  const weaponText = [attacker && weapon, headshot && t('round.headshot')].filter(Boolean).join(' · ')
+  const weaponText = [weapon, headshot && t('round.headshot')].filter(Boolean).join(' · ')
   return (
     <li className="grid grid-cols-[40px_minmax(0,1fr)_16px_minmax(0,1fr)] items-center gap-x-2 border-b border-raised py-1.5 text-aux last:border-b-0 md:grid-cols-[48px_minmax(0,1fr)_20px_minmax(0,1fr)_152px]">
       <span className="font-mono text-text-3">{clock(seconds)}</span>
@@ -148,7 +148,7 @@ function Kill({ kill: { seconds, attacker, victim, weapon, headshot } }: { kill:
           {attacker.name}
         </span>
       ) : (
-        <span className={cn(PLAYER_CLASS, 'text-text-2')}>{weapon}</span>
+        <span className="truncate text-text-2">{t(cause === 'c4' ? 'round.c4' : 'round.suicide')}</span>
       )}
       <span role="img" aria-label={t('round.killed')} className="text-center text-text-3">
         ›

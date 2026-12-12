@@ -1,10 +1,13 @@
 #!/bin/bash
 # 一键启动：检查软件 → 安装锁定的依赖 → 升级数据库 → 同时启动后端、解析进程和前端。
 # 支持 macOS。按一次 Ctrl+C 停止。
+# 加 --lan 时同一局域网的设备也能打开（没有登录保护，只用于验收）。
 
 cd "$(dirname "$0")" || exit 1
 BACKEND_PORT=8000
 FRONTEND_PORT=5173
+FRONTEND_HOST=127.0.0.1
+LAN_IPS=
 BACKEND_PID=
 WORKER_PID=
 FRONTEND_PID=
@@ -40,6 +43,16 @@ check_port() {
   fi
 }
 
+# 只有前端对局域网开放，接口由前端转发；后端始终只限本机。
+use_lan() {
+  local name
+  FRONTEND_HOST=0.0.0.0
+  for name in $(ipconfig getiflist); do
+    LAN_IPS="$LAN_IPS $(ipconfig getifaddr "$name")"
+  done
+  [ -n "${LAN_IPS// /}" ] || fail '这台电脑没有连上局域网。请先连上 Wi-Fi 或网线，再运行 ./start.sh --lan。'
+}
+
 stop_all() {
   trap - INT TERM EXIT
   [ -n "$BACKEND_PID$WORKER_PID$FRONTEND_PID" ] || return 0
@@ -54,6 +67,12 @@ stop_all() {
 all_running() {
   kill -0 "$BACKEND_PID" 2>/dev/null && kill -0 "$WORKER_PID" 2>/dev/null && kill -0 "$FRONTEND_PID" 2>/dev/null
 }
+
+case "$*" in
+  '') ;;
+  --lan) use_lan ;;
+  *) fail '不认识这个选项。用法：./start.sh 或 ./start.sh --lan' ;;
+esac
 
 check_tools
 check_port "$BACKEND_PORT" 后端
@@ -77,7 +96,7 @@ trap stop_all EXIT
 BACKEND_PID=$!
 (cd backend && exec .venv/bin/python -m worker) &
 WORKER_PID=$!
-(cd frontend && exec node node_modules/vite/bin/vite.js --logLevel warn) &
+(cd frontend && exec node node_modules/vite/bin/vite.js --host "$FRONTEND_HOST" --logLevel warn) &
 FRONTEND_PID=$!
 
 tries=0
@@ -88,7 +107,14 @@ until curl -fs -o /dev/null "http://127.0.0.1:$BACKEND_PORT/api/health" && curl 
   sleep 0.5
 done
 
-printf '\n网站已启动，用浏览器打开：\n  http://127.0.0.1:%s\n\n按 Ctrl+C 停止。\n' "$FRONTEND_PORT"
+printf '\n网站已启动，用浏览器打开：\n  http://127.0.0.1:%s\n' "$FRONTEND_PORT"
+if [ -n "$LAN_IPS" ]; then
+  printf '\n同一局域网的其他设备打开：\n'
+  # shellcheck disable=SC2086
+  printf "  http://%s:$FRONTEND_PORT\n" $LAN_IPS
+  printf '注意：这一版没有登录，同一网络里的人都能看到和上传。\n'
+fi
+printf '\n按 Ctrl+C 停止。\n'
 
 while all_running; do sleep 1; done
 fail '后端、解析进程或前端意外停止，原因见上面的提示。'

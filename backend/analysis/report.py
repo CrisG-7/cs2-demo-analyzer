@@ -21,6 +21,7 @@ BUY_ORDER = (rules.FULL, rules.HALF, rules.FORCE, rules.ECO, rules.PISTOL)
 
 # 回合结束后、冻结时间里“武器 world、自己杀自己”的记录是选手离开服务器，不是击杀。
 LEFT_SERVER_WEAPON = "world"
+C4_WEAPON = "planted_c4"
 
 
 def other_team(team: str) -> str:
@@ -200,13 +201,15 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
         in_play = r["freeze_end_tick"] <= k["tick"] <= r["end_tick"]
         if self_inflicted and k["weapon"] == LEFT_SERVER_WEAPON and not in_play:
             continue
+        cause = "c4" if k["weapon"] == C4_WEAPON else "suicide" if self_inflicted else "kill"
         kills.append(
             {
                 "seconds": seconds(k["tick"]),
-                "attacker": None if self_inflicted else player(k["attacker_steam_id"]),
+                "cause": cause,
+                "attacker": player(k["attacker_steam_id"]) if cause == "kill" else None,
                 "victim": player(k["victim_steam_id"]),
-                "weapon": weapon_name(k["weapon"]),
-                "headshot": k["headshot"],
+                "weapon": weapon_name(k["weapon"]) if cause == "kill" else None,
+                "headshot": cause == "kill" and k["headshot"],
             }
         )
     return {
