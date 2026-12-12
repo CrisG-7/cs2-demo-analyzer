@@ -75,7 +75,7 @@ def test_upload_to_report(db, client, demo):
     # 两个视角互相对得上
     for team, other in (("A", "B"), ("B", "A")):
         report = reports[team]
-        assert sum(b["rounds"] for b in report["buys"]) == len(report["rounds"])
+        assert sorted(rn for b in report["buys"] for rn in b["rounds"]) == [r["round"] for r in report["rounds"]]
         assert sum(b["wins"] for b in report["buys"]) == report["teams"][team]["score"]
         assert sum(b["losses"] for b in report["buys"]) == report["teams"][other]["score"]
         assert sum(h["wins"] for h in report["halves"]) == report["teams"][team]["score"]
@@ -151,3 +151,19 @@ def test_worker_process_stopped_and_killed_halfway(db, client):
     worker.send_signal(signal.SIGINT)
     assert worker.wait(10) == 0
     assert client.get(f"/api/matches/{match_id}/analyses/A").json()["status"] == "ready"
+
+
+def test_key_economy_rounds_of_mirage(db, client):
+    """SPEC-003 验收条件 E3。"""
+    match_id = upload(client, Path(DEMO_DIR) / "12.5_mirage.dem")
+    run_once()
+    client.post(f"/api/matches/{match_id}/analyses", json={"team": "A"})
+    run_once()
+    report = client.get(f"/api/matches/{match_id}/analyses/A/report").json()
+    assert {k["round"]: k["reasons"] for k in report["key_rounds"]} == {
+        2: [{"key": "upset_by", "buy": "half"}],
+        3: [{"key": "upset_win"}, {"key": "full_upset_before"}],
+        5: [{"key": "upset_by", "buy": "force"}],
+        9: [{"key": "upset_by", "buy": "force"}],
+        14: [{"key": "lost_pistol"}],
+    }

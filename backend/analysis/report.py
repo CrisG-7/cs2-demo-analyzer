@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import json
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +17,12 @@ from analysis.weapons import weapon_name
 
 # 报告里购买类型的排列顺序
 BUY_ORDER = (rules.FULL, rules.HALF, rules.FORCE, rules.ECO, rules.PISTOL)
+
+# 没有正常起枪的买法
+LOW_BUYS = frozenset({rules.ECO, rules.HALF, rules.FORCE})
+
+# build_report 的内容变了就加 1。存下来的旧报告打开时按新的重算。
+REPORT_VERSION = 2
 
 # 回合结束后、冻结时间里“武器 world、自己杀自己”的记录是选手离开服务器，不是击杀。
 LEFT_SERVER_WEAPON = "world"
@@ -76,7 +81,7 @@ def build_overview(match_dir: str | Path) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# 研究对象的视角：半场比分、手枪局、每种买法、5 种经济情境
+# 研究对象的视角：半场比分、手枪局、每种买法、关键经济局
 # ---------------------------------------------------------------------------
 
 
@@ -84,66 +89,86 @@ def build_report(overview: dict[str, Any], focus: str) -> dict[str, Any]:
     rounds = overview["rounds"]
     by_num = {r["round"]: r for r in rounds}
     return {
+        "version": REPORT_VERSION,
         "halves": _half_scores(overview, by_num, focus),
         "pistols": [{"round": r["round"], "winner": r["winner"]} for r in rounds if r["pistol"]],
-        "buys": [
-            {"buy": buy, **_count([r for r in rounds if r["teams"][focus]["buy"] == buy], focus)}
-            for buy in BUY_ORDER
-        ],
-        "situations": [
-            _situation(key, [by_num[rn] for rn in nums], focus)
-            for key, nums in economy_situations(rounds, focus).items()
-        ],
+        "buys": [_buy(buy, [r for r in rounds if r["teams"][focus]["buy"] == buy], focus) for buy in BUY_ORDER],
+        "key_rounds": key_rounds(rounds, focus),
     }
 
 
-def economy_situations(rounds: list[dict[str, Any]], focus: str) -> dict[str, list[int]]:
-    """5 种关键经济局各有哪些回合（SPEC-003 补充细节第 5 条）。"""
+def up_to_date(report: dict[str, Any], overview: dict[str, Any], focus: str) -> dict[str, Any]:
+    """存下来的报告。是旧版本算的就重算，不用重新上传。"""
+    return report if report.get("version") == REPORT_VERSION else build_report(overview, focus)
+
+
+def key_rounds(rounds: list[dict[str, Any]], focus: str) -> list[dict[str, Any]]:
+    """关键经济局和原因（SPEC-003 补充细节第 5 条）。
+
+    只列两类：研究对象没有正常起枪的回合；研究对象全起，却输给对方 eco、半起或强起的回合（被翻盘）。
+    每个原因是一个代号，被翻盘时带上对方的买法，连输时带上回合数。平局的回合不算输。
+    """
     opponent = other_team(focus)
-    winner = {r["round"]: r["winner"] for r in rounds}
 
-    def same_half(a: int, b: int) -> bool:
-        return rules.half_of(a) == rules.half_of(b)
+    def buys(r: dict[str, Any]) -> tuple[str, str]:
+        return r["teams"][focus]["buy"], r["teams"][opponent]["buy"]
 
-    def lost(rn: int) -> bool:
-        return winner.get(rn) == opponent
+    def was_upset(r: dict[str, Any]) -> bool:
+        mine, theirs = buys(r)
+        return r["winner"] == opponent and mine == rules.FULL and theirs in LOW_BUYS
 
-    def after_losing_streak(rn: int) -> bool:
-        before = range(rn - rules.LOSING_STREAK_ROUNDS, rn)
-        return not rules.is_pistol_round(rn) and all(same_half(p, rn) and lost(p) for p in before)
+    found = []
+    previous: dict[str, Any] | None = None  # 同一半场的上一回合
+    streak = 0  # 同一半场里，到上一回合为止连输了几回合
+    opponent_score = 0
+    for r in rounds:
+        rn = r["round"]
+        if previous is not None and rules.half_of(previous["round"]) != rules.half_of(rn):
+            previous, streak = None, 0
 
-    def opponent_buy(r: dict[str, Any]) -> str:
-        return r["teams"][opponent]["buy"]
+        mine, theirs = buys(r)
+        upset = was_upset(r)
+        reasons: list[dict[str, Any]] = []
+        if upset:
+            reasons.append({"key": "upset_by", "buy": theirs})
+        elif mine in LOW_BUYS:
+            if r["winner"] == focus and theirs == rules.FULL:
+                reasons.append({"key": "upset_win"})
+            if previous is not None and previous["winner"] == opponent:
+                if previous["pistol"]:
+                    reasons.append({"key": "lost_pistol"})
+                if was_upset(previous):
+                    reasons.append({"key": "full_upset_before"})
+                if buys(previous) == (rules.FULL, rules.FULL):
+                    reasons.append({"key": "full_lost_before"})
+            if streak >= rules.LOSING_STREAK_ROUNDS:
+                reasons.append({"key": "losing_streak", "count": streak})
+        if upset or mine in LOW_BUYS:
+            if rules.is_last_round_of_half(rn):
+                reasons.append({"key": "last_round_of_half"})
+            if rn <= rules.REGULATION_ROUNDS and opponent_score == rules.NEAR_MATCH_POINT_SCORE:
+                reasons.append({"key": "opponent_on_11"})
+            if opponent_score == rules.match_point_score(rn):
+                reasons.append({"key": "opponent_match_point"})
+            found.append({"round": rn, "reasons": reasons})
 
-    nums = list(winner)
-    return {
-        "after_pistol_loss": [n for n in nums if rules.is_pistol_round(n - 1) and lost(n - 1)],
-        "third_after_pistol_win": [n for n in nums if rules.is_pistol_round(n - 2) and winner.get(n - 2) == focus],
-        "after_losing_streak": [n for n in nums if after_losing_streak(n)],
-        "opponent_eco": [r["round"] for r in rounds if opponent_buy(r) == rules.ECO],
-        "opponent_force_or_half": [r["round"] for r in rounds if opponent_buy(r) in (rules.FORCE, rules.HALF)],
-    }
+        lost = r["winner"] == opponent
+        streak = streak + 1 if lost else 0
+        opponent_score += lost
+        previous = r
+    return found
 
 
 def _count(rounds: list[dict[str, Any]], focus: str) -> dict[str, int]:
-    """回合数和胜负。平局的回合（没有胜方）不算胜也不算负。"""
+    """胜负。平局的回合（没有胜方）不算胜也不算负。"""
     return {
-        "rounds": len(rounds),
         "wins": sum(r["winner"] == focus for r in rounds),
         "losses": sum(r["winner"] == other_team(focus) for r in rounds),
     }
 
 
-def _situation(key: str, rounds: list[dict[str, Any]], focus: str) -> dict[str, Any]:
-    bought = Counter(r["teams"][focus]["buy"] for r in rounds)
-    counts = _count(rounds, focus)
-    return {
-        "key": key,
-        "rounds": [r["round"] for r in rounds],
-        "buys": [{"buy": buy, "count": bought[buy]} for buy in BUY_ORDER if bought[buy]],
-        "wins": counts["wins"],
-        "losses": counts["losses"],
-    }
+def _buy(buy: str, rounds: list[dict[str, Any]], focus: str) -> dict[str, Any]:
+    return {"buy": buy, "rounds": [r["round"] for r in rounds], **_count(rounds, focus)}
 
 
 def _half_scores(overview: dict[str, Any], by_num: dict[int, dict[str, Any]], focus: str) -> list[dict[str, Any]]:

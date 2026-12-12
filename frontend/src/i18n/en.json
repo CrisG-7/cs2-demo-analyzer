@@ -14,8 +14,6 @@
     "loading": "Loading…",
     "loadFailed": "Something went wrong. Please try again.",
     "retry": "TRY AGAIN",
-    "rounds_one": "{{count}} round",
-    "rounds_other": "{{count}} rounds",
     "vs": "{{a}} vs {{b}}",
     "scouting": "Scouting: {{name}}"
   },
@@ -27,8 +25,8 @@
     "half": "Half buy"
   },
   "team": {
-    "A": "1st-half CT side",
-    "B": "1st-half T side"
+    "A": "Team A",
+    "B": "Team B"
   },
   "reason": {
     "target_bombed": "Bomb exploded",
@@ -202,27 +200,39 @@
     "buys_one": "How {{name}} bought ({{count}} round)",
     "buys_other": "How {{name}} bought ({{count}} rounds)",
     "count": "{{rounds}} · {{wins}} W",
-    "link": "See their buys by situation →"
+    "link": "See key economy rounds →"
   },
   "economy": {
-    "title": "How they buy in key economy rounds",
-    "situation": "SITUATION",
-    "bought": "{{name}} BOUGHT",
-    "result": "W / L",
-    "rounds": "ROUNDS",
-    "none": "Didn’t happen this match",
-    "resultNote": "W / L are {{name}}’s results in these rounds.",
-    "small": "Situations with only 1 round are a small sample.",
-    "key": {
-      "after_pistol_loss": "After losing a pistol round",
-      "third_after_pistol_win": "Third round after a pistol win",
-      "after_losing_streak": "After losing 2+ rounds in a row",
-      "opponent_eco": "Opponent on eco",
-      "opponent_force_or_half": "Opponent force- or half-buying"
-    },
-    "winRate": "[ WIN RATE BY BUY ]",
+    "buysTitle": "How they buy",
     "times": "ROUNDS",
-    "fullNote": "The round after a pistol win always counts as a full buy."
+    "winLoss": "W / L",
+    "round": "ROUND",
+    "count_one": "{{count}} round",
+    "count_other": "{{count}} rounds",
+    "fullNote": "The round after a pistol win always counts as a full buy.",
+    "phoneNote": "Numbers are {{name}}’s wins / losses. The round after a pistol win always counts as a full buy.",
+    "keyTitle": "Key economy rounds",
+    "result": "RESULT",
+    "why": "WHY",
+    "won": "Won",
+    "lost": "Lost",
+    "keyNote": "Only ecos, half buys, force buys and upset full buys. Reasons are worked out from earlier rounds.",
+    "none": "They bought normally all match. No key economy rounds.",
+    "reason": {
+      "upset_win": "Upset win",
+      "upset_by": {
+        "eco": "Upset by an eco",
+        "half": "Upset by a half buy",
+        "force": "Upset by a force buy"
+      },
+      "lost_pistol": "Lost the pistol",
+      "full_upset_before": "Full buy upset last round",
+      "full_lost_before": "Lost a full buy last round",
+      "losing_streak": "Lost {{rounds}} in a row",
+      "last_round_of_half": "Last round of the half",
+      "opponent_on_11": "Opponent on 11",
+      "opponent_match_point": "Opponent on match point"
+    }
   },
   "round": {
     "buys": "[ BUYS ]",

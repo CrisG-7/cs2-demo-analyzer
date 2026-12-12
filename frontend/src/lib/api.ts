@@ -68,7 +68,22 @@ export type Section = { overtime: number; half: 1 | 2; sides: Teams<Side>; round
 
 type WinLoss = { wins: number; losses: number }
 
-export type Situation = WinLoss & { key: string; rounds: number[]; buys: { buy: Buy; count: number }[] }
+// 关键经济局的原因，文字在翻译文件的 economy.reason 里
+export type Reason =
+  | {
+      key:
+        | 'upset_win'
+        | 'lost_pistol'
+        | 'full_upset_before'
+        | 'full_lost_before'
+        | 'last_round_of_half'
+        | 'opponent_on_11'
+        | 'opponent_match_point'
+    }
+  | { key: 'upset_by'; buy: 'eco' | 'half' | 'force' }
+  | { key: 'losing_streak'; count: number }
+
+export type KeyRound = { round: number; reasons: Reason[] }
 
 export type Report = Omit<MatchSummary, 'teams'> & {
   map: string
@@ -79,8 +94,9 @@ export type Report = Omit<MatchSummary, 'teams'> & {
   // 全部加时合成一格，half 和 side 是 null
   halves: (WinLoss & { half: 1 | 2 | null; side: Side | null })[]
   pistols: { round: number; winner: Team | null }[]
-  buys: (WinLoss & { buy: Buy; rounds: number })[]
-  situations: Situation[]
+  // rounds 是回合号
+  buys: (WinLoss & { buy: Buy; rounds: number[] })[]
+  key_rounds: KeyRound[]
 }
 
 type Player = { name: string; side: Side }
