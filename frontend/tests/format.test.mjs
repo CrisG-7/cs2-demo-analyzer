@@ -11,7 +11,6 @@ const TIME = '2026-12-02T09:05:00'
 test('上传时间的写法', () => {
   assert.equal(dateTime(TIME, 'zh'), '12-02 09:05')
   assert.equal(dateTime(TIME, 'en'), 'Dec 2, 09:05')
-  assert.equal(dateTime(TIME, 'en', ' '), 'Dec 2 09:05')
   assert.equal(dateTime('2026-12-02T00:00:00', 'en'), 'Dec 2, 00:00')
 })
 

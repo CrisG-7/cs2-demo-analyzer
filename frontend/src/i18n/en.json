@@ -211,6 +211,7 @@
     "result": "W / L",
     "rounds": "ROUNDS",
     "none": "Didn’t happen this match",
+    "resultNote": "W / L are {{name}}’s results in these rounds.",
     "small": "Situations with only 1 round are a small sample.",
     "key": {
       "after_pistol_loss": "After losing a pistol round",

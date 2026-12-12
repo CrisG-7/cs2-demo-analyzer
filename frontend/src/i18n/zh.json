@@ -211,6 +211,7 @@
     "result": "胜 / 负",
     "rounds": "回合",
     "none": "本场没有出现",
+    "resultNote": "胜 / 负是 {{name}} 在这些回合的结果。",
     "small": "只有 1 回合的情境样本少，参考时要小心。",
     "key": {
       "after_pistol_loss": "手枪局输了以后",

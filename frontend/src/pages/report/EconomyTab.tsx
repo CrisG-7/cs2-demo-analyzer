@@ -9,10 +9,15 @@ import { type ReportContext, useReport } from './ReportPage'
 import { RoundButton } from './RoundButton'
 
 export function EconomyTab() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const context = useReport()
   const isPhone = useIsPhone()
   const hasSmallSample = context.report.situations.some(({ rounds }) => rounds.length === 1)
+  // 手机上没有「胜 / 负」表头，所以多一句说明
+  const notes = [
+    isPhone && t('economy.resultNote', { name: context.focusName }),
+    hasSmallSample && t('economy.small'),
+  ].filter(Boolean)
   return (
     <div className="flex flex-wrap items-start gap-6">
       <section aria-labelledby="situations-title" className="flex min-w-0 flex-[999_1_560px] flex-col gap-2.5">
@@ -20,7 +25,9 @@ export function EconomyTab() {
           {t('economy.title')}
         </h2>
         {isPhone ? <SituationCards {...context} /> : <SituationTable {...context} />}
-        {hasSmallSample && <p className="text-aux text-text-3">{t('economy.small')}</p>}
+        {notes.length > 0 && (
+          <p className="text-aux wrap-anywhere text-text-3">{notes.join(i18n.language === 'zh' ? '' : ' ')}</p>
+        )}
       </section>
       <WinRates {...context} />
     </div>
