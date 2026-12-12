@@ -12,6 +12,14 @@ PISTOL_ROUNDS: frozenset[int] = frozenset({1, 13})
 # 手枪局后一回合：赢下上一回合手枪局的一方一律记为全起，不看金额；输掉的一方照常判断。
 PISTOL_FOLLOWUP_ROUNDS: frozenset[int] = frozenset(r + 1 for r in PISTOL_ROUNDS)
 
+# 半场的划分：常规时间每半场 12 回合；加时每 6 回合一节，每 3 回合换边。
+HALF_ROUNDS = 12
+REGULATION_ROUNDS = HALF_ROUNDS * 2
+OVERTIME_HALF_ROUNDS = 3
+
+# 连败：同一半场里，前面至少连输这么多回合。
+LOSING_STREAK_ROUNDS = 2
+
 # 购买类型：买完以后的人均值（全队合计 ÷ 冻结时间结束时的在场人数，美元）。取法见 demo_parser.after_buy。
 FULL_MIN_EQUIPMENT = 3_500  # 人均装备价值达到它是全起
 ECO_MAX_EQUIPMENT = 1_000  # 人均装备价值低于它是 eco
@@ -52,6 +60,17 @@ NO_ENTRY = "no_entry"
 
 def is_pistol_round(round_num: int) -> bool:
     return round_num in PISTOL_ROUNDS
+
+
+def half_of(round_num: int) -> tuple[int, int]:
+    """这一回合在哪个半场：(第几个加时，前半段还是后半段)。
+
+    常规时间的第一个数是 0，加时从 1 起；第二个数是 1 或 2。
+    """
+    if round_num <= REGULATION_ROUNDS:
+        return 0, (round_num - 1) // HALF_ROUNDS + 1
+    overtime, half = divmod((round_num - REGULATION_ROUNDS - 1) // OVERTIME_HALF_ROUNDS, 2)
+    return overtime + 1, half + 1
 
 
 def won_previous_pistol(round_num: int, team: str, winner_of: dict[int, str | None]) -> bool:

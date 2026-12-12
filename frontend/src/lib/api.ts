@@ -1,0 +1,136 @@
+// 接口的类型和请求。队伍都用 A / B；没有正式队名时 name 是 null。
+// 出错时接口只返回代码，文字在翻译文件里。
+
+export type Team = 'A' | 'B'
+export type Side = 'CT' | 'T'
+export type Buy = 'pistol' | 'full' | 'half' | 'force' | 'eco'
+
+type TeamInfo = { name: string | null }
+export type Teams<T = TeamInfo> = Record<Team, T>
+
+type MatchSummary<T = TeamInfo> = {
+  id: string
+  map: string | null
+  filename: string
+  uploaded_at: string
+  // 名单还没读出来时是空的
+  teams: Partial<Teams<T>>
+}
+
+export type FailureCode = 'demo_damaged' | 'roster_failed' | 'analysis_failed'
+
+export type RecentItem = MatchSummary & {
+  focus: Team | null
+  status: 'awaiting_team' | 'analyzing' | 'ready' | 'failed'
+  failure: FailureCode | null
+}
+
+export type Step = {
+  key: 'upload' | 'roster' | 'parse' | 'economy' | 'report'
+  status: 'done' | 'running' | 'waiting' | 'failed'
+  elapsed_seconds: number | null
+}
+
+export type MatchDetail = MatchSummary<TeamInfo & { players: string[] }> & {
+  status: 'reading' | 'ready' | 'failed'
+  failure: FailureCode | null
+  steps: Step[]
+}
+
+export type Progress = MatchSummary & {
+  focus: Team
+  status: 'running' | 'ready' | 'failed'
+  failure: FailureCode | null
+  steps: Step[]
+}
+
+export type WinReason =
+  | 'target_bombed'
+  | 'bomb_defused'
+  | 'terrorists_win'
+  | 'ct_win'
+  | 'target_saved'
+  | 't_surrender'
+  | 'ct_surrender'
+  | 'round_draw'
+
+export type RoundSummary = {
+  round: number
+  pistol: boolean
+  // 平局时没有胜方
+  winner: Team | null
+  win_reason: WinReason
+  teams: Teams<{ side: Side; buy: Buy; equipment: number | null }>
+}
+
+// overtime 是第几个加时，常规时间为 0；half 是前半段或后半段。
+export type Section = { overtime: number; half: 1 | 2; sides: Teams<Side>; rounds: number[] }
+
+type WinLoss = { wins: number; losses: number }
+
+export type Situation = WinLoss & { key: string; rounds: number[]; buys: { buy: Buy; count: number }[] }
+
+export type Report = Omit<MatchSummary, 'teams'> & {
+  map: string
+  teams: Teams<TeamInfo & { score: number }>
+  focus: Team
+  sections: Section[]
+  rounds: RoundSummary[]
+  // 全部加时合成一格，half 和 side 是 null
+  halves: (WinLoss & { half: 1 | 2 | null; side: Side | null })[]
+  pistols: { round: number; winner: Team | null }[]
+  buys: (WinLoss & { buy: Buy; rounds: number })[]
+  situations: Situation[]
+}
+
+type Player = { name: string; side: Side }
+
+export type RoundDetail = {
+  round: number
+  winner: Team | null
+  win_reason: WinReason
+  end_seconds: number
+  bomb_site: 'A' | 'B' | null
+  plant_seconds: number | null
+  teams: Teams<{ side: Side; buy: Buy; equipment_total: number; equipment: number | null; money: number | null }>
+  // attacker 和 weapon 只有 cause 是 kill 时才有
+  kills: {
+    seconds: number
+    cause: 'kill' | 'suicide' | 'c4'
+    attacker: Player | null
+    victim: Player
+    weapon: string | null
+    headshot: boolean
+  }[]
+}
+
+export class ApiError extends Error {
+  code: string
+
+  constructor(code: string) {
+    super(code)
+    this.code = code
+  }
+}
+
+export function errorCode(body: unknown): string {
+  const code = (body as { error?: { code?: unknown } } | null)?.error?.code
+  return typeof code === 'string' ? code : 'request_failed'
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, init)
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) throw new ApiError(errorCode(body))
+  return body as T
+}
+
+// 选好研究哪一方，或换成另一方。已经分析过的直接返回 ready，不会重新分析。
+export async function startAnalysis(matchId: string, team: Team): Promise<boolean> {
+  const { status } = await request<{ status: string }>(`/api/matches/${matchId}/analyses`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ team }),
+  })
+  return status === 'ready'
+}

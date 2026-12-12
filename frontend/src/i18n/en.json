@@ -10,12 +10,45 @@
     "enName": "English"
   },
   "common": {
-    "example": "Example"
+    "example": "Example",
+    "loading": "Loading…",
+    "loadFailed": "Something went wrong. Please try again.",
+    "retry": "TRY AGAIN",
+    "rounds_one": "{{count}} round",
+    "rounds_other": "{{count}} rounds",
+    "vs": "{{a}} vs {{b}}",
+    "scouting": "Scouting: {{name}}"
   },
   "buy": {
     "full": "Full buy",
     "force": "Force buy",
-    "eco": "Eco"
+    "eco": "Eco",
+    "pistol": "Pistol",
+    "half": "Half buy"
+  },
+  "team": {
+    "A": "1st-half CT side",
+    "B": "1st-half T side"
+  },
+  "reason": {
+    "target_bombed": "Bomb exploded",
+    "bomb_defused": "Bomb defused",
+    "terrorists_win": "CTs eliminated",
+    "ct_win": "Ts eliminated",
+    "target_saved": "Time ran out",
+    "t_surrender": "Ts surrendered",
+    "ct_surrender": "CTs surrendered",
+    "round_draw": "Draw"
+  },
+  "error": {
+    "not_a_demo": "This is not a CS2 demo. Choose the .dem file you downloaded from the match platform.",
+    "file_too_large": "The file is larger than 600 MB.",
+    "archive": "This is a compressed archive. Unzip it first, then upload one map’s .dem file.",
+    "several_files": "Upload one file at a time.",
+    "upload_interrupted": "The upload was interrupted. Please try again.",
+    "demo_damaged": "The demo is incomplete and can’t be read. Please upload another file.",
+    "roster_failed": "Couldn’t read the teams in this demo. Please upload another file.",
+    "analysis_failed": "The analysis didn’t finish. Please try again later."
   },
   "home": {
     "hero": {
@@ -23,7 +56,7 @@
       "titleLine1": "Know them",
       "titleLine2": "before round one",
       "description": "Upload your opponent’s demo. See how they buy, where they hold and which way they push.",
-      "uploadStatus": "Demo upload in development"
+      "upload": "UPLOAD DEMO"
     },
     "summary": {
       "label": "[ AI SUMMARY ]",
@@ -61,5 +94,151 @@
       "m4": "Entry · holds B",
       "r7": "Lurker · holds A"
     }
+  },
+  "upload": {
+    "title": "Upload your opponent’s demo",
+    "description": "One map per upload. .dem files only, up to 600 MB.",
+    "drop": "Drop a .dem file here",
+    "choose": "CHOOSE FILE",
+    "chooseAnother": "CHOOSE ANOTHER FILE",
+    "cancel": "CANCEL",
+    "uploading": "Uploading. Keep this page open.",
+    "wifi": "Demos are large. Wi-Fi is recommended.",
+    "progress": "Upload progress"
+  },
+  "recent": {
+    "title": "[ RECENT ANALYSES ]",
+    "map": "MAP",
+    "match": "MATCH",
+    "focus": "SCOUTING",
+    "status": "STATUS",
+    "uploaded": "UPLOADED",
+    "empty": "No analyses yet. Your first upload will show up here.",
+    "notChosen": "Not chosen",
+    "awaiting_team": "Choose a team to scout",
+    "analyzing": "Analyzing",
+    "ready": "Done",
+    "failed": "Failed: {{reason}}",
+    "reason": {
+      "demo_damaged": "corrupted file",
+      "roster_failed": "couldn’t read the teams",
+      "analysis_failed": "analysis didn’t finish"
+    }
+  },
+  "choose": {
+    "title": "Which team are you scouting?",
+    "description": "You can switch teams on the report later.",
+    "reading": "Reading the teams…",
+    "legend": "Choose a team to scout",
+    "start": "START ANALYSIS",
+    "hint": "Choose a team first.",
+    "another": "Use another file",
+    "firstHalf": "1st half {{side}}"
+  },
+  "progress": {
+    "running": "Analyzing",
+    "ready": "Analysis complete",
+    "failed": "Analysis failed",
+    "steps": "Analysis steps",
+    "step": {
+      "upload": "Upload demo",
+      "roster": "Read teams",
+      "parse": "Parse demo",
+      "economy": "Work out buys and economy",
+      "report": "Build report"
+    },
+    "state": {
+      "done": "DONE",
+      "running": "IN PROGRESS",
+      "waiting": "WAITING",
+      "failed": "FAILED"
+    },
+    "elapsed_one": "{{count}} second elapsed",
+    "elapsed_other": "{{count}} seconds elapsed",
+    "leave": "You can leave this page. Open the report from Recent analyses when it’s ready.",
+    "view": "VIEW REPORT",
+    "again": "UPLOAD AGAIN"
+  },
+  "notFound": {
+    "title": "This report doesn’t exist.",
+    "back": "Back to upload"
+  },
+  "report": {
+    "label_one": "[ OPPONENT REPORT · {{count}} ROUND · {{time}} ]",
+    "label_other": "[ OPPONENT REPORT · {{count}} ROUNDS · {{time}} ]",
+    "focus": "SCOUTING",
+    "switch": "SCOUT {{name}} INSTEAD",
+    "sections": "Report sections",
+    "overview": "OVERVIEW",
+    "economy": "ECONOMY",
+    "won": "{{name}} won",
+    "lost": "{{name}} lost"
+  },
+  "timeline": {
+    "title": "[ ROUND TIMELINE ]",
+    "legend": "Filled = {{name}} won · Outline = lost · Gold bar = pistol round",
+    "half1": "1ST HALF · {{name}} {{side}}",
+    "half2": "2ND HALF · {{name}} {{side}}",
+    "overtime": "OT {{n}} · {{side}}",
+    "pistol": "{{round}}, pistol round"
+  },
+  "overview": {
+    "title": "[ ROUND BY ROUND ]",
+    "round": "ROUND",
+    "winner": "WINNER",
+    "end": "ROUND END",
+    "note": "Amounts are average equipment value per player after buying.",
+    "opponent": "Opponent"
+  },
+  "summary": {
+    "title": "[ MATCH SUMMARY ]",
+    "halves": "Score by half ({{a}} : {{b}})",
+    "half1": "1ST HALF · {{side}}",
+    "half2": "2ND HALF · {{side}}",
+    "overtime": "Overtime",
+    "pistols": "Pistol rounds",
+    "won": "{{round}} · W",
+    "lost": "{{round}} · L",
+    "buys_one": "How {{name}} bought ({{count}} round)",
+    "buys_other": "How {{name}} bought ({{count}} rounds)",
+    "count": "{{rounds}} · {{wins}} W",
+    "link": "See their buys by situation →"
+  },
+  "economy": {
+    "title": "How they buy in key economy rounds",
+    "situation": "SITUATION",
+    "bought": "{{name}} BOUGHT",
+    "result": "W / L",
+    "rounds": "ROUNDS",
+    "none": "Didn’t happen this match",
+    "resultNote": "W / L are {{name}}’s results in these rounds.",
+    "small": "Situations with only 1 round are a small sample.",
+    "key": {
+      "after_pistol_loss": "After losing a pistol round",
+      "third_after_pistol_win": "Third round after a pistol win",
+      "after_losing_streak": "After losing 2+ rounds in a row",
+      "opponent_eco": "Opponent on eco",
+      "opponent_force_or_half": "Opponent force- or half-buying"
+    },
+    "winRate": "[ WIN RATE BY BUY ]",
+    "times": "ROUNDS",
+    "fullNote": "The round after a pistol win always counts as a full buy."
+  },
+  "round": {
+    "buys": "[ BUYS ]",
+    "teamValue": "Team equipment value",
+    "averageValue": "Avg. equipment value",
+    "moneyLeft": "Avg. money left",
+    "kills": "[ KILLS ]",
+    "killed": "killed",
+    "suicide": "Suicide / fall",
+    "c4": "C4",
+    "headshot": "Headshot",
+    "ending": "[ PLANT AND ROUND END ]",
+    "site": "Plant site",
+    "noPlant": "No plant",
+    "plantTime": "Plant time",
+    "end": "Round end",
+    "close": "Close"
   }
 }

@@ -47,7 +47,14 @@ INCOMPLETE_LABEL = "比赛提前结束或 demo 不完整"
 
 
 class DemoError(Exception):
-    """解析失败。str(e) 是给人看的一句原因。"""
+    """解析失败。str(e) 是给人看的一句原因；code 分成两种，网站按它决定显示哪句话。"""
+
+    DAMAGED = "damaged"  # 文件读不出来：损坏、不完整、不是 demo
+    NO_MATCH = "no_match"  # 文件能读，但里面没有比赛回合或选手
+
+    def __init__(self, message: str, code: str = DAMAGED):
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass
@@ -130,10 +137,10 @@ def _live_rounds(demo) -> pl.DataFrame:
     """去掉拼刀局，按开始时间排序并从 1 重新编号。"""
     rounds = _load(demo, "rounds")
     if rounds.height == 0:
-        raise DemoError("demo 里没有比赛回合")
+        raise DemoError("demo 里没有比赛回合", DemoError.NO_MATCH)
     live = rounds.filter(~pl.col("is_knife_round").fill_null(False)).sort("start_tick")
     if live.height == 0:
-        raise DemoError("demo 里只有拼刀局，没有比赛回合")
+        raise DemoError("demo 里只有拼刀局，没有比赛回合", DemoError.NO_MATCH)
     return live.with_columns(
         pl.col("round_num").alias("source_round_num"),
         pl.int_range(1, live.height + 1, dtype=pl.Int32).alias("round_num"),
@@ -172,7 +179,7 @@ def _assign_teams(rounds: pl.DataFrame, freeze_rows: pl.DataFrame) -> tuple[dict
             if sid not in team_of:
                 team_of[sid] = "A" if side == side_a else "B"
     if not team_of:
-        raise DemoError("demo 里找不到比赛选手")
+        raise DemoError("demo 里找不到比赛选手", DemoError.NO_MATCH)
     return team_of, a_side
 
 
@@ -695,10 +702,13 @@ def parse_demo(demo_path: str | Path, out_dir: str | Path) -> ParseResult:
 
 
 def read_roster(demo_path: str | Path) -> dict[str, Any]:
-    """只读名单：地图、双方队伍（A/B）和选手。用来测量上传后多久能选队伍。"""
+    """只读名单：地图、双方队伍（A/B）和选手。上传后先用它，让玩家选研究哪一方。"""
     demo_path = Path(demo_path)
     demo = open_demo(demo_path)
     header = _load(demo, "header")
+    map_name = header.get("map_name") or ""
+    if not map_name:
+        raise DemoError("文件损坏或不完整：读不出地图名")
     rounds = _live_rounds(demo)
     first = rounds.row(0, named=True)
     snap = _call(demo, "snapshots", ticks=[first["freeze_end_tick"]])
@@ -708,17 +718,22 @@ def read_roster(demo_path: str | Path) -> dict[str, Any]:
         str(sid): (team or "").strip()
         for sid, team in roster.select("steamid", "team_clan_name").iter_rows()
     }
-    teams: dict[str, list[str]] = {"A": [], "B": []}
+    players: dict[str, list[dict[str, str]]] = {"A": [], "B": []}
     team_names: dict[str, Counter] = {"A": Counter(), "B": Counter()}
     for sid, name, side in snap.select("steamid", "name", "side").iter_rows():
         team = "A" if _SIDE[side] == CT else "B"
-        teams[team].append(_clean_name(name))
+        players[team].append({"steam_id": str(sid), "name": _clean_name(name)})
         if clan.get(str(sid)):
             team_names[team][clan[str(sid)]] += 1
+    if not players["A"] or not players["B"]:
+        raise DemoError("demo 里找不到比赛选手", DemoError.NO_MATCH)
     return {
-        "map": header.get("map_name"),
+        "map": map_name,
         "teams": {
-            team: {"name": (team_names[team].most_common(1)[0][0] if team_names[team] else None), "players": sorted(teams[team])}
+            team: {
+                "name": (team_names[team].most_common(1)[0][0] if team_names[team] else None),
+                "players": sorted(players[team], key=lambda p: p["name"]),
+            }
             for team in ("A", "B")
         },
     }

@@ -79,7 +79,7 @@ def test_created_at_is_utc_milliseconds(db, data):
 
 def test_upgrading_again_keeps_data(db, data):
     db.upgrade()
-    assert db.run("SELECT count(*) FROM users") == [(2,)]
+    assert db.run("SELECT count(*) FROM users") == [(3,)]  # 包括本机用户
 
 
 def test_downgrade_with_data_then_upgrade_again(db, data):
@@ -87,7 +87,62 @@ def test_downgrade_with_data_then_upgrade_again(db, data):
     assert business_tables(db) == set()
     db.upgrade()
     assert business_tables(db) == TABLES
+    assert db.run("SELECT email FROM users") == [("local@localhost",)]
+
+
+def structure(db) -> dict:
+    """每张表的列、外键和索引，不管建表语句怎么写。"""
+    return {
+        table: [sorted(db.run(f"PRAGMA {what}({table})")) for what in ("table_info", "foreign_key_list", "index_list")]
+        for table in business_tables(db)
+    }
+
+
+def test_downgrade_to_0_2_0_restores_structure_and_keeps_data(db_path):
+    from conftest import Database
+
+    db = Database(db_path)
+    db.upgrade("0001")
+    before = structure(db)
+    user = db.insert("users", email="a@example.com", password_hash="x")
+    match = db.insert(
+        "matches", public_id="m1", user_id=user, original_filename="a.dem", file_size=1, expires_at=LATER,
+        failure_reason="why",
+    )  # fmt: skip
+    team = db.insert("match_teams", match_id=match, team_key="A", name="AR", final_score=13)
+    db.insert("match_players", match_id=match, team_id=team, steam_id="1", name="p")
+    db.insert("analyses", match_id=match, focus_team_id=team)
+
+    db.upgrade()
+    assert structure(db) != before
+    assert db.run("SELECT failure_code FROM matches") == [("why",)]
+    local = db.run("SELECT id FROM users WHERE email = 'local@localhost'")[0][0]
+    db.insert(
+        "matches", public_id="m2", user_id=local, original_filename="b.dem", file_size=1, expires_at=LATER
+    )
+
+    db.downgrade("0001")
+    assert structure(db) == before
+    assert db.run("SELECT name, final_score FROM match_teams") == [("AR", 13)]
+    for table in ("match_players", "analyses"):
+        assert db.run(f"SELECT count(*) FROM {table}") == [(1,)]
+    assert db.run("SELECT count(*) FROM matches") == [(2,)]  # 本机用户名下还有比赛，所以也保留
+    db.upgrade()
+    assert db.run("SELECT count(*) FROM users") == [(2,)]
+
+
+def test_local_user_is_removed_on_downgrade_when_unused(db):
+    db.downgrade("0001")
     assert db.run("SELECT count(*) FROM users") == [(0,)]
+
+
+def test_local_user_cannot_log_in(db):
+    assert db.run("SELECT status, password_hash, role FROM users") == [("disabled", "!", "player")]
+
+
+def test_team_name_can_be_empty(db, data):
+    db.insert("match_teams", match_id=data.match, team_key="B")
+    assert db.run("SELECT name FROM match_teams WHERE team_key = 'B'") == [("",)]
 
 
 def test_failed_migration_leaves_nothing_behind(db_path):

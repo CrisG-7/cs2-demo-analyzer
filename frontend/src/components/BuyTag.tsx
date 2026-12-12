@@ -1,15 +1,15 @@
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
+import type { Buy } from '@/lib/api'
 
-type BuyTagProps = { buy: 'full' | 'force' | 'eco'; variant?: 'standard' | 'intro' }
-
-// standard：英文全大写加字距（design.md）。intro：只用于产品介绍页，大小写按文案原样。
-export function BuyTag({ buy, variant = 'standard' }: BuyTagProps) {
+// 购买类型标签。count 用在“全起 ×3”。
+export function BuyTag({ buy, count }: { buy: Buy; count?: number }) {
   const { t } = useTranslation()
   return (
-    <Badge variant={buy} className={variant === 'standard' ? 'en:tracking-label en:uppercase' : undefined}>
+    <Badge variant={buy}>
       {t(`buy.${buy}`)}
+      {count === undefined ? null : ` ×${count}`}
     </Badge>
   )
 }
