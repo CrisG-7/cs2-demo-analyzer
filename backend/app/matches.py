@@ -1,6 +1,6 @@
 """比赛、分析进度、报告和回合详情的接口。
 
-队伍都用 A / B；没有正式队名时 name 是 null，由前端显示「上半场 CT 方 / 上半场 T 方」。
+队伍都用 A / B；没有正式队名时 name 是 null，由前端显示「队伍 A / 队伍 B」。
 失败只返回代码。
 """
 
@@ -12,7 +12,7 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel
 from sqlalchemy import Connection, Row, text
 
-from analysis.report import round_detail
+from analysis.report import round_detail, up_to_date
 from app.errors import AppError
 from db.engine import data_dir, transaction
 from worker import jobs, tasks
@@ -224,7 +224,7 @@ def progress_steps(match: Row, teams: dict[str, Row], analysis: Row | None, job:
 
 @router.get("/{public_id}/analyses/{team}/report")
 def report(public_id: str, team: Literal["A", "B"]) -> dict[str, Any]:
-    """后台算好的概览和经济，原样返回。"""
+    """后台算好的概览和经济。以前的版本算的报告，经济部分在这里重算。"""
     with transaction() as connection:
         match = find_match(connection, public_id)
         teams = find_teams(connection, match.id)
@@ -234,7 +234,8 @@ def report(public_id: str, team: Literal["A", "B"]) -> dict[str, Any]:
     summary = match_summary(match, teams)
     for key, row in teams.items():
         summary["teams"][key]["score"] = row.final_score
-    return {**summary, "focus": team, **json.loads(match.overview_json), **json.loads(analysis.report_json)}
+    overview = json.loads(match.overview_json)
+    return {**summary, "focus": team, **overview, **up_to_date(json.loads(analysis.report_json), overview, team)}
 
 
 @router.get("/{public_id}/rounds/{round_num}")

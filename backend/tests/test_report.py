@@ -1,4 +1,4 @@
-"""报告数据：5 种经济情境、每种买法、半场和加时分段、回合详情。用手写的小比赛，不需要 demo。"""
+"""报告数据：每种买法、关键经济局和原因、半场和加时分段、回合详情。用手写的小比赛，不需要 demo。"""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 from match_factory import A_PLAYERS, B_PLAYERS, TICK_RATE, RoundSpec, make_match
 
-from analysis.report import build_overview, build_report, economy_situations, round_detail
+from analysis.report import build_overview, build_report, round_detail, up_to_date
 from analysis.weapons import weapon_name
 
 # 买完以后的全队装备价值和剩余金钱 → 购买类型
@@ -31,8 +31,12 @@ def play(directory, winners: str, buys_a: dict[int, str] | None = None, buys_b: 
     return build_overview(make_match(directory, specs))
 
 
-def situation(report, key):
-    return next(s for s in report["situations"] if s["key"] == key)
+def key_rounds(overview, focus="A") -> dict[int, list[str]]:
+    """回合号 → 原因。带参数的原因写成 upset_by:force、losing_streak:3。"""
+    return {
+        k["round"]: [":".join(str(v) for v in reason.values()) for reason in k["reasons"]]
+        for k in build_report(overview, focus)["key_rounds"]
+    }
 
 
 def test_half_and_overtime_sections(tmp_path):
@@ -60,75 +64,150 @@ def test_only_rounds_1_and_13_are_pistols(tmp_path):
     assert build_report(overview, "A")["pistols"] == [{"round": 1, "winner": "A"}, {"round": 13, "winner": "A"}]
 
 
-def test_after_pistol(tmp_path):
-    # A 赢第 1 回合、输第 13 回合
-    overview = play(tmp_path / "m", "A" * 12 + "B" * 4)
-    a, b = (economy_situations(overview["rounds"], team) for team in "AB")
-    assert (a["after_pistol_loss"], a["third_after_pistol_win"]) == ([14], [3])
-    assert (b["after_pistol_loss"], b["third_after_pistol_win"]) == ([2], [15])
+def test_only_low_buys_and_upset_full_buys_are_key_rounds(tmp_path):
+    overview = play(
+        tmp_path / "m",
+        "ABAB" + "ABABAB",
+        buys_a={4: "eco", 5: "half", 6: "force"},
+        buys_b={7: "eco", 8: "force"},
+    )
+    # 7：全起打赢对方 eco，不算；8：全起输给对方强起，算；3、9、10：双方都全起，不算
+    assert list(key_rounds(overview)) == [4, 5, 6, 8]
+    # B 的视角：7 是自己 eco，8 是自己强起
+    assert list(key_rounds(overview, "B")) == [5, 7, 8]
 
 
-def test_match_ending_right_after_a_pistol(tmp_path):
-    overview = play(tmp_path / "m", "A" * 13)
-    situations = economy_situations(overview["rounds"], "B")
-    assert situations["after_pistol_loss"] == [2]  # 没有第 14 回合
+def test_upset_win_and_upset_loss(tmp_path):
+    overview = play(
+        tmp_path / "m",
+        "AAAAA" + "BBB",
+        buys_a={3: "eco", 4: "half", 5: "force"},
+        buys_b={5: "force", 6: "eco", 7: "half", 8: "force"},
+    )
+    assert key_rounds(overview) == {
+        3: ["upset_win"],
+        4: ["upset_win"],
+        5: [],  # 对方也是强起，不算翻盘，也没有别的原因
+        6: ["upset_by:eco"],
+        7: ["upset_by:half"],  # 上回合也被翻盘、连输，都不写
+        8: ["upset_by:force"],
+    }
+
+
+def test_after_losing_the_pistol(tmp_path):
+    # A 输掉两个手枪局
+    overview = play(tmp_path / "m", "BB" + "A" * 10 + "BB", buys_a={2: "eco", 14: "force"})
+    assert key_rounds(overview) == {2: ["lost_pistol"], 14: ["lost_pistol"]}
+    # 赢了手枪局的一方没有
+    assert key_rounds(play(tmp_path / "n", "AB", buys_a={2: "eco"})) == {}  # 赢下手枪局后一律算全起
+
+
+def test_after_a_lost_full_buy(tmp_path):
+    overview = play(
+        tmp_path / "m", "AAB" + "BAB" + "BAA" + "B", buys_a={4: "eco", 7: "half", 8: "force"}, buys_b={6: "force"}
+    )
+    assert key_rounds(overview) == {
+        4: ["full_lost_before"],  # 第 3 回合双方全起，输了
+        6: ["upset_by:force"],
+        7: ["full_upset_before"],  # 第 6 回合全起被强起翻盘
+        8: ["upset_win", "losing_streak:2"],  # 第 7 回合自己是半起，不算全起打输
+    }
 
 
 @pytest.mark.parametrize(
     "winners, expected",
     [
-        ("BBA", [3]),  # 手枪局输了也算进连败
-        ("BABA", []),  # 没有连输两回合
-        ("BBBBA", [3, 4, 5]),  # 连输 2 回合以上
-        ("A" * 10 + "BB" + "BBA", [15]),  # 换边后重新计算：13 是手枪局，14 前面只输了 1 回合
-        ("A" * 10 + "BB" + "A", []),
-        ("AB" * 11 + "BB" + "BBB" + "A", [24, 27]),  # 第 23、24 回合的连败不带进加时
-        ("AB" * 12 + "BBB" + "BBA", [27, 30]),  # 加时每 3 回合换边，重新计算
-        ("AB" * 12 + "ABB" + "BAB" + "ABB" + "A", []),
+        ("BBB", {3: 2}),  # 手枪局输了也算进连输
+        ("BABB", {}),  # 第 4 回合前只输了 1 回合
+        ("BBBBB", {3: 2, 4: 3, 5: 4}),
+        ("A" * 10 + "BB" + "BBB", {15: 2}),  # 换边后重新计算：14 前面只输了第 13 回合
+        ("AB" * 11 + "BB" + "BBB" + "B", {24: 2, 27: 2}),  # 第 23、24 回合不带进加时；28 换边，重新计算
     ],
 )
 def test_losing_streak_is_counted_within_a_half(tmp_path, winners, expected):
-    overview = play(tmp_path / "m", winners)
-    assert economy_situations(overview["rounds"], "A")["after_losing_streak"] == expected
+    overview = play(tmp_path / "m", winners, buys_a={rn: "eco" for rn in range(1, 40)})
+    found = {
+        k["round"]: reason["count"]
+        for k in build_report(overview, "A")["key_rounds"]
+        for reason in k["reasons"]
+        if reason["key"] == "losing_streak"
+    }
+    assert found == expected
 
 
-def test_opponent_buys(tmp_path):
-    overview = play(tmp_path / "m", "ABABABABAB", buys_b={4: "eco", 6: "force", 8: "half", 10: "eco"}, buys_a={3: "eco"})
-    a, b = (economy_situations(overview["rounds"], team) for team in "AB")
-    assert (a["opponent_eco"], a["opponent_force_or_half"]) == ([4, 10], [6, 8])
-    assert (b["opponent_eco"], b["opponent_force_or_half"]) == ([3], [])
+def rounds_with(overview, reason: str, focus="A") -> list[int]:
+    return [rn for rn, reasons in key_rounds(overview, focus).items() if reason in reasons]
 
 
-def test_situation_lists_buys_and_results(tmp_path):
-    overview = play(
-        tmp_path / "m", "BBBAAAAA", buys_a={3: "force", 4: "eco", 8: "half"}, buys_b={5: "eco", 6: "eco", 8: "eco"}
-    )
+def test_last_round_of_each_half(tmp_path):
+    overview = play(tmp_path / "m", "AB" * 16, buys_a={rn: "force" for rn in range(1, 33)})
+    assert rounds_with(overview, "last_round_of_half") == [12, 24, 27, 30]  # 提前结束的第 32 回合不算
+
+
+def test_previous_round_does_not_carry_over_to_the_next_half(tmp_path):
+    # 第 12、24、27 回合全起打输，下一回合已经换边
+    overview = play(tmp_path / "m", "AB" * 12 + "ABB" + "A", buys_a={13: "eco", 25: "eco", 28: "eco"})
+    assert key_rounds(overview) == {25: ["upset_win"], 28: ["upset_win"]}
+
+
+def test_opponent_close_to_winning(tmp_path):
+    low = {rn: "force" for rn in range(1, 40)}
+    # 第 12、13 回合前对方 11 分，第 14 至 16 回合前 12 分；13 是手枪局，不列
+    overview = play(tmp_path / "m", "B" * 11 + "AB" + "AAB", buys_a=low)
+    assert rounds_with(overview, "opponent_on_11") == [12]
+    assert rounds_with(overview, "opponent_match_point") == [14, 15, 16]
+    # 加时 1 从 12:12 开始，对方 15 分是赛点；加时里没有“对方 11 分”
+    overview = play(tmp_path / "n", "AB" * 12 + "BBB" + "AAA" + "BBBB", buys_a=low)
+    assert rounds_with(overview, "opponent_on_11") == [23, 24]
+    assert rounds_with(overview, "opponent_match_point") == [28, 29, 30, 34]  # 加时 2 从 15:15 开始，18 分是赛点
+    # 被翻盘的回合也写这几条
+    overview = play(tmp_path / "o", "B" * 12 + "AB", buys_b={14: "eco"})
+    assert key_rounds(overview)[14] == ["upset_by:eco", "opponent_match_point"]
+
+
+def test_reasons_are_in_a_fixed_order(tmp_path):
+    overview = play(tmp_path / "m", "B" * 11 + "A", buys_a={12: "force"})
+    assert key_rounds(overview) == {
+        12: ["upset_win", "full_lost_before", "losing_streak:11", "last_round_of_half", "opponent_on_11"]
+    }
+
+
+def test_no_key_rounds(tmp_path):
+    overview = play(tmp_path / "m", "AB" * 5)
+    assert build_report(overview, "A")["key_rounds"] == []
+
+
+def test_draw_is_not_a_loss(tmp_path):
+    overview = play(tmp_path / "m", "ABBBB", buys_a={4: "eco", 5: "eco"})
+    overview["rounds"][2]["winner"] = None
+    assert key_rounds(overview) == {4: [], 5: []}  # 第 3 回合平局，不算全起打输，也打断连输
+
+
+def test_old_report_is_calculated_again(tmp_path):
+    overview = play(tmp_path / "m", "BB", buys_a={2: "eco"})
     report = build_report(overview, "A")
-    assert situation(report, "opponent_eco") == {
-        "key": "opponent_eco", "rounds": [5, 6, 8], "wins": 3, "losses": 0,
-        "buys": [{"buy": "full", "count": 2}, {"buy": "half", "count": 1}],
-    }  # fmt: skip
-    assert situation(report, "after_losing_streak") == {
-        "key": "after_losing_streak", "rounds": [3, 4], "wins": 1, "losses": 1,
-        "buys": [{"buy": "force", "count": 1}, {"buy": "eco", "count": 1}],
-    }  # fmt: skip
-    assert situation(report, "opponent_force_or_half") == {
-        "key": "opponent_force_or_half", "rounds": [], "buys": [], "wins": 0, "losses": 0,
-    }  # fmt: skip
+    assert up_to_date({"buys": [], "situations": []}, overview, "A") == report
+    assert up_to_date(report, overview, "A") is report
 
 
 def test_buy_counts_add_up(tmp_path):
     overview = play(tmp_path / "m", "ABABABABABABAA", buys_a={2: "eco", 3: "eco", 5: "half", 14: "eco"})
-    buys = {b["buy"]: (b["rounds"], b["wins"], b["losses"]) for b in build_report(overview, "A")["buys"]}
-    # 赢下手枪局后的第 2、14 回合一律算全起，不看金额
-    assert buys == {"full": (10, 4, 6), "half": (1, 1, 0), "force": (0, 0, 0), "eco": (1, 1, 0), "pistol": (2, 2, 0)}
+    buys = [(b["buy"], b["rounds"], b["wins"], b["losses"]) for b in build_report(overview, "A")["buys"]]
+    # 赢下手枪局后的第 2、14 回合一律算全起，不看金额；没出现的买法也列出来
+    assert buys == [
+        ("full", [2, 4, 6, 7, 8, 9, 10, 11, 12, 14], 4, 6),
+        ("half", [5], 1, 0),
+        ("force", [], 0, 0),
+        ("eco", [3], 1, 0),
+        ("pistol", [1, 13], 2, 0),
+    ]
 
 
 def test_draw_round_is_neither_won_nor_lost(tmp_path):
     overview = play(tmp_path / "m", "ABAA")
     overview["rounds"][3]["winner"] = None
     [full] = [b for b in build_report(overview, "A")["buys"] if b["buy"] == "full"]
-    assert (full["rounds"], full["wins"], full["losses"]) == (3, 1, 1)
+    assert (full["rounds"], full["wins"], full["losses"]) == ([2, 3, 4], 1, 1)
 
 
 def test_average_uses_players_present(tmp_path):

@@ -170,11 +170,11 @@ function Summary({ report, focus, focusName, opponentName, openRound }: ReportCo
               <span className="h-1.5 bg-raised">
                 <span
                   className={cn('block h-1.5 opacity-70', BAR[buy])}
-                  style={{ width: `${Math.round((rounds / total) * 100)}%` }}
+                  style={{ width: `${Math.round((rounds.length / total) * 100)}%` }}
                 />
               </span>
               <span className="text-right font-mono text-label text-text-2">
-                {t('summary.count', { rounds, wins })}
+                {t('summary.count', { rounds: rounds.length, wins })}
               </span>
             </div>
           ))}

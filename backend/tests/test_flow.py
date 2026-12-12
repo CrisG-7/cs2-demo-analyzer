@@ -3,6 +3,7 @@
 读 demo 的子进程换成假的（名单和比赛明细是手写的）；真实 demo 的流程在 test_flow_real_demo.py。
 """
 
+import json
 import threading
 
 import pytest
@@ -182,7 +183,21 @@ def test_report(client, demo, match_id):
         (1, "A", "pistol"), (2, "A", "full"), (3, "B", "eco"),
     ]  # fmt: skip
     assert body["pistols"] == [{"round": 1, "winner": "A"}]
-    assert [s["rounds"] for s in body["situations"]] == [[], [3], [], [], []]
+    assert [(b["buy"], b["rounds"]) for b in body["buys"]] == [
+        ("full", [2]), ("half", []), ("force", []), ("eco", [3]), ("pistol", [1]),
+    ]  # fmt: skip
+    assert body["key_rounds"] == [{"round": 3, "reasons": []}]
+
+
+def test_report_from_an_older_version_is_calculated_again(db, client, demo, match_id):
+    work()
+    start(client, match_id, "A")
+    work()
+    url = f"/api/matches/{match_id}/analyses/A/report"
+    expected = client.get(url).json()
+    old = json.dumps({"halves": [], "pistols": [], "buys": [{"buy": "full", "rounds": 1}], "situations": []})
+    db.run("UPDATE analyses SET report_json = :old", old=old)
+    assert client.get(url).json() == expected
 
 
 def test_round_detail(client, demo, match_id):

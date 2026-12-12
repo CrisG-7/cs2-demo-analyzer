@@ -14,8 +14,6 @@
     "loading": "正在加载…",
     "loadFailed": "加载失败，请稍后再试。",
     "retry": "重试",
-    "rounds_one": "{{count}} 回合",
-    "rounds_other": "{{count}} 回合",
     "vs": "{{a}} vs {{b}}",
     "scouting": "研究对象：{{name}}"
   },
@@ -27,8 +25,8 @@
     "half": "半起"
   },
   "team": {
-    "A": "上半场 CT 方",
-    "B": "上半场 T 方"
+    "A": "队伍 A",
+    "B": "队伍 B"
   },
   "reason": {
     "target_bombed": "炸弹爆炸",
@@ -202,27 +200,39 @@
     "buys_one": "{{name}} 怎么起（{{count}} 回合）",
     "buys_other": "{{name}} 怎么起（{{count}} 回合）",
     "count": "{{rounds}} 次 · {{wins}} 胜",
-    "link": "按情境看他们怎么起 →"
+    "link": "看关键经济局 →"
   },
   "economy": {
-    "title": "关键经济局，他们怎么起",
-    "situation": "情境",
-    "bought": "{{name}} 的选择",
-    "result": "胜 / 负",
-    "rounds": "回合",
-    "none": "本场没有出现",
-    "resultNote": "胜 / 负是 {{name}} 在这些回合的结果。",
-    "small": "只有 1 回合的情境样本少，参考时要小心。",
-    "key": {
-      "after_pistol_loss": "手枪局输了以后",
-      "third_after_pistol_win": "赢下手枪局后的第三回合",
-      "after_losing_streak": "连输 2 回合以上之后",
-      "opponent_eco": "对方 eco 时",
-      "opponent_force_or_half": "对方强起或半起时"
-    },
-    "winRate": "[ 每种买法的胜率 ]",
+    "buysTitle": "他们怎么起",
     "times": "次数",
-    "fullNote": "赢下手枪局后的下一回合一律算全起。"
+    "winLoss": "胜 / 负",
+    "round": "回合",
+    "count_one": "{{count}} 次",
+    "count_other": "{{count}} 次",
+    "fullNote": "赢下手枪局后的下一回合一律算全起。",
+    "phoneNote": "数字是 {{name}} 的胜 / 负。赢下手枪局后的下一回合一律算全起。",
+    "keyTitle": "关键经济局",
+    "result": "结果",
+    "why": "为什么",
+    "won": "赢",
+    "lost": "输",
+    "keyNote": "只列 eco、半起、强起，和全起却被翻盘的回合。原因由前几回合推算。",
+    "none": "他们整场都在正常起枪，没有需要解释的经济局。",
+    "reason": {
+      "upset_win": "翻盘成功",
+      "upset_by": {
+        "eco": "被对方 eco 翻盘",
+        "half": "被对方半起翻盘",
+        "force": "被对方强起翻盘"
+      },
+      "lost_pistol": "输了手枪局",
+      "full_upset_before": "上回合全起被翻盘",
+      "full_lost_before": "上回合全起打输",
+      "losing_streak": "连输 {{rounds}} 回合",
+      "last_round_of_half": "半场最后一回合",
+      "opponent_on_11": "对方 11 分",
+      "opponent_match_point": "对方赛点"
+    }
   },
   "round": {
     "buys": "[ 双方购买 ]",

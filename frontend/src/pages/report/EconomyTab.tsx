@@ -1,112 +1,97 @@
 import { useTranslation } from 'react-i18next'
 
 import { BuyTag } from '@/components/BuyTag'
-import { SectionLabel } from '@/components/SectionLabel'
-import type { Situation } from '@/lib/api'
+import type { KeyRound, Report, RoundSummary } from '@/lib/api'
 import { useIsPhone } from '@/lib/useIsPhone'
 
 import { type ReportContext, useReport } from './ReportPage'
 import { RoundButton } from './RoundButton'
 
 export function EconomyTab() {
-  const { t, i18n } = useTranslation()
   const context = useReport()
-  const isPhone = useIsPhone()
-  const hasSmallSample = context.report.situations.some(({ rounds }) => rounds.length === 1)
-  // 手机上没有「胜 / 负」表头，所以多一句说明
-  const notes = [
-    isPhone && t('economy.resultNote', { name: context.focusName }),
-    hasSmallSample && t('economy.small'),
-  ].filter(Boolean)
-  return (
-    <div className="flex flex-wrap items-start gap-6">
-      <section aria-labelledby="situations-title" className="flex min-w-0 flex-[999_1_560px] flex-col gap-2.5">
-        <h2 id="situations-title" className="font-cjk text-num leading-[1.25] font-semibold md:text-section md:leading-[1.2]">
-          {t('economy.title')}
-        </h2>
-        {isPhone ? <SituationCards {...context} /> : <SituationTable {...context} />}
-        {notes.length > 0 && (
-          <p className="text-aux wrap-anywhere text-text-3">{notes.join(i18n.language === 'zh' ? '' : ' ')}</p>
-        )}
-      </section>
-      <WinRates {...context} />
-    </div>
-  )
-}
-
-const RESULT_CLASS = 'shrink-0 font-display text-num leading-[1.1] font-semibold whitespace-nowrap'
-
-function SituationName({ situation: { key, rounds } }: { situation: Situation }) {
-  const { t } = useTranslation()
   return (
     <>
-      <span className="block">{t(`economy.key.${key}`)}</span>
-      <span className="text-aux text-text-3">{t('common.rounds', { count: rounds.length })}</span>
+      <Buys {...context} />
+      <KeyRounds {...context} />
     </>
   )
 }
 
-function Bought({ situation }: { situation: Situation }) {
+const SECTION_CLASS = 'flex flex-col gap-2.5'
+const TITLE_CLASS = 'font-cjk text-num leading-[1.25] font-semibold md:text-section md:leading-[1.2]'
+const NOTE_CLASS = 'text-aux wrap-anywhere text-text-3'
+const TABLE_BOX_CLASS = 'overflow-x-auto border border-border bg-panel'
+const HEAD_ROW_CLASS =
+  'text-left font-mono text-label-sm text-text-3 *:border-b *:border-border *:px-3.5 *:py-2.5 *:font-normal en:tracking-label'
+const ROW_CLASS = 'align-top *:border-b *:border-border *:px-3.5 *:py-3 last:*:border-b-0'
+const RESULT_CLASS = 'font-display text-num leading-[1.1] font-semibold whitespace-nowrap'
+// 手机上回合号要够大，方便点
+const PHONE_ROUND_CLASS = 'min-w-11 py-1'
+
+// ---------------------------------------------------------------------------
+// 他们怎么起
+// ---------------------------------------------------------------------------
+
+function Buys(context: ReportContext) {
+  const { t } = useTranslation()
+  const isPhone = useIsPhone()
+  return (
+    <section aria-labelledby="buys-title" className={SECTION_CLASS}>
+      <h2 id="buys-title" className={TITLE_CLASS}>
+        {t('economy.buysTitle')}
+      </h2>
+      {isPhone ? <BuyList {...context} /> : <BuyTable {...context} />}
+      <p className={NOTE_CLASS}>
+        {isPhone ? t('economy.phoneNote', { name: context.focusName }) : t('economy.fullNote')}
+      </p>
+    </section>
+  )
+}
+
+type Buy = Report['buys'][number]
+
+const winLoss = ({ wins, losses }: Buy) => `${wins} / ${losses}`
+
+function Rounds({ rounds, onOpen, className }: { rounds: number[]; onOpen: ReportContext['openRound']; className?: string }) {
   return (
     <span className="flex flex-wrap gap-1.5">
-      {situation.buys.map(({ buy, count }) => (
-        <BuyTag key={buy} buy={buy} count={count} />
+      {rounds.map((round) => (
+        <RoundButton key={round} round={round} onOpen={onOpen} className={className} />
       ))}
     </span>
   )
 }
 
-function Rounds({ situation, onOpen }: { situation: Situation; onOpen: ReportContext['openRound'] }) {
-  return (
-    <span className="flex flex-wrap gap-1.5">
-      {situation.rounds.map((round) => (
-        <RoundButton key={round} round={round} onOpen={onOpen} className="max-md:min-w-11 max-md:py-1" />
-      ))}
-    </span>
-  )
-}
-
-function SituationTable({ report, focusName, openRound }: ReportContext) {
+function BuyTable({ report, focusName, openRound }: ReportContext) {
   const { t } = useTranslation()
   return (
-    <div className="overflow-x-auto border border-border bg-panel">
+    <div className={TABLE_BOX_CLASS}>
       <table className="w-full min-w-160 border-collapse">
         <thead>
-          <tr className="text-left font-mono text-label-sm text-text-3 *:border-b *:border-border *:px-3.5 *:py-2.5 *:font-normal en:tracking-label">
-            <th scope="col">{t('economy.situation')}</th>
-            <th scope="col">{t('economy.bought', { name: focusName })}</th>
+          <tr className={HEAD_ROW_CLASS}>
+            <th scope="col">{focusName}</th>
             <th scope="col" className="text-right">
-              {t('economy.result')}
+              {t('economy.times')}
             </th>
-            <th scope="col">{t('economy.rounds')}</th>
+            <th scope="col" className="text-right whitespace-nowrap">
+              {t('economy.winLoss')}
+            </th>
+            <th scope="col">{t('economy.round')}</th>
           </tr>
         </thead>
         <tbody>
-          {report.situations.map((situation) => (
-            <tr
-              key={situation.key}
-              className="align-top *:border-b *:border-border *:p-3.5 last:*:border-b-0"
-            >
+          {report.buys.map((item) => (
+            <tr key={item.buy} className={ROW_CLASS}>
               <td>
-                <SituationName situation={situation} />
+                <BuyTag buy={item.buy} />
               </td>
-              {situation.rounds.length === 0 ? (
-                <td colSpan={3} className="text-text-3">
-                  {t('economy.none')}
-                </td>
-              ) : (
-                <>
-                  <td>
-                    <Bought situation={situation} />
-                  </td>
-                  <td className="text-right">
-                    <span className={RESULT_CLASS}>{`${situation.wins} / ${situation.losses}`}</span>
-                  </td>
-                  <td>
-                    <Rounds situation={situation} onOpen={openRound} />
-                  </td>
-                </>
-              )}
+              <td className="text-right font-mono text-aux">{item.rounds.length}</td>
+              <td className="text-right">
+                <span className={RESULT_CLASS}>{winLoss(item)}</span>
+              </td>
+              <td>
+                <Rounds rounds={item.rounds} onOpen={openRound} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -115,27 +100,21 @@ function SituationTable({ report, focusName, openRound }: ReportContext) {
   )
 }
 
-function SituationCards({ report, openRound }: ReportContext) {
+function BuyList({ report, openRound }: ReportContext) {
   const { t } = useTranslation()
   return (
-    <ul className="flex flex-col gap-2">
-      {report.situations.map((situation) => (
-        <li key={situation.key} className="flex flex-col gap-2.5 border border-border bg-panel p-3.5">
-          <div className="flex items-baseline justify-between gap-2.5">
-            <span>
-              <SituationName situation={situation} />
+    <ul className="border border-border bg-panel">
+      {report.buys.map((item) => (
+        <li key={item.buy} className="flex flex-col gap-2 border-b border-border px-3.5 py-3 last:border-b-0">
+          <span className="flex items-center justify-between gap-2.5">
+            <BuyTag buy={item.buy} />
+            <span className="inline-flex items-baseline gap-2.5">
+              <span className="text-label text-text-3">{t('economy.count', { count: item.rounds.length })}</span>
+              <span className={RESULT_CLASS}>{winLoss(item)}</span>
             </span>
-            {situation.rounds.length > 0 && (
-              <span className={RESULT_CLASS}>{`${situation.wins} / ${situation.losses}`}</span>
-            )}
-          </div>
-          {situation.rounds.length === 0 ? (
-            <span className="text-aux text-text-3">{t('economy.none')}</span>
-          ) : (
-            <>
-              <Bought situation={situation} />
-              <Rounds situation={situation} onOpen={openRound} />
-            </>
+          </span>
+          {item.rounds.length > 0 && (
+            <Rounds rounds={item.rounds} onOpen={openRound} className={PHONE_ROUND_CLASS} />
           )}
         </li>
       ))}
@@ -143,42 +122,125 @@ function SituationCards({ report, openRound }: ReportContext) {
   )
 }
 
-function WinRates({ report, focusName }: ReportContext) {
+// ---------------------------------------------------------------------------
+// 关键经济局
+// ---------------------------------------------------------------------------
+
+function KeyRounds(context: ReportContext) {
+  const { t } = useTranslation()
+  const isPhone = useIsPhone()
+  const { report } = context
+  const byNumber = new Map(report.rounds.map((round) => [round.round, round]))
+  const items = report.key_rounds.map(({ round, reasons }) => ({ ...byNumber.get(round)!, reasons }))
+  return (
+    <section aria-labelledby="key-rounds-title" className={SECTION_CLASS}>
+      <h2 id="key-rounds-title" className={TITLE_CLASS}>
+        {t('economy.keyTitle')}
+      </h2>
+      {items.length === 0 ? (
+        <p className="text-text-2">{t('economy.none')}</p>
+      ) : (
+        <>
+          {isPhone ? <KeyRoundCards items={items} {...context} /> : <KeyRoundTable items={items} {...context} />}
+          <p className={NOTE_CLASS}>{t('economy.keyNote')}</p>
+        </>
+      )}
+    </section>
+  )
+}
+
+type Item = RoundSummary & Pick<KeyRound, 'reasons'>
+type KeyRoundsProps = ReportContext & { items: Item[] }
+
+function KeyRoundTable({ items, focus, opponent, focusName, opponentName, openRound }: KeyRoundsProps) {
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="win-rate-title" className="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">
-      <h2 id="win-rate-title" className="leading-none">
-        <SectionLabel>{t('economy.winRate')}</SectionLabel>
-      </h2>
-      <div className="border border-border bg-panel">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="text-left font-mono text-label-sm text-text-3 *:border-b *:border-border *:px-3.5 *:py-2.5 *:font-normal en:tracking-label">
-              <th scope="col" className="wrap-anywhere">
-                {focusName}
-              </th>
-              <th scope="col" className="text-right">
-                {t('economy.times')}
-              </th>
-              <th scope="col" className="text-right whitespace-nowrap">
-                {t('economy.result')}
-              </th>
+    <div className={TABLE_BOX_CLASS}>
+      <table className="w-full min-w-180 border-collapse">
+        <thead>
+          <tr className={HEAD_ROW_CLASS}>
+            <th scope="col">{t('economy.round')}</th>
+            <th scope="col">{focusName}</th>
+            <th scope="col">{opponentName}</th>
+            <th scope="col">{t('economy.result')}</th>
+            <th scope="col" className="w-1/2">
+              {t('economy.why')}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.round} className={ROW_CLASS}>
+              <td>
+                <RoundButton round={item.round} onOpen={openRound} />
+              </td>
+              <td>
+                <BuyTag buy={item.teams[focus].buy} />
+              </td>
+              <td>
+                <BuyTag buy={item.teams[opponent].buy} />
+              </td>
+              <td className="whitespace-nowrap">
+                <Result winner={item.winner} focus={focus} />
+              </td>
+              <td>
+                <Reasons reasons={item.reasons} />
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {report.buys.map(({ buy, rounds, wins, losses }) => (
-              <tr key={buy} className="*:border-b *:border-border *:px-3.5 *:py-2.5 last:*:border-b-0">
-                <td>
-                  <BuyTag buy={buy} />
-                </td>
-                <td className="text-right font-mono text-aux">{rounds}</td>
-                <td className="text-right font-display text-card font-semibold whitespace-nowrap">{`${wins} / ${losses}`}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="text-aux text-text-3">{t('economy.fullNote')}</p>
-    </section>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function KeyRoundCards({ items, focus, opponent, openRound }: KeyRoundsProps) {
+  const { t } = useTranslation()
+  return (
+    <ul className="flex flex-col gap-2">
+      {items.map((item) => (
+        <li key={item.round} className="flex flex-col gap-2 border border-border bg-panel px-3.5 py-3">
+          <span className="flex flex-wrap items-center gap-2">
+            <RoundButton round={item.round} onOpen={openRound} className={PHONE_ROUND_CLASS} />
+            <BuyTag buy={item.teams[focus].buy} />
+            <span className="text-label text-text-3">{t('overview.opponent')}</span>
+            <BuyTag buy={item.teams[opponent].buy} />
+            <span className="ml-auto">
+              <Result winner={item.winner} focus={focus} />
+            </span>
+          </span>
+          <Reasons reasons={item.reasons} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Result({ winner, focus }: Pick<RoundSummary, 'winner'> & Pick<ReportContext, 'focus'>) {
+  const { t } = useTranslation()
+  // 平局没有胜方
+  if (winner === null) return <span className="text-text-2">—</span>
+  return winner === focus ? t('economy.won') : <span className="text-text-2">{t('economy.lost')}</span>
+}
+
+// 原因是从前几回合推算的，所以用虚线边框。
+function Reasons({ reasons }: Pick<KeyRound, 'reasons'>) {
+  const { t } = useTranslation()
+  if (reasons.length === 0) return <span className="text-text-2">—</span>
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {reasons.map((reason) => (
+        <span
+          key={reason.key}
+          className="border border-dashed border-border-strong px-2 py-px text-label whitespace-nowrap text-text-2"
+        >
+          {reason.key === 'upset_by'
+            ? t(`economy.reason.upset_by.${reason.buy}`)
+            : reason.key === 'losing_streak'
+              ? t('economy.reason.losing_streak', { rounds: reason.count })
+              : t(`economy.reason.${reason.key}`)}
+        </span>
+      ))}
+    </span>
   )
 }

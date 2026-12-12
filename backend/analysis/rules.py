@@ -17,8 +17,9 @@ HALF_ROUNDS = 12
 REGULATION_ROUNDS = HALF_ROUNDS * 2
 OVERTIME_HALF_ROUNDS = 3
 
-# 连败：同一半场里，前面至少连输这么多回合。
-LOSING_STREAK_ROUNDS = 2
+# 关键经济局的原因（SPEC-003 补充细节第 5 条）。
+LOSING_STREAK_ROUNDS = 2  # 连输：同一半场里，前面至少连输这么多回合
+NEAR_MATCH_POINT_SCORE = 11  # 常规时间里，对方到这个分数就提醒
 
 # 购买类型：买完以后的人均值（全队合计 ÷ 冻结时间结束时的在场人数，美元）。取法见 demo_parser.after_buy。
 FULL_MIN_EQUIPMENT = 3_500  # 人均装备价值达到它是全起
@@ -71,6 +72,17 @@ def half_of(round_num: int) -> tuple[int, int]:
         return 0, (round_num - 1) // HALF_ROUNDS + 1
     overtime, half = divmod((round_num - REGULATION_ROUNDS - 1) // OVERTIME_HALF_ROUNDS, 2)
     return overtime + 1, half + 1
+
+
+def is_last_round_of_half(round_num: int) -> bool:
+    """半场的最后一回合，加时是每 3 回合一段。下一回合换边或进加时，钱会重置。"""
+    return half_of(round_num) != half_of(round_num + 1)
+
+
+def match_point_score(round_num: int) -> int:
+    """这一回合开始前有多少分，再赢一回合就赢下整场：常规时间 12，加时 1 是 15，加时 2 是 18。"""
+    overtime, _ = half_of(round_num)
+    return HALF_ROUNDS + OVERTIME_HALF_ROUNDS * overtime
 
 
 def won_previous_pistol(round_num: int, team: str, winner_of: dict[int, str | None]) -> bool:

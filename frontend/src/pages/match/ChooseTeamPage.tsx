@@ -152,8 +152,7 @@ function TeamCard({ match, team, checked, onChoose }: TeamCardProps) {
         {match.teams[team]?.players.map((player, index) => (
           <li
             key={index}
-            title={player}
-            className="truncate border border-border bg-bg px-2.5 py-2 font-display text-lead font-semibold tracking-[0.03em] uppercase"
+            className="border border-border bg-bg px-2.5 py-2 font-display text-lead font-semibold wrap-anywhere uppercase"
           >
             {player}
           </li>
