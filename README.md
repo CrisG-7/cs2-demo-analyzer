@@ -1,6 +1,6 @@
 # cs2-demo-analyzer
 
-上传对手的 CS2 demo，赛前看清他们的经济决策、站位和选手习惯。0.3.0 可以在网站上传 demo、选择研究哪一方，看比赛概览、关键经济局和每回合详情。
+上传对手的 CS2 demo，赛前看清他们的经济决策、站位和选手习惯。0.4.0 的报告包含概览、经济、站位与路线、选手四个标签。
 
 ## 需要先安装
 
@@ -35,9 +35,11 @@
 
 1. 在首页点“上传 demo”，选择或拖入一个 `.dem` 文件：一次一张地图，最大 600MB。压缩包要先解压。
 2. 几秒后显示双方队伍和选手，选好研究哪一方，点“开始分析”。
-3. 分析通常不到 10 秒。可以离开页面，之后在上传页的“最近的分析”里打开报告。
+3. 分析完成后点“查看报告”。也可以离开页面，之后从上传页的“最近的分析”里打开报告。
 
-报告页上可以换成研究另一方，不用重新上传。
+报告页上可以换成研究另一方，不用重新上传。在“站位与路线”中选阵营、按对方经济筛选，点路线看回合列表，再点一行看详情。点地图上的选手可以查看整场记录。
+
+0.3.0 的报告首次打开时会从本地明细补算。旧明细缺少第 10 秒装备和精确阵亡坐标时，报告会注明缺失，不会把未记录算作零或推测阵亡点。
 
 **解析进程** 从数据库的任务表领任务，一次处理一个：先读名单，选好队伍后再完整解析并算出报告。demo 在单独的子进程里解析，限 2 个线程。解析进程意外停掉时，任务在 30 秒后重新排队，一个任务最多运行 3 次。`start.sh` 会启动它，也可以单独运行：
 
@@ -91,7 +93,7 @@ ROOT="$(git rev-parse --path-format=absolute --git-common-dir)/../.."
 | `$ROOT/results/0.2.0/` | 所有输出 |
 | `$ROOT/.env` | 一行 `DEEPSEEK_API_KEY=` 加上 key，等号两边不加空格；只有命令 3 需要 |
 
-**命令 1：解析一场。** 写出 rounds、team_rounds、kills、grenades、positions 五个 Parquet 文件和 meta.json，终端显示地图、回合数、比分、耗时和输出位置。失败时显示一句原因，不留下写了一半的输出。
+**命令 1：解析一场。** 写出 rounds、team_rounds、kills、grenades、positions、equipment 六个 Parquet 文件和 meta.json，终端显示地图、回合数、比分、耗时和输出位置。失败时显示一句原因，不留下写了一半的输出。
 
 ```bash
 uv run python -m analysis.parse "$ROOT/demo/12.10_nuke.dem" "$ROOT/results/0.2.0/matches/12.10_nuke"
@@ -112,6 +114,17 @@ uv run python -m ai.trial "$ROOT/results/0.2.0" --match 11.28_cache --match 12.1
 ```
 
 输出：`摘要试跑报告.md`（每次的原文、引用检查、token、耗时和费用，以及总费用）。不写 `--env-file` 时从环境变量 `DEEPSEEK_API_KEY` 读取。key 不会打印，也不会写进报告。
+
+## 复核站位与路线（0.4.0）
+
+在 `backend/` 目录设置上文的 `ROOT` 后运行。已有这一版解析的比赛子目录时，可直接把它们的父目录作为第二条命令的输入。
+
+```bash
+uv run python -m analysis.measure "$ROOT/demo" ../data/measure
+uv run python -m analysis.position_audit ../data/measure/matches ../data/review
+```
+
+打开 `data/review/索引.md` 查看逐场、逐回合依据，用浏览器打开同目录的 `地图校准.html` 核对前压触发帧、前一帧和分区边界。生成文件含真实比赛数据，仅供本地使用。底图来源、版本限制和重算步骤见[雷达校准说明](backend/analysis/RADAR.md)。
 
 ## 运行测试
 
