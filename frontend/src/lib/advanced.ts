@@ -11,7 +11,7 @@ export type PlayerCard = {
   observed: number
   utility: Utility[]
   used: number
-  recorded: number
+  recorded: Record<Utility, number>
   zones: string[]
   held: number
   located: number
@@ -22,7 +22,8 @@ export type Habit = {
   ct: number[]
   alive: number[]
   dead: number[]
-  missing: number[] // no frame, ended early etc.
+  ended: number[] // round ended before 20s, still alive
+  missing: number[] // position not recorded
   unlocated: number[] // alive, unknown zone
   zones: Record<string, number[]>
   sniper: number[]
@@ -32,7 +33,7 @@ export type Habit = {
   kills: number[]
   deaths: number[]
   utility: Record<Utility, number[]>
-  utility_missing: number[]
+  utility_missing: Record<Utility, number[]>
 }
 
 export type Point = [number, number] // 1024x1024 radar, even when scaled
@@ -76,7 +77,8 @@ export type Evidence = {
   opening: { killer: string; victim: string } | null
   players: Record<string, {
     equipment: 'sniper' | 'other' | 'missing' | 'dead' | 'ended'
-    utility: Record<Utility, number> | null
+    utility: Record<Utility, number | null> | null
+    utility_at_least: Utility[]
   }>
 }
 

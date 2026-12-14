@@ -8,7 +8,7 @@ import type { Habit, PlayerCard } from '@/lib/advanced'
 import { useIsPhone } from '@/lib/useIsPhone'
 import { cn } from '@/lib/utils'
 
-import { sortedUtility, sortedZones } from './playerRows'
+import { emptyPosition, emptyUtility, sortedZones, utilityRows } from './playerRows'
 import { useLabel } from './positions/shared'
 import { useReport } from './ReportPage'
 import { RoundLinks } from './RoundButton'
@@ -88,7 +88,8 @@ function Summary({ player: p, active }: { player: PlayerCard; active: boolean })
   const { report } = useReport()
   const habit = report.advanced.habits[p.id]
   const sniper = p.sniper === null ? t('map.missing') : ratio(p.sniper, p.observed)
-  const noPosition = !p.located && (habit?.missing.length || habit?.unlocated.length)
+  const empty = emptyUtility(habit)
+  const position = emptyPosition(habit)
   return (
     <>
       <span className="flex items-start justify-between gap-1.5">
@@ -105,13 +106,13 @@ function Summary({ player: p, active }: { player: PlayerCard; active: boolean })
       <span className="flex flex-col gap-1.5 border-t border-border-strong pt-2.5">
         {p.zones.length ? p.zones.map((zone) => (
           <Line key={zone} label={`CT · ${place(zone)}`} value={ratio(p.held, p.located)} ct />
-        )) : <Line label={t('player.holds')} value={noPosition ? t('map.missing') : '—'} ct />}
+        )) : <Line label={t('player.holds')} value={position === '—' ? position : t(position)} ct />}
         <Line label={t('player.sniper')} value={sniper} />
         {p.utility.length ? p.utility.map((type) => (
-          <Line key={type} label={t(`player.types.${type}`)} value={ratio(p.used, p.recorded)} />
-        )) : p.recorded ? (
+          <Line key={type} label={t(`player.types.${type}`)} value={ratio(p.used, p.recorded[type])} />
+        )) : empty === 'player.unused' ? (
           <Line label={t('player.unused')} />
-        ) : <Line label={t('player.utility')} value={habit?.utility_missing.length ? t('map.missing') : '—'} />}
+        ) : <Line label={t('player.utility')} value={empty === '—' ? empty : t(empty)} />}
       </span>
     </>
   )
@@ -153,6 +154,7 @@ function Habits({ player, habit: h }: { player: PlayerCard; habit?: Habit }) {
           <Group label={t('player.ct')} note={`${t('map.alive')} ${ratio(h.alive.length, h.ct.length)}`}>
             {sortedZones(h.zones, order).map(([zone, rounds]) => <Stat key={zone} label={place(zone)} rounds={rounds} ct />)}
             <Stat label={t('map.eliminated')} rounds={h.dead} count={!h.ct.length ? '—' : undefined} />
+            <Stat label={t('map.ended')} rounds={h.ended} optional />
             <Stat label={t('map.unknownZone')} rounds={h.unlocated} optional />
             <Stat label={t('map.unplaced')} rounds={h.missing} optional />
           </Group>
@@ -170,16 +172,15 @@ function Habits({ player, habit: h }: { player: PlayerCard; habit?: Habit }) {
             <Stat label={t('player.deaths')} rounds={h.deaths} />
           </Group>
           <Group label={t('player.utility')} note={t('player.byRound')}>
-            {sortedUtility(h.utility).map((type) => (
+            {utilityRows(h, player.recorded).map(({ type, rounds, total, missing }) => (
               <Stat
                 key={type}
                 label={t(`player.types.${type}`)}
-                rounds={h.utility[type]}
-                count={player.recorded ? ratio(h.utility[type].length, player.recorded) :
-                  h.utility_missing.length ? t('map.missing') : '—'}
+                rounds={rounds}
+                count={!total && missing ? t('map.missing') : ratio(rounds.length, total)}
+                note={missing ? t('player.missingRounds', { count: missing }) : undefined}
               />
             ))}
-            <Stat label={t('map.missing')} rounds={h.utility_missing} optional />
           </Group>
         </div>
       ) : <p>{t('map.missing')}</p>}
@@ -199,9 +200,9 @@ function Group({ label, note, children }: { label: string; note?: string; childr
   )
 }
 
-type StatProps = { label: string; rounds: number[]; count?: string; optional?: boolean; ct?: boolean }
+type StatProps = { label: string; rounds: number[]; count?: string; note?: string; optional?: boolean; ct?: boolean }
 
-function Stat({ label, rounds, count, optional, ct }: StatProps) {
+function Stat({ label, rounds, count, note, optional, ct }: StatProps) {
   if (optional && !rounds.length) return null
   return (
     <div className="flex flex-col gap-1.5">
@@ -211,6 +212,7 @@ function Stat({ label, rounds, count, optional, ct }: StatProps) {
           {count ?? rounds.length}
         </strong>
       </div>
+      {note && <span className="text-aux text-text-3">{note}</span>}
       <RoundLinks rounds={rounds} source="player" />
     </div>
   )

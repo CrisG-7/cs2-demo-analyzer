@@ -23,7 +23,7 @@ BUY_ORDER = (rules.FULL, rules.HALF, rules.FORCE, rules.ECO, rules.PISTOL)
 LOW_BUYS = frozenset({rules.ECO, rules.HALF, rules.FORCE})
 
 # 基础报告或进阶数据结构、标定变了就加 1。存下来的旧报告打开时按新的重算。
-REPORT_VERSION = 4
+REPORT_VERSION = 5
 
 # 回合结束后、冻结时间里“武器 world、自己杀自己”的记录是选手离开服务器，不是击杀。
 LEFT_SERVER_WEAPON = "world"
@@ -32,8 +32,19 @@ C4_WEAPON = "planted_c4"
 
 def player_names(roster):
     counts = Counter(p["name"].casefold() for p in roster)
-    return {p["steam_id"]: (p["name"] if counts[p["name"].casefold()] == 1 else f"{p['name']} · #{i}")
-            for i, p in enumerate(roster, 1)}
+    # 预留全部原名，包括昵称本身已经带有区分后缀的选手。
+    used = set(counts)
+    names = {}
+    for i, player in enumerate(roster, 1):
+        name = player["name"]
+        if counts[name.casefold()] > 1:
+            suffix = i
+            while f"{name} · #{suffix}".casefold() in used:
+                suffix += 1
+            name = f"{name} · #{suffix}"
+            used.add(name.casefold())
+        names[player["steam_id"]] = name
+    return names
 
 
 def other_team(team: str) -> str:

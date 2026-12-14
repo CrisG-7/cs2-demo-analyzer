@@ -162,7 +162,7 @@ def test_utility_deduplicates_rounds_but_preserves_throw_counts_and_ties(tmp_pat
     ]))
     assert report["habits"][A1]["utility"] == {"smoke": [1, 2], "flash": [1, 3], "he": [], "fire": [3]}
     assert cards[A1]["utility"] == ["smoke", "flash"]
-    assert (cards[A1]["used"], cards[A1]["recorded"]) == (2, 3)
+    assert (cards[A1]["used"], cards[A1]["recorded"]) == (2, dict.fromkeys(("smoke", "flash", "fire", "he"), 3))
     assert report["evidence"][1]["players"][A1]["utility"]["flash"] == 2
     assert cards[A2]["utility"] == [] and cards[A2]["used"] == 0
     assert all(c["role"] == "other" and c["sniper"] == c["openers"] == 0 for c in cards.values())
@@ -176,7 +176,7 @@ def test_defensive_samples_and_setup_share_the_same_death(tmp_path):
     ))
     h = report["habits"][A1]
     assert h["ct"] == [1, 2, 3, 4, 5, 6] and h["alive"] == [1, 2, 3, 4]
-    assert h["dead"] == [5] and h["missing"] == [6]
+    assert h["dead"] == [5] and h["ended"] == [6] and not h["missing"]
     assert cards[A1]["zones"] == ["BombsiteA"]
     assert (cards[A1]["held"], cards[A1]["located"]) == (3, 4)
     snap = report["evidence"][5]["setup"]["CT"]
@@ -215,3 +215,54 @@ def test_tied_openers_and_no_observable_equipment(tmp_path):
     assert all(p["observed"] == 0 and p["located"] == 0 for p in cards.values())
     assert report["habits"][A2]["equipment_ended"] == [1]
     assert report["habits"][A2]["equipment_dead"] == [2]
+
+
+def test_legacy_uncertainty_stays_local_and_a_second_track_only_changes_the_lower_bound(tmp_path):
+    sample(tmp_path, 3, legacy=True, kills=[(1, 33, B1, A1), (2, 33, B1, A1)], throws=[
+        (1, 33, A1, "flashbang"), (1, 20, A1, "he"), (1, 33, A2, "flashbang"),
+        (2, 10, A1, "flashbang"), (2, 33, A1, "flashbang"),
+    ])
+    cards, data = read(tmp_path)
+    first = data["evidence"][1]["players"]
+    assert first[A1]["utility"] == {"flash": None, "smoke": 0, "fire": 0, "he": 1}
+    assert first[A2]["utility"]["flash"] == 1 and not first[A1]["utility_at_least"]
+    second = data["evidence"][2]["players"][A1]
+    assert second["utility"]["flash"] == 1 and second["utility_at_least"] == ["flash"]
+    assert cards[A1]["recorded"] == {"flash": 2, "smoke": 3, "fire": 3, "he": 3}
+    assert cards[A1]["utility"] == ["flash", "he"]
+    assert data["habits"][A1]["utility"]["flash"] == [2]
+    assert data["habits"][A1]["utility_missing"]["flash"] == [1]
+    assert read(tmp_path, "B")[1]["evidence"] == data["evidence"]
+    assert read(tmp_path) == (cards, data)
+
+
+def test_ended_and_missing_are_separate_for_each_substitute(tmp_path):
+    sample(tmp_path, 2, substitute=True, ends={1: 9}, kills=[(1, 6, B1, A2)])
+    path = tmp_path / "positions.parquet"
+    pl.read_parquet(path).filter(pl.col("seconds") == 0).write_parquet(path)
+    cards, data = read(tmp_path)
+    h = data["habits"]
+    assert h[A1]["ended"] == [1] and h[A1]["missing"] == [2]
+    assert h[A2]["dead"] == [1] and not h[A2]["ended"]
+    assert h[A5]["ended"] == [1] and not h[A5]["missing"]
+    assert h[SUB]["missing"] == [2] and not h[SUB]["ended"]
+    assert all(not c["located"] for c in cards.values())
+
+
+def test_unique_names_survive_existing_suffixes_across_views(tmp_path):
+    from analysis.report import round_detail
+
+    sample(tmp_path, 3, duplicate=True, kills=[(2, 19, B1, A1), (3, 25, A3, B1)])
+    path = tmp_path / "meta.json"
+    meta = json.loads(path.read_text())
+    meta["players"][2]["name"] = "A1 · #1"
+    meta["players"][3]["name"] = "a1 · #2"
+    path.write_text(json.dumps(meta))
+    cards, data = read(tmp_path)
+    names = data["names"]
+    assert len({n.casefold() for n in names.values()}) == len(names)
+    assert names[A3] == "A1 · #1" and names[A4] == "a1 · #2"
+    assert all(card["name"] == names[sid] for sid, card in cards.items())
+    assert read(tmp_path, "B")[1]["names"] == names
+    assert round_detail(tmp_path, 2)["kills"][0]["victim"]["name"] == names[A1]
+    assert round_detail(tmp_path, 3)["kills"][0]["attacker"]["name"] == names[A3]

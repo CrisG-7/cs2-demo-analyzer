@@ -6,7 +6,7 @@ import type { Side } from '@/lib/api'
 import { exactClock } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import { utilityOrder } from './playerRows'
+import { utilityDetails } from './playerRows'
 import { useLabel, useRouteName } from './positions/shared'
 import { type EvidenceSource, useReport } from './ReportPage'
 
@@ -56,8 +56,6 @@ function Personal({ data, id, name, side }: PersonalProps) {
   const position = frame.dead.some((p) => p.id === id) ? t('map.eliminated') :
     held?.zone ? place(held.zone) : held?.area ? place(held.area) :
     frame.status === 'ended' ? t('map.ended') : t('map.unplaced')
-  const utility = person?.utility
-  const repeat = utility && utilityOrder.some((type) => utility[type] > 1)
   const opening = data.opening?.killer === id ? t('player.kills') :
     data.opening?.victim === id ? t('player.deaths') : null
 
@@ -70,11 +68,7 @@ function Personal({ data, id, name, side }: PersonalProps) {
             {t(`evidence.equipment.${person.equipment}`)} · {t('map.sec20')} · {position}
             {opening && ` · ${opening}`}
           </strong>
-          <p className="text-text-2">
-            {utility ? utilityOrder.map((type) => `${t(`player.types.${type}`)} ×${utility[type]}`).join(' · ') :
-              `${t('player.utility')} · ${t('map.missing')}`}
-            {repeat && ` · ${t('player.once')}`}
-          </p>
+          <p className="text-text-2">{utilityDetails(person, t)}</p>
         </>
       ) : <p>{t('evidence.absent')}</p>}
     </div>

@@ -4,18 +4,20 @@ from pathlib import Path
 
 import polars as pl
 
-from analysis.observations import Observation, UTILITY
+from analysis.observations import Observation
 from analysis.places import labels
 from analysis.radar import MAPS
 from analysis.report import player_names, read_meta
+from analysis.utility import UTILITY
 
 
 def habit_for(sid, rounds, ct, zones):
     habit = {k: [] for k in ("rounds", "ct", "alive", "dead", "missing", "unlocated", "sniper",
                              "equipment_missing", "equipment_dead", "equipment_ended",
-                             "kills", "deaths", "utility_missing")}
+                             "kills", "deaths", "ended")}
     habit["zones"] = {z: [] for z in zones}
     habit["utility"] = {kind: [] for kind in UTILITY}
+    habit["utility_missing"] = {kind: [] for kind in UTILITY}
     for rn, row in rounds.items():
         player = row["players"].get(sid)
         if not player:
@@ -28,12 +30,11 @@ def habit_for(sid, rounds, ct, zones):
             for key, role in (("kills", "killer"), ("deaths", "victim")):
                 if row["opening"][role] == sid:
                     habit[key].append(rn)
-        if player["utility"] is None:
-            habit["utility_missing"].append(rn)
-        else:
-            for kind, count in player["utility"].items():
-                if count:
-                    habit["utility"][kind].append(rn)
+        for kind, count in player["utility"].items():
+            if count is None:
+                habit["utility_missing"][kind].append(rn)
+            elif count:
+                habit["utility"][kind].append(rn)
         if rn in ct:
             habit["ct"].append(rn)
             snapshot = row["setup"]["CT"]
@@ -46,6 +47,8 @@ def habit_for(sid, rounds, ct, zones):
                     habit["unlocated"].append(rn)
             elif any(p["id"] == sid for p in snapshot["dead"]):
                 habit["dead"].append(rn)
+            elif snapshot["status"] == "ended":
+                habit["ended"].append(rn)
             else:
                 habit["missing"].append(rn)
     return habit
@@ -67,7 +70,7 @@ def player_cards(habits, names, legacy):
             "openers": len(set(h["kills"]) | set(h["deaths"])),
             "sniper": None if legacy or (not observed and h["equipment_missing"]) else len(h["sniper"]),
             "observed": observed, "utility": used, "used": count,
-            "recorded": len(h["rounds"]) - len(h["utility_missing"]),
+            "recorded": {k: len(h["rounds"]) - len(v) for k, v in h["utility_missing"].items()},
             "zones": held, "held": times, "located": len(h["alive"]) - len(h["unlocated"]),
         })
     comparable = not legacy and not any(h["equipment_missing"] for h in habits.values())
@@ -92,7 +95,7 @@ def build_advanced(match_dir, focus):
     radar = MAPS.get(name) if build in (10955, None) else None
     legacy = not (directory / "equipment.parquet").is_file()
     names = player_names(meta["players"])
-    no_throws = [] if (directory / "grenades.parquet").is_file() else None
+    no_tracks = [] if (directory / "grenades.parquet").is_file() else None
 
     def by_round(table):
         path = directory / (table + ".parquet")
@@ -100,8 +103,8 @@ def build_advanced(match_dir, focus):
             return {}
         return {rn: group for (rn,), group in pl.read_parquet(path).partition_by("round_num", as_dict=True).items()}
 
-    teams, positions, kills, equipment, grenades = map(by_round, (
-        "team_rounds", "positions", "kills", "equipment", "grenades",
+    teams, positions, kills, equipment, grenades, throws = map(by_round, (
+        "team_rounds", "positions", "kills", "equipment", "grenades", "utility",
     ))
     rounds = pl.read_parquet(directory / "rounds.parquet").sort("round_num").to_dicts()
     if radar and build is None and not matches_spawns(radar, meta, teams, positions, rounds):
@@ -116,8 +119,9 @@ def build_advanced(match_dir, focus):
             meta, radar, row, sides,
             positions[rn].iter_rows(named=True) if rn in positions else (),
             kills[rn].to_dicts() if rn in kills else (),
-            grenades[rn].to_dicts() if rn in grenades else no_throws,
+            grenades[rn].to_dicts() if rn in grenades else no_tracks,
             equipment[rn].to_dicts() if rn in equipment else (),
+            throws[rn].iter_rows(named=True) if rn in throws else (),
         )
         evidence[rn] = observation.evidence()
     public = radar.public(name) if radar else None

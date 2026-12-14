@@ -144,6 +144,43 @@ def test_group_requires_same_site_and_strict_majority(tmp_path):
     assert report(tmp_path, changes, plant=18)["entry"]["route"] == "Connector"
 
 
+def test_missing_carrier_area_cannot_turn_entry_into_no_entry(tmp_path):
+    # Mirage R03 的最小对照。连续五帧只改地点，保留原坐标、存活和携包。
+    changes = {(34.75 + i / 8, T[0]): (*SITE_A, True) for i in range(5)}
+    original = report(tmp_path, changes, end=36)["entry"]
+    assert (original["reason"], original["seconds"], original["site"]) == ("carrier", 34.75, "A")
+    masked = {key: (*SITE_A[:2], None, True) for key in changes}
+    unknown = report(tmp_path, masked, end=36)["entry"]
+    assert unknown["reason"] == unknown["pace"] == "missing"
+    assert unknown["seconds"] is unknown["site"] is unknown["route"] is None
+    # 仍有独立的下包事件时，保留该次触发及其用时。
+    confirmed = report(tmp_path, masked, end=36, plant=35.5)["entry"]
+    assert (confirmed["reason"], confirmed["seconds"]) == ("plant", 35.5)
+
+
+@pytest.mark.parametrize("areas, expected", [
+    (["BombsiteA", "BombsiteA", None], "missing"),
+    (["BombsiteB", None, ""], "missing"),
+    ([None, None, None], "missing"),
+    (["BombsiteA", "BombsiteB", None], "no_entry"),
+    (["TSpawn", "Street", None], "no_entry"),
+    (["BombsiteA", "BombsiteA", "BombsiteA", None], "group"),
+])
+def test_missing_non_carrier_areas_only_matter_if_one_site_can_reach_three(tmp_path, areas, expected):
+    changes = {(10, T[i]): (510, 470, area) for i, area in enumerate(areas)}
+    assert report(tmp_path, changes)["entry"]["reason"] == expected
+
+
+def test_missing_places_do_not_combine_across_frames_sides_or_deaths(tmp_path):
+    unknown = (510, 470, None)
+    changes = {
+        (10, T[0]): SITE_A, (10, T[1]): unknown, (10.125, T[2]): unknown,
+        (10, CT[0]): unknown, (10, T[3]): (*unknown, True),
+    }
+    result = report(tmp_path, changes, deaths=[(10, T[3], -610)])
+    assert result["entry"]["reason"] == "no_entry"
+
+
 def test_radar_refs_floors_and_edges():
     root = Path(__file__).parents[2] / "frontend/public"
     for name, radar in MAPS.items():

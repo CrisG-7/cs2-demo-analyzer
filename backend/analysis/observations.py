@@ -5,11 +5,7 @@ from math import isfinite
 
 from analysis import rules
 from analysis.radar import Radar
-
-UTILITY = ("smoke", "flash", "fire", "he")
-TYPES = {"smoke": "smoke", "smokegrenade": "smoke", "flash": "flash", "flashbang": "flash",
-         "molotov": "fire", "incgrenade": "fire", "incendiary": "fire", "incendiarygrenade": "fire",
-         "he": "he", "hegrenade": "he"}
+from analysis.utility import round_utility
 
 
 def coords(row, prefix=""):
@@ -18,7 +14,7 @@ def coords(row, prefix=""):
 
 
 class Observation:
-    def __init__(self, meta, radar: Radar | None, round_row, sides, positions, kills, grenades, equipment):
+    def __init__(self, meta, radar: Radar | None, round_row, sides, positions, kills, grenades, equipment, throws=()):
         self.round = round_row
         self.start, self.end = round_row["freeze_end_tick"], round_row["end_tick"]
         self.rate = meta["tick_rate"]
@@ -53,15 +49,10 @@ class Observation:
                 killer in self.members[a] and victim in self.members[b] for a, b in (("CT", "T"), ("T", "CT"))
             ):
                 self.opening = {"killer": killer, "victim": victim}
-        self.utility = {}
-        for side in self.members.values():
-            for sid in side:
-                self.utility[sid] = None if grenades is None else dict.fromkeys(UTILITY, 0)
-        for g in grenades or ():
-            sid = g["thrower_steam_id"]
-            kind = TYPES.get((g["type"] or "").lower().removeprefix("weapon_"))
-            if sid in self.utility and kind and self.start <= g["throw_tick"] <= self.end:
-                self.utility[sid][kind] += 1
+        self.utility = round_utility(
+            (sid for team in self.members.values() for sid in team),
+            self.start, self.end, self.deaths, grenades, throws,
+        )
 
     def seconds(self, tick):
         return (tick - self.start) / self.rate
@@ -215,16 +206,21 @@ class Observation:
             return self.entered(plant, "plant", site if site in ("A", "B") else None,
                                 [sid] if sid in self.members["T"] else [])
 
-        seen_area = False
+        possible_entry = False
         for tick, frame in self.frames_until("T", self.end):
             if plant is not None and plant < tick:
                 return planted()
             sites = defaultdict(list)
             carriers = {}
+            unknown = 0
             for sid, p in frame.items():
-                seen_area |= bool(p["area"])
-                if p["area"] in rules.BOMBSITE_PLACES:
-                    site = p["area"][-1]
+                area = (p["area"] or "").strip()
+                if not area:
+                    unknown += 1
+                    if p["has_bomb"]:
+                        possible_entry = True
+                elif area in rules.BOMBSITE_PLACES:
+                    site = area[-1]
                     sites[site].append(sid)
                     if p["has_bomb"]:
                         carriers[sid] = site
@@ -237,16 +233,19 @@ class Observation:
             if targets:
                 return self.entered(tick, "group", targets[0] if len(targets) == 1 else None,
                                     [sid for s in targets for sid in sites[s]])
+            # 地点缺失只影响否定结论。仅当同帧未知人员可能补足同一包点的人数时才存疑。
+            if unknown and unknown + max(map(len, sites.values()), default=0) >= rules.ENTRY_MIN_T_IN_SITE:
+                possible_entry = True
         if plant is not None:
             return planted()
-        reason = rules.NO_ENTRY if seen_area and self.covered("T", self.end) else "missing"
+        reason = rules.NO_ENTRY if not possible_entry and self.covered("T", self.end) else "missing"
         return {"reason": reason, "site": None, "people": [], "approaches": [], "route": None,
                 "seconds": None, "pace": reason, "snapshot": None}
 
     def evidence(self):
         return {
             "round": self.round["round_num"], "end": self.seconds(self.end), "opening": self.opening,
-            "players": {sid: {"equipment": self.gear(sid), "utility": counts} for sid, counts in self.utility.items()},
+            "players": {sid: {"equipment": self.gear(sid), **usage} for sid, usage in self.utility.items()},
             "setup": {side: self.snapshot(side, self.twenty) for side in self.members},
             "push": self.defense(), "entry": self.attack(),
         }

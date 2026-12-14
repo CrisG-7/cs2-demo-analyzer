@@ -286,7 +286,11 @@
     "more": "Show remaining rounds (+{{count}})",
     "noEquipment": "Not recorded at 10s",
     "deadAt10": "Eliminated by 10s",
-    "endedAt10": "Round ended before 10s"
+    "endedAt10": "Round ended before 10s",
+    "atLeast_one": "At least {{count}} use",
+    "atLeast_other": "At least {{count}} uses",
+    "missingRounds_one": "Not recorded in {{count}} round",
+    "missingRounds_other": "Not recorded in {{count}} rounds"
   },
   "evidence": {
     "opening": "Opening kill → First death",

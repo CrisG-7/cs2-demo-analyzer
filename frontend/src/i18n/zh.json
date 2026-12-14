@@ -286,7 +286,11 @@
     "more": "展开余下回合（+{{count}}）",
     "noEquipment": "第 10 秒未记录",
     "deadAt10": "第 10 秒已阵亡",
-    "endedAt10": "第 10 秒前回合已结束"
+    "endedAt10": "第 10 秒前回合已结束",
+    "atLeast_one": "至少 {{count}} 次",
+    "atLeast_other": "至少 {{count}} 次",
+    "missingRounds_one": "未记录 · {{count}} 回合",
+    "missingRounds_other": "未记录 · {{count}} 回合"
   },
   "evidence": {
     "opening": "首杀 → 首死",
