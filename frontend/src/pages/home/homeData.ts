@@ -2,8 +2,7 @@
 // 取值以 SPEC-001“示例数据”为准，各面板互相对得上，不要单独改其中一处。
 // text、role 等字段是翻译条目的代号。
 
-export type Side = 'ct' | 't'
-export type Buy = 'full' | 'force' | 'eco'
+import type { Buy, Side } from '@/lib/api'
 
 // more 是没有逐个列出的回合数，显示为 +3。
 export type Rounds = { shown: string[]; more?: number }
@@ -18,8 +17,8 @@ export const summaryPoints: { no: string; text: string; rounds: Rounds }[] = [
 ]
 
 export const positionFindings: { side: Side; text: string; rounds: Rounds }[] = [
-  { side: 'ct', text: 'home.positions.ctFinding', rounds: ONE_ON_A },
-  { side: 't', text: 'home.positions.tFinding', rounds: B_HITS },
+  { side: 'CT', text: 'home.positions.ctFinding', rounds: ONE_ON_A },
+  { side: 'T', text: 'home.positions.tFinding', rounds: B_HITS },
 ]
 
 export const economyRows: { text: string; buy: Buy; result: string; rounds: Rounds }[] = [

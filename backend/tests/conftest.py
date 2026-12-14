@@ -3,8 +3,10 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from app.main import app
 from db.engine import make_engine
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
@@ -17,11 +19,11 @@ class Database:
         self.path = path
         self.config = Config(str(ALEMBIC_INI))
 
-    def upgrade(self) -> None:
-        command.upgrade(self.config, "head")
+    def upgrade(self, revision: str = "head") -> None:
+        command.upgrade(self.config, revision)
 
-    def downgrade(self) -> None:
-        command.downgrade(self.config, "base")
+    def downgrade(self, revision: str = "base") -> None:
+        command.downgrade(self.config, revision)
 
     def run(self, sql: str, **params) -> list[tuple]:
         """执行一条 SQL 并提交，返回查询结果。"""
@@ -51,3 +53,9 @@ def db(db_path) -> Database:
     database = Database(db_path)
     database.upgrade()
     return database
+
+
+@pytest.fixture
+def client(db) -> TestClient:
+    """网站接口。数据库、上传目录和比赛明细都在临时目录里。"""
+    return TestClient(app)

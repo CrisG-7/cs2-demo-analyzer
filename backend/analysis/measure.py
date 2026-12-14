@@ -15,18 +15,12 @@ from __future__ import annotations
 
 import os
 
+from analysis.threads import THREAD_ENV, THREAD_LIMIT
+
 # 线程限制必须在导入 polars、awpy 之前设好，子进程也继承这些设置。
-# AWPY_TICK_SEGMENTS 控制 awpy 并行解码的段数（awpy 文档没写，实测有效）。
-THREAD_LIMIT = 2
-THREAD_ENV = {
-    "AWPY_TICK_SEGMENTS": str(THREAD_LIMIT),
-    "RAYON_NUM_THREADS": str(THREAD_LIMIT),
-    "POLARS_MAX_THREADS": str(THREAD_LIMIT),
-}
 os.environ.update(THREAD_ENV)
 
 import argparse  # noqa: E402
-import json  # noqa: E402
 import platform  # noqa: E402
 import shutil  # noqa: E402
 import subprocess  # noqa: E402
@@ -40,6 +34,7 @@ from typing import Any  # noqa: E402
 
 from analysis.checklist import write_checklist  # noqa: E402
 from analysis.demo_parser import INCOMPLETE_LABEL, SAMPLE_RATE_HZ  # noqa: E402
+from analysis.measure_worker import read_payload  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -130,18 +125,10 @@ def run_worker(args: list[str], timeout: float = WORKER_TIMEOUT_SECONDS) -> Work
         err.seek(0)
         stdout = out.read().decode("utf-8", "replace")
         stderr = err.read().decode("utf-8", "replace")
-    payload: dict[str, Any] | None = None
-    for line in reversed(stdout.strip().splitlines()):
-        try:
-            payload = json.loads(line)
-            break
-        except json.JSONDecodeError:
-            continue
     if timed_out.is_set():
         payload = {"ok": False, "error": f"超过 {timeout / 60:g} 分钟没有完成，已停止"}
-    elif payload is None:
-        last = stderr.strip().splitlines()[-1] if stderr.strip() else ""
-        payload = {"ok": False, "error": f"解析进程异常退出（退出码 {proc.returncode}）{('：' + last) if last else ''}"}
+    else:
+        payload = read_payload(stdout, stderr, proc.returncode)
     return WorkerRun(payload=payload, max_rss_mb=_rss_mb(usage.ru_maxrss), exit_code=proc.returncode)
 
 

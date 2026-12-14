@@ -23,6 +23,7 @@
 
   /* 英文标签的字距。 */
   --tracking-label: 0.14em;
+  --tracking-button: 0.16em;
 
   /* 字号。新增名称时，同步登记到 lib/utils.ts。 */
   --text-label-sm: 11px;
@@ -31,10 +32,16 @@
   --text-body: 14px;
   --text-point: 15px;
   --text-lead: 16px;
+  --text-name: 18px;
   --text-card: 20px;
   --text-num: 22px;
   --text-section: 24px;
   --text-summary: 26px;
+  /* 报告页的比赛头部：手机小一号。 */
+  --text-score-sm: 30px;
+  --text-score: 40px;
+  --text-map-name-sm: 48px;
+  --text-map-name: 60px;
   --text-intro: clamp(30px, 3.2vw, 40px);
   --text-hero-zh: clamp(88px, 10vw, 128px);
   --text-hero-en: clamp(46px, 5.8vw, 74px);
@@ -61,11 +68,13 @@
   --color-side-ct: var(--ct);
   --color-side-t: var(--t);
   --color-buy-full: var(--buy-full);
+  --color-buy-half: var(--buy-half);
   --color-buy-force: var(--buy-force);
   --color-buy-eco: var(--buy-eco);
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
+  --color-overlay: var(--overlay);
 }
 
 @layer base {

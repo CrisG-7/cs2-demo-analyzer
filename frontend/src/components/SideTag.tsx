@@ -1,7 +1,9 @@
 import { Badge } from '@/components/ui/badge'
+import type { Side } from '@/lib/api'
 
-const TEXT = { ct: 'CT', t: 'T' } as const
+const VARIANT = { CT: 'ct', T: 't' } as const
 
-export function SideTag({ side }: { side: keyof typeof TEXT }) {
-  return <Badge variant={side}>{TEXT[side]}</Badge>
+// 阵营标签。children 用在“上半场 CT”这类带说明的写法。
+export function SideTag({ side, children }: { side: Side; children?: string }) {
+  return <Badge variant={VARIANT[side]}>{children ?? side}</Badge>
 }

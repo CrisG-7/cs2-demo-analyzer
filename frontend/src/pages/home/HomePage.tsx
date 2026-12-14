@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import { BuyTag } from '@/components/BuyTag'
 import { RoundTags } from '@/components/RoundTags'
 import { SectionLabel } from '@/components/SectionLabel'
 import { SideTag } from '@/components/SideTag'
 import { TopNav } from '@/components/TopNav'
+import { buttonVariants } from '@/components/ui/button'
 
 import { ExampleMap } from './ExampleMap'
 import { ExamplePanel } from './ExamplePanel'
@@ -15,7 +17,7 @@ const RESULT_CLASS = 'min-w-12 text-right font-display text-num leading-[1.2] fo
 export function HomePage() {
   return (
     <div className="min-h-screen">
-      <TopNav />
+      <TopNav atHome />
       <main>
         <Hero />
         <Evidence />
@@ -43,9 +45,9 @@ function Hero() {
             <span className="block text-accent">{t('home.hero.titleLine2')}</span>
           </h1>
           <p className="mb-6 max-w-[30em] text-lead text-text-2">{t('home.hero.description')}</p>
-          <span className="inline-block border border-border-strong bg-bg-hero px-3 py-2 font-mono text-label">
-            {t('home.hero.uploadStatus')}
-          </span>
+          <Link to="/upload" className={buttonVariants({ variant: 'primary' })}>
+            {t('home.hero.upload')}
+          </Link>
         </div>
         <ExamplePanel
           label="home.summary.label"
@@ -146,7 +148,7 @@ function EconomyPanel() {
               {t(text)}
               <RoundTags {...rounds} />
             </div>
-            <BuyTag buy={buy} variant="intro" />
+            <BuyTag buy={buy} />
             <span className={RESULT_CLASS}>{result}</span>
           </li>
         ))}

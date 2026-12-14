@@ -16,6 +16,7 @@ export function LanguageSwitch() {
     <div role="group" aria-label={t('language.group')} className="flex divide-x divide-border-strong border border-border-strong">
       {OPTIONS.map(({ locale, text, name }) => (
         <Button
+          variant="segment"
           key={locale}
           aria-label={t(name)}
           aria-pressed={i18n.language === locale}

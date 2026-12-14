@@ -21,9 +21,13 @@
   --ct: #5b9bf0;
   --t: #f0913a;
   --buy-full: #4ade80;
+  --buy-half: #f472b6;
   --buy-force: #a78bfa;
   --buy-eco: #a1a1aa;
   --success: #4ade80;
   --danger: #f87171;
   --warning: #facc15;
+
+  /* 弹窗背后的遮罩：60% 黑色（第 5 节） */
+  --overlay: rgb(0 0 0 / 60%);
 }
