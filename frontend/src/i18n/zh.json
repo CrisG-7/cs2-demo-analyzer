@@ -170,15 +170,19 @@
     "overview": "概览",
     "economy": "经济",
     "won": "{{name}} 赢",
-    "lost": "{{name}} 输"
+    "lost": "{{name}} 输",
+    "positions": "站位与路线",
+    "players": "选手"
   },
   "timeline": {
     "title": "[ 回合时间线 ]",
-    "legend": "实心 = {{name}} 赢　空心 = 输　顶部金条 = 手枪局",
+    "legend": "实心 = {{name}} 赢　空心 = 输　顶部红条 = 手枪局",
     "half1": "上半场 · {{name}} {{side}}",
     "half2": "下半场 · {{name}} {{side}}",
     "overtime": "加时 {{n}} · {{side}}",
-    "pistol": "{{round}}，手枪局"
+    "pistol": "{{round}}，手枪局",
+    "expand": "展开",
+    "collapse": "收起"
   },
   "overview": {
     "title": "[ 每回合 ]",
@@ -250,5 +254,66 @@
     "plantTime": "下包时间",
     "end": "回合结束",
     "close": "关闭"
+  },
+  "player": {
+    "title": "{{name}} 的选手",
+    "total_one": "{{count}} 名选手",
+    "total_other": "{{count}} 名选手",
+    "legacy": "这份旧报告没有记录第 10 秒的装备，无法统计持狙回合。",
+    "match": "本场数据",
+    "loadout": "持狙与首战",
+    "ct": "CT 第 20 秒站位",
+    "kills": "首杀",
+    "deaths": "首死",
+    "sniper": "第 10 秒持狙",
+    "holds": "CT 常守位置",
+    "utility": "常用道具",
+    "byRound": "全回合 · 按回合计",
+    "unused": "未使用道具",
+    "role": {
+      "sniper": "队内第 10 秒持狙最多",
+      "opener": "队内参与首战最多",
+      "other_one": "参与首战 · {{count}} 回合",
+      "other_other": "参与首战 · {{count}} 回合"
+    },
+    "types": {
+      "smoke": "烟雾弹",
+      "flash": "闪光弹",
+      "fire": "燃烧类道具",
+      "he": "高爆手雷"
+    },
+    "once": "同类只计 1 回合",
+    "more": "展开余下回合（+{{count}}）",
+    "noEquipment": "第 10 秒未记录",
+    "deadAt10": "第 10 秒已阵亡",
+    "endedAt10": "第 10 秒前回合已结束",
+    "atLeast_one": "至少 {{count}} 次",
+    "atLeast_other": "至少 {{count}} 次",
+    "missingRounds_one": "未记录 · {{count}} 回合",
+    "missingRounds_other": "未记录 · {{count}} 回合"
+  },
+  "evidence": {
+    "opening": "首杀 → 首死",
+    "noOpener": "无首战",
+    "absent": "本回合未在场",
+    "equipment": {
+      "sniper": "第 10 秒持狙",
+      "other": "第 10 秒未持狙",
+      "missing": "第 10 秒装备未记录",
+      "dead": "第 10 秒已阵亡",
+      "ended": "第 10 秒前回合已结束"
+    },
+    "hold": {
+      "none": "无人进入前压区",
+      "solo": "仅一人进入",
+      "separate": "同时位于不同区域",
+      "staggered": "同一区域，时间错开",
+      "different": "分时进入不同区域"
+    },
+    "trigger": {
+      "carrier": "携包进入包点",
+      "plant": "开始下包",
+      "group": "至少三人同时进入同一包点"
+    }
   }
 }

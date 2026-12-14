@@ -196,8 +196,20 @@ def test_report_from_an_older_version_is_calculated_again(db, client, demo, matc
     url = f"/api/matches/{match_id}/analyses/A/report"
     expected = client.get(url).json()
     old = json.dumps({"halves": [], "pistols": [], "buys": [{"buy": "full", "rounds": 1}], "situations": []})
-    db.run("UPDATE analyses SET report_json = :old", old=old)
+    db.run("UPDATE analyses SET report_json = :old, advanced_json = NULL", old=old)
     assert client.get(url).json() == expected
+    assert client.get(url).json() == expected
+    # 202aaf3 已有两份缓存，不能沿用其中仅按轨迹统计的次数和全局分母。
+    stale = json.dumps({"version": 4, "players": [{"recorded": 3}]})
+    db.run("UPDATE analyses SET report_json=:stale, advanced_json='{}'", stale=stale)
+    assert client.get(url).json() == expected
+    assert client.get(url).json() == expected
+    base, advanced = db.run("SELECT report_json, advanced_json FROM analyses")[0]
+    assert json.loads(base)["players"] == expected["players"]
+    assert json.loads(advanced) == expected["advanced"]
+    assert expected["advanced"]["legacy"]
+    assert all(p["sniper"] is None for p in expected["players"])
+    assert demo.calls == ["roster", "parse"]
 
 
 def test_round_detail(client, demo, match_id):

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 
@@ -11,14 +11,13 @@ import * as routes from '@/lib/routes'
 import type { ReportContext } from './ReportPage'
 
 const NAME_CLASS = 'min-w-0 font-display text-num leading-[1.2] font-semibold wrap-anywhere md:text-summary'
-const FOCUS_TAG_CLASS = 'w-fit border border-accent px-1.5 py-px font-mono text-label-sm text-accent'
+const FOCUS_TAG_CLASS = 'w-fit border border-brand px-1.5 py-px font-mono text-label-sm text-accent-text'
 
-export function ReportHeader({ report, focus, opponent, focusName, opponentName }: ReportContext) {
+export function ReportHeader({ report, focus, opponent, focusName, opponentName, filters, tab }: ReportContext) {
   const { t, i18n } = useTranslation()
   const count = report.rounds.length
   return (
     <section className="relative overflow-hidden border-b border-border bg-bg-hero">
-      <MapLines />
       <div className="page-container relative flex flex-wrap items-end justify-between gap-x-5 gap-y-3.5 py-5 md:gap-y-5 md:py-8">
         <div className="flex min-w-0 flex-col gap-2">
           <SectionLabel>
@@ -43,27 +42,39 @@ export function ReportHeader({ report, focus, opponent, focusName, opponentName 
             {t('common.scouting', { name: focusName })}
           </span>
         </div>
-        <SwitchTeam matchId={report.id} team={opponent} name={opponentName} />
+        <SwitchTeam matchId={report.id} team={opponent} name={opponentName} filters={filters} tab={tab} />
       </div>
     </section>
   )
 }
 
-function SwitchTeam({ matchId, team, name }: { matchId: string; team: ReportContext['opponent']; name: string }) {
+type SwitchProps = Pick<ReportContext, 'filters' | 'tab'> & {
+  matchId: string
+  team: ReportContext['opponent']
+  name: string
+}
+
+function SwitchTeam({ matchId, team, name, filters, tab }: SwitchProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const onEconomy = useLocation().pathname.endsWith('/economy')
+  const location = useLocation()
   const [failed, setFailed] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [location, filters])
 
   async function switchTeam() {
+    pending.current?.abort()
+    const request = new AbortController()
+    pending.current = request
     setFailed(false)
     try {
-      const ready = await startAnalysis(matchId, team)
-      // 分析过的直接打开，停在同一个标签页；没有的先看进度
-      const report = onEconomy ? routes.economy(matchId, team) : routes.report(matchId, team)
-      void navigate(ready ? report : routes.analysisProgress(matchId, team))
+      const ready = await startAnalysis(matchId, team, request.signal)
+      if (request.signal.aborted) return
+      // 未分析的队先看进度，保留回到当前标签和筛选所需的信息。
+      const to = ready ? routes.reportTabs[tab](matchId, team) : routes.analysisProgress(matchId, team)
+      void navigate(to, { state: { tab, filters } })
     } catch {
-      setFailed(true)
+      if (!request.signal.aborted) setFailed(true)
     }
   }
 
@@ -78,40 +89,5 @@ function SwitchTeam({ matchId, team, name }: { matchId: string; team: ReportCont
         </p>
       )}
     </div>
-  )
-}
-
-// 比赛头部右侧的地图线稿：只是装饰，不代表具体哪张地图。
-function MapLines() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 520 300"
-      preserveAspectRatio="xMaxYMid meet"
-      className="absolute top-0 right-0 h-full w-3/5 fill-none max-md:hidden"
-    >
-      <path
-        d="M0 60H520M0 120H520M0 180H520M0 240H520M104 0V300M208 0V300M312 0V300M416 0V300"
-        className="stroke-raised"
-        strokeWidth="0.8"
-      />
-      <path d="M300 40h120v70h-50v60h80v90H300v-60h-60v-60h60z" className="stroke-border" strokeWidth="1.2" />
-      <g className="fill-border font-display" fontSize="34">
-        <text x="392" y="88">
-          A
-        </text>
-        <text x="330" y="232">
-          B
-        </text>
-      </g>
-      <g className="fill-border font-mono" fontSize="9">
-        <text x="250" y="140">
-          T SPAWN
-        </text>
-        <text x="440" y="200">
-          CT SPAWN
-        </text>
-      </g>
-    </svg>
   )
 }

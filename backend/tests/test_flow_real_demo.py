@@ -80,6 +80,31 @@ def test_upload_to_report(db, client, demo):
         assert sum(b["losses"] for b in report["buys"]) == report["teams"][other]["score"]
         assert sum(h["wins"] for h in report["halves"]) == report["teams"][team]["score"]
 
+    # 两队共用原始回合。每个引用必须能从对应明细核对，换队不重读原文件。
+    assert a["advanced"]["evidence"] == reports["B"]["advanced"]["evidence"]
+    for key, report in reports.items():
+        data = report["advanced"]
+        assert not data["legacy"]
+        assert [p["id"] for p in report["players"]] == [p["steam_id"] for p in match.players(key)]
+        assert {p["id"] for p in report["players"]} == set(data["habits"])
+        assert client.get(f"/api/matches/{match_id}/analyses/{key}/report").json() == report
+    for row in table.iter_rows(named=True):
+        evidence = a["advanced"]["evidence"][str(row["round_num"])]
+        assert evidence["entry"]["seconds"] == row["t_entry_seconds"]
+        assert evidence["entry"]["pace"] == row["t_tempo"]
+        for snap in evidence["setup"].values():
+            ids = [p["id"] for group in ("alive", "dead") for p in snap[group]]
+            assert len(ids) == len(set(ids))
+    if demo.stem == "12.5_mirage":
+        rounds = a["advanced"]["evidence"]
+        assert [r["round"] for r in a["rounds"] if r["teams"]["B"]["side"] == "T"
+                and r["teams"]["A"]["buy"] in ("force", "half")] == [3]
+        assert rounds["3"]["entry"]["seconds"] == 34.75
+        assert rounds["9"]["entry"]["seconds"] == 19
+        assert rounds["13"]["entry"]["seconds"] == 30.375
+    if demo.stem == "11.28_cache":
+        assert [r["teams"]["A"]["side"] for r in a["rounds"][24:30]] == ["T"] * 3 + ["CT"] * 3
+
     # 每个回合都能打开详情
     for shown in a["rounds"]:
         detail = client.get(f"/api/matches/{match_id}/rounds/{shown['round']}").json()

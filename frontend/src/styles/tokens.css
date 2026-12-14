@@ -31,3 +31,36 @@
   /* 弹窗背后的遮罩：60% 黑色（第 5 节） */
   --overlay: rgb(0 0 0 / 60%);
 }
+
+/* SPEC-005 只切换报告配色。弹窗挂在 body 下，复用同一组令牌。 */
+.report-theme {
+  --bg: #090909;
+  --bg-hero: #101010;
+  --panel: #161616;
+  --raised: #191919;
+  --border: #292929;
+  --border-strong: #484848;
+  --text: #f9f8f6;
+  --text-2: #bcbbbc;
+  --text-3: #a19f9e;
+  --text-dim: #747474;
+  --brand: #f13936;
+  --accent: #d52c2a;
+  --accent-hover: #b91816;
+  --on-accent: #ffffff;
+  --accent-text: #ff5550;
+  --focus: #ffffff;
+  color: var(--text);
+}
+
+.report-theme :focus-visible {
+  outline-color: var(--focus);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-theme * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

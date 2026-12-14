@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -21,12 +22,29 @@ BUY_ORDER = (rules.FULL, rules.HALF, rules.FORCE, rules.ECO, rules.PISTOL)
 # 没有正常起枪的买法
 LOW_BUYS = frozenset({rules.ECO, rules.HALF, rules.FORCE})
 
-# build_report 的内容变了就加 1。存下来的旧报告打开时按新的重算。
-REPORT_VERSION = 2
+# 基础报告或进阶数据结构、标定变了就加 1。存下来的旧报告打开时按新的重算。
+REPORT_VERSION = 5
 
 # 回合结束后、冻结时间里“武器 world、自己杀自己”的记录是选手离开服务器，不是击杀。
 LEFT_SERVER_WEAPON = "world"
 C4_WEAPON = "planted_c4"
+
+
+def player_names(roster):
+    counts = Counter(p["name"].casefold() for p in roster)
+    # 预留全部原名，包括昵称本身已经带有区分后缀的选手。
+    used = set(counts)
+    names = {}
+    for i, player in enumerate(roster, 1):
+        name = player["name"]
+        if counts[name.casefold()] > 1:
+            suffix = i
+            while f"{name} · #{suffix}".casefold() in used:
+                suffix += 1
+            name = f"{name} · #{suffix}"
+            used.add(name.casefold())
+        names[player["steam_id"]] = name
+    return names
 
 
 def other_team(team: str) -> str:
@@ -215,10 +233,11 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
         for t in pl.read_parquet(d / "team_rounds.parquet").filter(this_round).iter_rows(named=True)
     }
     players = {p["steam_id"]: p for p in meta["players"]}
+    names = player_names(meta["players"])
 
     def player(steam_id: str | None) -> dict[str, Any] | None:
         p = players.get(steam_id or "")
-        return p and {"name": p["name"], "side": teams[p["team"]]["side"]}
+        return p and {"name": names[steam_id], "side": teams[p["team"]]["side"]}
 
     kills = []
     for k in pl.read_parquet(d / "kills.parquet").filter(this_round).iter_rows(named=True):

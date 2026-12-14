@@ -1,6 +1,8 @@
 // 接口的类型和请求。队伍都用 A / B；没有正式队名时 name 是 null。
 // 出错时接口只返回代码，文字在翻译文件里。
 
+import type { Advanced, PlayerCard } from './advanced'
+
 export type Team = 'A' | 'B'
 export type Side = 'CT' | 'T'
 export type Buy = 'pistol' | 'full' | 'half' | 'force' | 'eco'
@@ -97,6 +99,8 @@ export type Report = Omit<MatchSummary, 'teams'> & {
   // rounds 是回合号
   buys: (WinLoss & { buy: Buy; rounds: number[] })[]
   key_rounds: KeyRound[]
+  players: PlayerCard[]
+  advanced: Advanced
 }
 
 type Player = { name: string; side: Side }
@@ -142,11 +146,12 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 // 选好研究哪一方，或换成另一方。已经分析过的直接返回 ready，不会重新分析。
-export async function startAnalysis(matchId: string, team: Team): Promise<boolean> {
+export async function startAnalysis(matchId: string, team: Team, signal?: AbortSignal): Promise<boolean> {
   const { status } = await request<{ status: string }>(`/api/matches/${matchId}/analyses`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ team }),
+    signal,
   })
   return status === 'ready'
 }

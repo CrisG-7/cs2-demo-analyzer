@@ -17,6 +17,7 @@ from typing import Any
 
 from sqlalchemy import text
 
+from analysis.advanced import build_advanced
 from analysis.demo_parser import DemoError
 from analysis.measure_worker import read_payload
 from analysis.report import build_overview, build_report, read_meta
@@ -104,12 +105,14 @@ def analyze(job: Job, stop: threading.Event) -> None:
     report = build_report(overview, focus)
 
     _start_step(job, REPORT)
+    report["players"], advanced = build_advanced(match_dir, focus)
     _delete_raw_demo(job)
     with transaction(write=True) as connection:
         jobs.succeed(connection, job)
         jobs.set_match(connection, job, overview_json=json.dumps(overview, ensure_ascii=False))
         jobs.set_analysis(
-            connection, job, status="ready", report_json=json.dumps(report, ensure_ascii=False), ready_at=utc_text()
+            connection, job, status="ready", report_json=json.dumps(report, ensure_ascii=False),
+            advanced_json=json.dumps(advanced, ensure_ascii=False), ready_at=utc_text(),
         )
 
 

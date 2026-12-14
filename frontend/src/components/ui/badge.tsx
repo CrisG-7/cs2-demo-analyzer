@@ -12,7 +12,7 @@ const badgeVariants = cva(
         round: 'border-border-strong bg-raised text-text',
         ct: 'border-side-ct text-side-ct',
         t: 'border-side-t text-side-t',
-        pistol: 'border-accent text-accent',
+        pistol: 'border-accent-text text-accent-text',
         full: 'border-buy-full text-buy-full',
         half: 'border-buy-half text-buy-half',
         force: 'border-buy-force text-buy-force',

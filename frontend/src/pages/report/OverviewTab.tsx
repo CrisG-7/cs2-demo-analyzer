@@ -116,7 +116,7 @@ const BAR: Record<Buy, string> = {
   half: 'bg-buy-half',
   force: 'bg-buy-force',
   eco: 'bg-buy-eco',
-  pistol: 'bg-accent',
+  pistol: 'bg-brand',
 }
 
 function Summary({ report, focus, focusName, opponentName, openRound }: ReportContext) {
@@ -182,7 +182,7 @@ function Summary({ report, focus, focusName, opponentName, openRound }: ReportCo
         <Link
           to={routes.economy(report.id, focus)}
           preventScrollReset
-          className="w-fit text-aux text-accent underline hover:text-accent-hover"
+          className="w-fit text-aux text-accent-text underline hover:text-text"
         >
           {t('summary.link')}
         </Link>

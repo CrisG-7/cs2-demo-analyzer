@@ -37,11 +37,14 @@ BOMBSITE_PLACES: frozenset[str] = frozenset({"BombsiteA", "BombsiteB"})
 FAST_MAX_SECONDS = 30.0  # 不超过它是快攻
 NORMAL_MAX_SECONDS = 70.0  # 不超过它是常规，超过是慢打
 
+# 第 10 秒持狙与 M1 的狙击击杀统计共用游戏物品集合。
+SNIPER_WEAPONS = frozenset({"awp", "ssg08", "g3sg1", "scar20"})
+
 # 长枪：步枪和狙击枪（demo 里的武器名）。只用于核对表，不参与判断。
 LONG_GUNS: frozenset[str] = frozenset(
     {
         "ak47", "m4a1", "m4a1_silencer", "galilar", "famas", "aug", "sg556",  # 步枪
-        "awp", "ssg08", "g3sg1", "scar20",  # 狙击枪
+        *SNIPER_WEAPONS,
     }
 )
 

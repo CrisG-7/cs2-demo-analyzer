@@ -1,0 +1,198 @@
+"""从原始 tick 到报告公开结果。稀有边界均使用构造的 Mirage 位置，和真实比赛分开。"""
+
+import json
+from itertools import combinations
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from analysis.advanced import build_advanced
+from analysis.radar import MAPS
+from match_factory import A_PLAYERS, B_PLAYERS, RoundSpec, make_match
+
+CT = [p[0] for p in A_PLAYERS]
+T = [p[0] for p in B_PLAYERS]
+RATE = 64
+START = 10_000
+MID = (510, 470, "Middle")
+APTS = (330, 192, "Apartments")
+RAMP = (710, 650, "TRamp")
+CON = (510, 545, "Connector")
+SITE_A = (550, 741, "BombsiteA")
+SITE_B = (230, 271, "BombsiteB")
+
+
+def report(tmp_path, changes, *, deaths=(), end=21, plant=None, skip=(), build=10955):
+    """每 8 tick 一帧，changes 的键为冻结后秒数和人员。坐标使用雷达像素。"""
+    make_match(tmp_path, [RoundSpec()], map_name="de_mirage")
+    meta = tmp_path / "meta.json"
+    meta.write_text(json.dumps({**json.loads(meta.read_text()), "map_version": {"build_num": build}}))
+    file = tmp_path / "rounds.parquet"
+    data = pl.read_parquet(file).with_columns(
+        end_tick=pl.lit(START + int(end * RATE)), plant_tick=pl.lit(START + round(plant * RATE) if plant else None),
+        bomb_site=pl.lit("B" if plant else None), planter_steam_id=pl.lit(T[1] if plant else None),
+    )
+    data.write_parquet(file)
+
+    pos = []
+    for dt in range(0, int(end * RATE) + 1, 8):
+        second = dt / RATE
+        if second in skip:
+            continue
+        for sid in CT + T:
+            default = (302, 722, "CTSpawn") if sid in CT else (889, 375, "TSpawn")
+            u, v, area, *bomb = changes.get((second, sid), default)
+            pos.append(dict(tick=START + dt, round_num=1, seconds=second, steam_id=sid, area=area,
+                            x=u * 5 - 3230, y=1713 - v * 5, z=-167, is_alive=True, has_bomb=bool(bomb)))
+    pl.DataFrame(pos).write_parquet(tmp_path / "positions.parquet")
+    kills = [dict(tick=START + round(seconds * RATE), round_num=1, victim_steam_id=sid,
+                  victim_area="Middle", victim_x=x, victim_y=-639, victim_z=-167,
+                  attacker_steam_id=None, is_first_kill=False) for seconds, sid, x in deaths]
+    if kills:
+        pl.DataFrame(kills).write_parquet(tmp_path / "kills.parquet")
+    else:
+        pl.read_parquet(tmp_path / "kills.parquet").clear().write_parquet(tmp_path / "kills.parquet")
+    return build_advanced(tmp_path, "A")[1]["evidence"][1]
+
+
+@pytest.mark.parametrize("changes,reason", [
+    ({}, "none"),
+    ({(12, CT[0]): MID, (13, CT[0]): MID}, "solo"),
+    ({(12, CT[0]): MID, (12.125, CT[1]): MID}, "staggered"),
+    ({(12, CT[0]): MID, (12, CT[1]): APTS}, "separate"),
+    ({(12, CT[0]): MID, (13, CT[1]): APTS}, "different"),
+    ({(20.125, CT[0]): MID, (20.125, CT[1]): MID}, "none"),
+])
+def test_no_joint_push(tmp_path, changes, reason):
+    assert report(tmp_path, changes)["push"]["reason"] == reason
+
+
+def test_first_push_can_have_multiple_regions_and_survives_a_later_death(tmp_path):
+    changes = {(13.375, CT[0]): MID, (20, CT[0]): MID, (20, CT[1]): MID}
+    changes.update({(13.5, sid): MID if sid in CT[:3] else APTS for sid in CT})
+    r = report(tmp_path, changes, deaths=[(17, CT[2], -704)])
+    assert r["push"] == {"reason": "push", "events": [
+        {"seconds": 13.5, "zone": "Middle", "people": CT[:3]},
+        {"seconds": 13.5, "zone": "Apartments", "people": CT[3:]},
+    ]}
+    ct = r["setup"]["CT"]
+    assert len(ct["alive"]) == 4 and ct["dead"][0]["seconds"] == 17
+    assert ct["dead"][0]["xyz"] == [-704, -639, -167]
+
+
+def test_inclusive_twenty_and_death_precedence(tmp_path):
+    changes = {(20, sid): MID for sid in CT[:2]}
+    assert report(tmp_path, changes)["push"]["events"][0]["seconds"] == 20
+    row = report(tmp_path, changes, deaths=[(20, CT[0], None), (20.015625, CT[1], -703),
+                                           (20, T[0], -602), (20.015625, T[1], -591)])
+    assert row["push"]["reason"] == "solo"
+    for side, members in (("CT", CT), ("T", T)):
+        frame = row["setup"][side]
+        assert [d["id"] for d in frame["dead"]] == members[:1]
+        assert [p["id"] for p in frame["alive"]] == members[1:]
+    assert row["setup"]["CT"]["dead"][0]["point"] is None
+
+
+def test_short_round_and_unknown_data(tmp_path):
+    r = report(tmp_path, {}, end=18, deaths=[(17, CT[0], -705), (19, CT[1], -720)])
+    frame = r["setup"]["CT"]
+    assert frame["status"] == "ended" and not frame["alive"]
+    assert [d["id"] for d in frame["dead"]] == CT[:1]
+    assert r["push"]["reason"] == "none"
+    assert r["entry"]["reason"] == "no_entry"
+    r = report(tmp_path, {}, skip=[9, 19.875, 20])
+    assert r["push"]["reason"] == r["entry"]["reason"] == "missing"
+    assert r["setup"]["CT"]["status"] == "missing"
+    assert report(tmp_path, {}, build=-1)["push"]["reason"] == "missing"
+
+
+@pytest.mark.parametrize("sec,pace", [(19, "fast"), (20, "fast"), (30, "fast"), (30.375, "normal"),
+                                      (42, "normal"), (70, "normal"), (70.125, "slow")])
+def test_attack_retains_original_time_and_site(tmp_path, sec, pace):
+    changes = {(sec - .125, T[0]): RAMP, (sec, T[0]): (*SITE_A, True), (sec+1, T[0]): (*SITE_B, True)}
+    r = report(tmp_path, changes, end=90, plant=80)
+    entry = r["entry"]
+    assert (entry["reason"], entry["site"], entry["route"]) == ("carrier", "A", "TRamp")
+    assert (entry["seconds"], entry["pace"]) == (sec, pace)
+    assert entry["snapshot"]["sampled"] == sec
+    if sec == 20:
+        assert entry["snapshot"] == r["setup"]["T"]
+
+
+def test_plant_uses_one_frame_not_newer_individual_positions(tmp_path):
+    r = report(tmp_path, {(32, T[1]): APTS}, plant=32.0625, end=40)
+    e = r["entry"]
+    assert (e["reason"], e["people"], e["route"], e["seconds"]) == ("plant", [T[1]], "Apartments", 32.0625)
+    assert e["snapshot"]["sampled"] == 32
+    e = report(tmp_path, {}, plant=32.0625, end=40, skip=[32])["entry"]
+    assert e["seconds"] == 32.0625 and e["snapshot"]["status"] == "missing"
+    assert e["route"] is None
+
+
+def test_group_requires_same_site_and_strict_majority(tmp_path):
+    changes = {(12, T[0]): SITE_B, (12, T[1]): SITE_A, (12, T[2]): SITE_B}
+    assert report(tmp_path, changes)["entry"]["reason"] == "no_entry"
+    changes.update({(18, sid): SITE_A for sid in T[:3]})
+    changes.update({(17, T[0]): CON, (17, T[1]): RAMP})
+    assert report(tmp_path, changes)["entry"]["route"] is None
+    changes[17, T[2]] = RAMP
+    entry = report(tmp_path, changes)["entry"]
+    assert (entry["reason"], entry["route"], entry["people"]) == ("group", "TRamp", T[:3])
+    assert report(tmp_path, changes, plant=18)["entry"]["reason"] == "plant"
+    changes[18, T[0]] = (*SITE_A, True)
+    assert report(tmp_path, changes, plant=18)["entry"]["route"] == "Connector"
+
+
+def test_missing_carrier_area_cannot_turn_entry_into_no_entry(tmp_path):
+    # Mirage R03 的最小对照。连续五帧只改地点，保留原坐标、存活和携包。
+    changes = {(34.75 + i / 8, T[0]): (*SITE_A, True) for i in range(5)}
+    original = report(tmp_path, changes, end=36)["entry"]
+    assert (original["reason"], original["seconds"], original["site"]) == ("carrier", 34.75, "A")
+    masked = {key: (*SITE_A[:2], None, True) for key in changes}
+    unknown = report(tmp_path, masked, end=36)["entry"]
+    assert unknown["reason"] == unknown["pace"] == "missing"
+    assert unknown["seconds"] is unknown["site"] is unknown["route"] is None
+    # 仍有独立的下包事件时，保留该次触发及其用时。
+    confirmed = report(tmp_path, masked, end=36, plant=35.5)["entry"]
+    assert (confirmed["reason"], confirmed["seconds"]) == ("plant", 35.5)
+
+
+@pytest.mark.parametrize("areas, expected", [
+    (["BombsiteA", "BombsiteA", None], "missing"),
+    (["BombsiteB", None, ""], "missing"),
+    ([None, None, None], "missing"),
+    (["BombsiteA", "BombsiteB", None], "no_entry"),
+    (["TSpawn", "Street", None], "no_entry"),
+    (["BombsiteA", "BombsiteA", "BombsiteA", None], "group"),
+])
+def test_missing_non_carrier_areas_only_matter_if_one_site_can_reach_three(tmp_path, areas, expected):
+    changes = {(10, T[i]): (510, 470, area) for i, area in enumerate(areas)}
+    assert report(tmp_path, changes)["entry"]["reason"] == expected
+
+
+def test_missing_places_do_not_combine_across_frames_sides_or_deaths(tmp_path):
+    unknown = (510, 470, None)
+    changes = {
+        (10, T[0]): SITE_A, (10, T[1]): unknown, (10.125, T[2]): unknown,
+        (10, CT[0]): unknown, (10, T[3]): (*unknown, True),
+    }
+    result = report(tmp_path, changes, deaths=[(10, T[3], -610)])
+    assert result["entry"]["reason"] == "no_entry"
+
+
+def test_radar_refs_floors_and_edges():
+    root = Path(__file__).parents[2] / "frontend/public"
+    for name, radar in MAPS.items():
+        for floor in radar.public(name)["floors"]:
+            assert (root / floor["image"].lstrip("/")).is_file()
+        for (l, t, r, b), (x, y, u, v) in combinations(radar.pushes.values(), 2):
+            assert max(l, x) >= min(r, u) or max(t, y) >= min(b, v)
+        for zone, (l, t, r, b) in radar.pushes.items():
+            assert radar.push_at(l, t, "upper") == zone
+            assert radar.push_at(r, b, "upper") != zone
+    nuke = MAPS["de_nuke"]
+    assert nuke.project(0, 0, -495)[-1] == "upper"
+    assert nuke.project(0, 0, -496)[-1] == "lower"
+    assert nuke.zone_at(587, 521, "lower") != nuke.zone_at(587, 521, "upper")
+    assert nuke.push_at(484, 590, "lower") is None

@@ -26,7 +26,7 @@ SCHEMA = {
     "rounds": {
         "round_num": pl.Int32, "start_tick": pl.Int32, "freeze_end_tick": pl.Int32, "end_tick": pl.Int32,
         "winner": pl.String, "win_reason": pl.String, "bomb_site": pl.String, "plant_tick": pl.Int32,
-        "score_a": pl.Int32, "score_b": pl.Int32,
+        "planter_steam_id": pl.String, "plant_estimated": pl.Boolean, "score_a": pl.Int32, "score_b": pl.Int32,
     },
     "team_rounds": {
         "round_num": pl.Int32, "team": pl.String, "side": pl.String, "player_count": pl.Int32,
@@ -34,7 +34,16 @@ SCHEMA = {
     },
     "kills": {
         "tick": pl.Int32, "round_num": pl.Int32, "attacker_steam_id": pl.String, "victim_steam_id": pl.String,
-        "weapon": pl.String, "headshot": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String, "is_first_kill": pl.Boolean,
+        "weapon": pl.String, "headshot": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String,
+        "victim_x": pl.Float32, "victim_y": pl.Float32, "victim_z": pl.Float32, "is_first_kill": pl.Boolean,
+    },
+    "equipment": {
+        "round_num": pl.Int32, "steam_id": pl.String, "tick": pl.Int32, "status": pl.String,
+        "primary_weapon": pl.String, "sniper": pl.Boolean,
+    },
+    "utility": {
+        "round_num": pl.Int32, "steam_id": pl.String, "type": pl.String,
+        "ticks": pl.List(pl.Int32), "complete": pl.Boolean,
     },
     "grenades": {
         "round_num": pl.Int32, "thrower_steam_id": pl.String, "type": pl.String, "throw_tick": pl.Int32,
@@ -104,7 +113,8 @@ def test_files_follow_the_schema(matches):
             assert dict(tables[table].schema) == schema, (name, table)
         meta = tables["meta"]
         # A8：meta.json 只写数据库文档列出的内容
-        assert set(meta) == {"map", "parser", "sample_rate_hz", "tick_rate", "teams", "players"}, name
+        assert set(meta) == {"map", "map_version", "parser", "sample_rate_hz", "tick_rate", "teams", "players"}, name
+        assert "build_num" in meta["map_version"], name
         assert meta["map"].startswith("de_") and meta["parser"].startswith("awpy ") and meta["sample_rate_hz"] == 8
         assert meta["tick_rate"] > 0
         assert [t["team"] for t in meta["teams"]] == ["A", "B"]
@@ -143,6 +153,23 @@ def test_values_follow_the_schema(matches):
         assert all(team[sid] == t_team[rn] for rn, sid in carriers.select("round_num", "steam_id").unique().iter_rows()), name
         # A8：道具落点区域全部留空
         assert t["grenades"].height > 0 and t["grenades"]["land_area"].null_count() == t["grenades"].height, name
+
+
+def test_both_teams_have_exact_ten_second_equipment(matches):
+    for name, t in matches.items():
+        gear = t["equipment"]
+        rounds = t["rounds"]
+        lineup = t["positions"].filter(pl.col("seconds") == 0).select("round_num", "steam_id")
+        assert gear.height == lineup.height == t["team_rounds"]["player_count"].sum(), name
+        assert gear.select("round_num", "steam_id").sort("round_num", "steam_id").equals(lineup.sort("round_num", "steam_id")), name
+        assert gear.unique(["round_num", "steam_id"]).height == gear.height
+        observed = gear.join(rounds, on="round_num")
+        assert (observed["tick"] - observed["freeze_end_tick"] == round(t["meta"]["tick_rate"] * 10)).all()
+        assert set(gear["status"]) <= {"dead", "recorded", "ended", "missing"}
+        assert (gear["sniper"].is_not_null() == (gear["status"] == "recorded")).all()
+        assert observed.filter(pl.col("status") == "recorded", pl.col("tick") > pl.col("end_tick")).is_empty()
+        assert rounds.filter(pl.col("plant_tick").is_null(), pl.col("planter_steam_id").is_not_null()).is_empty()
+        assert t["kills"].select("victim_x", "victim_y", "victim_z").drop_nulls().height > 0
 
 
 # ---- A2、A3 ----
@@ -371,3 +398,61 @@ def test_zz_demos_are_untouched(before, demos, measured):
     assert _stat(demos) == before
     now = sorted(p.name for p in Path(DEMO_DIR).iterdir() if p.is_file() and p.suffix.lower() == ".dem")
     assert now == sorted(before)
+
+
+# D03 / D06。按原始事件时刻定位匿名样本，在同一轮批量解析中对照新旧表。
+@pytest.mark.parametrize("match,team,rn,kind,track,actions,count,used,total", [
+    ("12.5_inferno", "A", 6, "flash", 20284, [], 0, 2, 17),
+    ("11.28_anubis", "B", 7, "smoke", 56211, [], 0, 14, 22),
+    ("11.28_cache", "B", 23, "flash", 187616, [], 0, 11, 30),
+    ("12.10_dust2", "B", 12, "flash", 70139, [70015], 1, 14, 22),
+    ("12.5_mirage", "B", 6, "he", 24467, [24467], 1, 7, 21),
+])
+def test_real_throws_and_ambiguous_legacy_tracks(
+    measured, tmp_path, match, team, rn, kind, track, actions, count, used, total,
+):
+    import shutil
+
+    from analysis.advanced import build_advanced
+
+    source = measured[0] / "matches" / match
+    if not source.exists():
+        pytest.skip("当前样本集未提供这场比赛")
+    who = pl.read_parquet(source / "kills.parquet").filter(
+        pl.col("round_num") == rn, pl.col("tick") == track,
+    )["victim_steam_id"].item()
+    tracks = pl.read_parquet(source / "grenades.parquet")
+    assert tracks.filter(pl.col("thrower_steam_id") == who, pl.col("throw_tick") == track).height == 1
+    record = pl.read_parquet(source / "utility.parquet").filter(
+        pl.col("round_num") == rn, pl.col("steam_id") == who, pl.col("type") == kind,
+    ).row(0, named=True)
+    assert record["complete"] and record["ticks"] == actions
+
+    legacy = tmp_path / "old"
+    shutil.copytree(source, legacy, ignore=shutil.ignore_patterns("utility.parquet", "equipment.parquet"))
+    for directory in (source, legacy):
+        old = directory == legacy
+        cards, report = build_advanced(directory, team)
+        card = next(p for p in cards if p["id"] == who)
+        habit = report["habits"][who]
+        player = report["evidence"][rn]["players"][who]
+        # 只有 Dust2 的另一条轨迹在阵亡前已出现，旧表仍能确认用过一次。
+        missing = old and match != "12.10_dust2"
+        assert player["utility"][kind] == (None if missing else count)
+        assert player["utility_at_least"] == ([kind] if old and not missing else [])
+        assert habit["utility_missing"][kind] == ([rn] if missing else [])
+        assert len(habit["utility"][kind]) == used - int(missing and count > 0)
+        assert (rn in habit["utility"][kind]) == (not missing and count > 0)
+        assert card["recorded"][kind] == total - int(missing)
+        assert all(n == total for k, n in card["recorded"].items() if k != kind)
+        if match == "12.5_mirage":
+            _, other = build_advanced(directory, "A")
+            for number, ticks in [(5, [18449, 20500]), (7, [27626, 28976])]:
+                person = pl.read_parquet(source / "utility.parquet").filter(
+                    pl.col("round_num") == number, pl.col("type") == "flash",
+                    pl.col("ticks").list.contains(ticks[0]),
+                ).row(0, named=True)
+                assert person["ticks"] == ticks
+                sid = person["steam_id"]
+                assert other["evidence"][number]["players"][sid]["utility"]["flash"] == 2
+                assert len(other["habits"][sid]["utility"]["flash"]) == 14

@@ -1,7 +1,7 @@
 """解析一场 CS2 demo，写出比赛明细（SPEC-002 命令 1）。
 
-输出按 docs/facts/database-schema.md 的“比赛明细：Parquet 文件”：
-rounds、team_rounds、kills、grenades、positions 五个 Parquet 文件和 meta.json。
+输出按 SPEC-002 和 SPEC-004 的比赛明细：
+rounds、team_rounds、kills、grenades、positions、equipment、utility 七个 Parquet 文件和 meta.json。
 
 约定：
 - 队伍用 A / B：第一回合打 CT 的一方是 A，整场不变。
@@ -24,9 +24,11 @@ from typing import Any
 import polars as pl
 
 from analysis import rules
+from analysis.utility import active_throws
 
 DEMO_MAGIC = b"PBDEMS2\x00"
 SAMPLE_RATE_HZ = 8
+EQUIPMENT_SECONDS = 10
 # 没有“开始下包”事件时，用下包完成时间减去下包所需的时间。
 PLANT_SECONDS = 3.0
 # demo 里没有“购买时间结束”事件时，按 mp_buytime（秒）推算；它也没写时用这个默认值。
@@ -39,7 +41,7 @@ CT = "CT"
 T = "T"
 _SIDE = {"counter-terrorist": CT, "terrorist": T}
 
-PARQUET_FILES = ("rounds", "team_rounds", "kills", "grenades", "positions")
+PARQUET_FILES = ("rounds", "team_rounds", "kills", "grenades", "positions", "equipment", "utility")
 NO_BOMBSITE_NOTE = "这张地图的 demo 里没有包点地点名（BombsiteA、BombsiteB），T 方进点只按下包时间判断"
 # m_nWhichBombZone：0 不在包点范围里，1 是 A 点，2 是 B 点（用下包完成时下包人所在的包点核对过）
 BOMB_ZONE_SITE = {1: "A", 2: "B"}
@@ -286,6 +288,60 @@ def after_buy(freeze_rows: pl.DataFrame, window: pl.DataFrame, purchases: pl.Dat
     )
 
 
+def equipment_at_ten(
+    rounds: pl.DataFrame,
+    freeze_rows: pl.DataFrame,
+    snapshots: pl.DataFrame,
+    kills: pl.DataFrame,
+    tick_rate: float,
+) -> pl.DataFrame:
+    """按冻结结束时的在场选手逐一取第 10 秒装备。只使用精确帧，不能用相邻帧替代。"""
+    offset = round(EQUIPMENT_SECONDS * tick_rate)
+    windows = {
+        rn: (fe, min(end, fe + offset))
+        for rn, fe, end in rounds.select("round_num", "freeze_end_tick", "end_tick").iter_rows()
+        if fe is not None and end is not None
+    }
+    dead = {
+        (rn, sid)
+        for rn, sid, tick in kills.select("round_num", "victim_steam_id", "tick").iter_rows()
+        if rn in windows and windows[rn][0] <= tick <= windows[rn][1]
+    }
+    observed = {
+        (tick, str(sid)): (health, primary, inventory)
+        for tick, sid, health, primary, inventory in snapshots.select(
+            "tick", "steamid", "health", "primary_weapon", "inventory"
+        ).iter_rows()
+    }
+    rows = []
+    for rn, sid in freeze_rows.select("round_num", "steam_id").unique().sort("round_num", "steam_id").iter_rows():
+        start, until = windows[rn]
+        tick = start + offset
+        health, primary, inventory = observed.get((tick, sid), (None, None, None))
+        status = "recorded"
+        if (rn, sid) in dead:
+            status = "dead"
+        elif until < tick:
+            status = "ended"
+        elif health is not None and health <= 0:
+            status = "dead"
+        elif health is None or not (primary or inventory):
+            status = "missing"
+
+        # 手持道具时 active_weapon 不代表背包。没有主武器但背包有效的手枪局也算已记录。
+        sniper = None
+        if status == "recorded":
+            items = [primary] if primary else inventory.split(",")
+            sniper = any(item.strip().removeprefix("weapon_") in rules.SNIPER_WEAPONS for item in items)
+        rows.append((rn, sid, tick, status, primary if status == "recorded" else None, sniper))
+
+    return pl.DataFrame(
+        rows, orient="row",
+        schema={"round_num": pl.Int32, "steam_id": pl.String, "tick": pl.Int32,
+                "status": pl.String, "primary_weapon": pl.String, "sniper": pl.Boolean},
+    )
+
+
 def _int_convar(convars: dict[str, str], name: str, default: int) -> int:
     try:
         value = int(convars.get(name) or default)
@@ -295,7 +351,7 @@ def _int_convar(convars: dict[str, str], name: str, default: int) -> int:
 
 
 def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any], ParseResult]:
-    """解析 demo，返回 (五张表, meta, 摘要)。不写文件。"""
+    """解析 demo，返回 (七张表, meta, 摘要)。不写文件。"""
     demo = open_demo(demo_path)
     header = _load(demo, "header")
     map_name = header.get("map_name") or ""
@@ -388,18 +444,24 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         else:
             no_winner += 1
         in_round = bomb.filter(pl.col("tick").is_between(fe, end))
-        starts = in_round.filter(pl.col("event") == "start_plant")["tick"].to_list()
+        starts = in_round.filter(pl.col("event") == "start_plant")
         finishes = in_round.filter(pl.col("event") == "finish_plant")
         # 只有下包完成的回合才有下包点和下包时间；开始下包后被打断、没下完的不算
         site = finishes["bombsite"][0] if finishes.height else None
         plant_tick = None
+        planter = None
+        estimated = False
         if finishes.height:
             finished_at = finishes["tick"][0]
-            started = [t for t in starts if t <= finished_at]
+            planter = finishes["steamid"][0] or None
+            if planter is not None:
+                starts = starts.filter(pl.col("steamid") == planter)
+            started = [t for t in starts["tick"] if t <= finished_at]
             if started:
                 plant_tick = max(started)  # 完成的那一次是从哪个 tick 开始的
             else:
                 plant_tick = max(fe, finished_at - plant_offset)
+                estimated = True
                 plant_start_estimated = True
         round_rows.append(
             {
@@ -411,6 +473,8 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
                 "win_reason": r["reason_name"],
                 "bomb_site": site,
                 "plant_tick": plant_tick,
+                "planter_steam_id": str(planter) if planter else None,
+                "plant_estimated": estimated,
                 "score_a": score["A"],
                 "score_b": score["B"],
             }
@@ -426,6 +490,8 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             "win_reason": pl.String,
             "bomb_site": pl.String,
             "plant_tick": pl.Int32,
+            "planter_steam_id": pl.String,
+            "plant_estimated": pl.Boolean,
             "score_a": pl.Int32,
             "score_b": pl.Int32,
         },
@@ -540,8 +606,22 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             pl.col("headshot").fill_null(False),
             "attacker_area",
             "victim_area",
+            "victim_x",
+            "victim_y",
+            "victim_z",
             "is_first_kill",
         )
+    )
+
+    # ---- equipment ----
+    # 独立于位置的取样周期；不将观察点向前或向后吸附到位置帧。
+    offset = round(EQUIPMENT_SECONDS * tick_rate)
+    targets = [
+        fe + offset for fe, end in rounds.select("freeze_end_tick", "end_tick").iter_rows()
+        if fe is not None and end is not None and fe + offset <= end
+    ]
+    equipment = equipment_at_ten(
+        rounds, freeze_rows, _call(demo, "snapshots", ticks=targets) if targets else snaps.clear(), kills_df, tick_rate
     )
 
     # ---- positions ----
@@ -613,6 +693,11 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             }
         )
 
+    # 主动事件和真实轨迹分开存放，换队和重开报告无需读取原文件。
+    events = _load(demo, "events")
+    raw = with_round(events["weapon_fire"], "tick") if "weapon_fire" in events.names else None
+    utility = active_throws(rounds_df, freeze_rows, with_round(_load(demo, "shots"), "tick"), raw)
+
     # ---- 名单和队名 ----
     names: dict[str, str] = {}
     for sid, name in snaps.sort("tick").select("steam_id", "name").iter_rows():
@@ -638,6 +723,7 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
 
     meta = {
         "map": map_name,
+        "map_version": {"build_num": header.get("build_num")},
         "parser": parser_version(),
         "sample_rate_hz": SAMPLE_RATE_HZ,
         "tick_rate": tick_rate,
@@ -655,6 +741,8 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         "kills": kills_df,
         "grenades": grenades_df,
         "positions": positions_df,
+        "equipment": equipment,
+        "utility": utility,
     }
     result = ParseResult(
         out_dir=Path(),

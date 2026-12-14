@@ -170,15 +170,19 @@
     "overview": "OVERVIEW",
     "economy": "ECONOMY",
     "won": "{{name}} won",
-    "lost": "{{name}} lost"
+    "lost": "{{name}} lost",
+    "positions": "Positions",
+    "players": "Players"
   },
   "timeline": {
     "title": "[ ROUND TIMELINE ]",
-    "legend": "Filled = {{name}} won · Outline = lost · Gold bar = pistol round",
+    "legend": "Filled = {{name}} won · Outline = lost · Red bar = pistol round",
     "half1": "1ST HALF · {{name}} {{side}}",
     "half2": "2ND HALF · {{name}} {{side}}",
     "overtime": "OT {{n}} · {{side}}",
-    "pistol": "{{round}}, pistol round"
+    "pistol": "{{round}}, pistol round",
+    "expand": "Expand",
+    "collapse": "Collapse"
   },
   "overview": {
     "title": "[ ROUND BY ROUND ]",
@@ -250,5 +254,66 @@
     "plantTime": "Plant time",
     "end": "Round end",
     "close": "Close"
+  },
+  "player": {
+    "title": "{{name}} players",
+    "total_one": "{{count}} player",
+    "total_other": "{{count}} players",
+    "legacy": "This earlier report has no equipment data at 10 seconds. Sniper counts are unavailable.",
+    "match": "This match",
+    "loadout": "Loadout & openers",
+    "ct": "CT at 20s",
+    "kills": "First kills",
+    "deaths": "First deaths",
+    "sniper": "Sniper at 10s",
+    "holds": "CT position",
+    "utility": "Utility",
+    "byRound": "Rounds used",
+    "unused": "No utility used",
+    "role": {
+      "sniper": "Most rounds with a sniper at 10s",
+      "opener": "Most opening duels",
+      "other_one": "Opening duels · {{count}} round",
+      "other_other": "Opening duels · {{count}} rounds"
+    },
+    "types": {
+      "smoke": "Smoke",
+      "flash": "Flash",
+      "fire": "Fire",
+      "he": "HE grenade"
+    },
+    "once": "Once per type per round",
+    "more": "Show remaining rounds (+{{count}})",
+    "noEquipment": "Not recorded at 10s",
+    "deadAt10": "Eliminated by 10s",
+    "endedAt10": "Round ended before 10s",
+    "atLeast_one": "At least {{count}} use",
+    "atLeast_other": "At least {{count}} uses",
+    "missingRounds_one": "Not recorded in {{count}} round",
+    "missingRounds_other": "Not recorded in {{count}} rounds"
+  },
+  "evidence": {
+    "opening": "Opening kill → First death",
+    "noOpener": "No opening duel",
+    "absent": "Not in this round",
+    "equipment": {
+      "sniper": "Sniper at 10s",
+      "other": "No sniper at 10s",
+      "missing": "Equipment at 10s not recorded",
+      "dead": "Eliminated by 10s",
+      "ended": "Round ended before 10s"
+    },
+    "hold": {
+      "none": "No one entered a push zone",
+      "solo": "Only one player entered",
+      "separate": "Different zones at the same time",
+      "staggered": "Same zone at different times",
+      "different": "Different zones at different times"
+    },
+    "trigger": {
+      "carrier": "Bomb carrier entered the site",
+      "plant": "Plant started",
+      "group": "At least three players on the same site at once"
+    }
   }
 }

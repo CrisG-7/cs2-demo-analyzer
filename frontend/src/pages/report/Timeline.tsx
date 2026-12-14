@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionLabel } from '@/components/SectionLabel'
+import { Button } from '@/components/ui/button'
 import type { RoundSummary, Section } from '@/lib/api'
 import { roundTag } from '@/lib/format'
+import { useIsPhone } from '@/lib/useIsPhone'
 import { cn } from '@/lib/utils'
 
 import type { ReportContext } from './ReportPage'
@@ -12,18 +15,36 @@ const SIDE_FILL = { CT: 'border-side-ct bg-side-ct', T: 'border-side-t bg-side-t
 
 export function Timeline(context: ReportContext) {
   const { t } = useTranslation()
-  const { report, focusName } = context
+  const { report, focusName, tab } = context
+  const isPhone = useIsPhone()
+  const compact = isPhone && (tab === 'players' || tab === 'positions')
+  const [expanded, setExpanded] = useState(false)
+  const visible = !compact || expanded
   const rounds = new Map(report.rounds.map((round) => [round.round, round]))
   return (
     <section aria-labelledby="timeline-title" className="flex flex-col gap-2.5">
       {/* 手机上图例放到全部格子下面 */}
-      <div className="contents flex-wrap items-baseline justify-between gap-x-3 gap-y-1 md:flex">
+      <div className={cn('flex-wrap items-center justify-between gap-x-3 gap-y-1 md:flex', compact ? 'flex' : 'contents')}>
         <h2 id="timeline-title" className="leading-none">
           <SectionLabel>{t('timeline.title')}</SectionLabel>
         </h2>
-        <span className="text-aux wrap-anywhere text-text-3 max-md:order-last">{t('timeline.legend', { name: focusName })}</span>
+        {compact && (
+          <Button
+            variant="secondary"
+            aria-expanded={expanded}
+            aria-controls="timeline-rounds"
+            onClick={() => setExpanded(!expanded)}
+          >
+            {t(expanded ? 'timeline.collapse' : 'timeline.expand')}
+          </Button>
+        )}
+        {visible && (
+          <span className="text-aux wrap-anywhere text-text-3 max-md:order-last">
+            {t('timeline.legend', { name: focusName })}
+          </span>
+        )}
       </div>
-      <div className="flex flex-wrap gap-4">
+      <div id="timeline-rounds" className={visible ? 'flex flex-wrap gap-4' : 'hidden'}>
         {report.sections.map((section) => (
           <TimelineSection key={section.rounds[0]} section={section} rounds={rounds} {...context} />
         ))}
@@ -57,8 +78,8 @@ function TimelineSection({ section, rounds, focus, focusName, openRound }: Timel
               onClick={(event) => openRound(number, event.currentTarget)}
               className={cn(
                 'flex h-8.5 w-11 cursor-pointer items-center justify-center border font-mono text-label hover:border-text',
-                won ? `${SIDE_FILL[side]} text-on-accent` : 'border-border-strong text-text-2',
-                round.pistol && 'border-t-[3px] border-t-accent hover:border-t-accent',
+                won ? `${SIDE_FILL[side]} text-bg` : 'border-border-strong text-text-2',
+                round.pistol && 'border-t-[3px] border-t-brand hover:border-t-brand',
               )}
             >
               {roundTag(number)}
