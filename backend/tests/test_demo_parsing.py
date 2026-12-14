@@ -26,7 +26,7 @@ SCHEMA = {
     "rounds": {
         "round_num": pl.Int32, "start_tick": pl.Int32, "freeze_end_tick": pl.Int32, "end_tick": pl.Int32,
         "winner": pl.String, "win_reason": pl.String, "bomb_site": pl.String, "plant_tick": pl.Int32,
-        "score_a": pl.Int32, "score_b": pl.Int32,
+        "planter_steam_id": pl.String, "plant_estimated": pl.Boolean, "score_a": pl.Int32, "score_b": pl.Int32,
     },
     "team_rounds": {
         "round_num": pl.Int32, "team": pl.String, "side": pl.String, "player_count": pl.Int32,
@@ -34,7 +34,12 @@ SCHEMA = {
     },
     "kills": {
         "tick": pl.Int32, "round_num": pl.Int32, "attacker_steam_id": pl.String, "victim_steam_id": pl.String,
-        "weapon": pl.String, "headshot": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String, "is_first_kill": pl.Boolean,
+        "weapon": pl.String, "headshot": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String,
+        "victim_x": pl.Float32, "victim_y": pl.Float32, "victim_z": pl.Float32, "is_first_kill": pl.Boolean,
+    },
+    "equipment": {
+        "round_num": pl.Int32, "steam_id": pl.String, "tick": pl.Int32, "status": pl.String,
+        "primary_weapon": pl.String, "sniper": pl.Boolean,
     },
     "grenades": {
         "round_num": pl.Int32, "thrower_steam_id": pl.String, "type": pl.String, "throw_tick": pl.Int32,
@@ -104,7 +109,8 @@ def test_files_follow_the_schema(matches):
             assert dict(tables[table].schema) == schema, (name, table)
         meta = tables["meta"]
         # A8：meta.json 只写数据库文档列出的内容
-        assert set(meta) == {"map", "parser", "sample_rate_hz", "tick_rate", "teams", "players"}, name
+        assert set(meta) == {"map", "map_version", "parser", "sample_rate_hz", "tick_rate", "teams", "players"}, name
+        assert "build_num" in meta["map_version"], name
         assert meta["map"].startswith("de_") and meta["parser"].startswith("awpy ") and meta["sample_rate_hz"] == 8
         assert meta["tick_rate"] > 0
         assert [t["team"] for t in meta["teams"]] == ["A", "B"]
@@ -143,6 +149,23 @@ def test_values_follow_the_schema(matches):
         assert all(team[sid] == t_team[rn] for rn, sid in carriers.select("round_num", "steam_id").unique().iter_rows()), name
         # A8：道具落点区域全部留空
         assert t["grenades"].height > 0 and t["grenades"]["land_area"].null_count() == t["grenades"].height, name
+
+
+def test_both_teams_have_exact_ten_second_equipment(matches):
+    for name, t in matches.items():
+        gear = t["equipment"]
+        rounds = t["rounds"]
+        lineup = t["positions"].filter(pl.col("seconds") == 0).select("round_num", "steam_id")
+        assert gear.height == lineup.height == t["team_rounds"]["player_count"].sum(), name
+        assert gear.select("round_num", "steam_id").sort("round_num", "steam_id").equals(lineup.sort("round_num", "steam_id")), name
+        assert gear.unique(["round_num", "steam_id"]).height == gear.height
+        observed = gear.join(rounds, on="round_num")
+        assert (observed["tick"] - observed["freeze_end_tick"] == round(t["meta"]["tick_rate"] * 10)).all()
+        assert set(gear["status"]) <= {"dead", "recorded", "ended", "missing"}
+        assert (gear["sniper"].is_not_null() == (gear["status"] == "recorded")).all()
+        assert observed.filter(pl.col("status") == "recorded", pl.col("tick") > pl.col("end_tick")).is_empty()
+        assert rounds.filter(pl.col("plant_tick").is_null(), pl.col("planter_steam_id").is_not_null()).is_empty()
+        assert t["kills"].select("victim_x", "victim_y", "victim_z").drop_nulls().height > 0
 
 
 # ---- A2、A3 ----
