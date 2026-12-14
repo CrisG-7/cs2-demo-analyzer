@@ -12,6 +12,15 @@ export function clock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
+// 保留事件与取样时刻的差异。先换算为毫秒，避免边界显示成整秒而和节奏分类矛盾。
+export function exactClock(seconds: number): string {
+  const ms = Math.round(Math.max(0, seconds) * 1000)
+  const mm = String(Math.floor(ms / 60000)).padStart(2, '0')
+  const ss = String(Math.floor(ms / 1000) % 60).padStart(2, '0')
+  const decimal = String(ms % 1000).padStart(3, '0').replace(/0+$/, '')
+  return `${mm}:${ss}${decimal ? '.' + decimal : ''}`
+}
+
 // de_dust2 → DUST2
 export const mapTitle = (map: string) => map.replace(/^de_/, '').toUpperCase()
 

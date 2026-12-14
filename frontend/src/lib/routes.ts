@@ -8,6 +8,12 @@ export const analysisProgress = (id: string, team: Team) => `/matches/${id}/${te
 export const report = (id: string, team: Team) => `/matches/${id}/${team.toLowerCase()}`
 export const economy = (id: string, team: Team) => `${report(id, team)}/economy`
 
+export const positions = (id: string, team: Team) => `${report(id, team)}/positions`
+export const players = (id: string, team: Team) => `${report(id, team)}/players`
+
+export const reportTabs = { overview: report, economy, positions, players }
+export type ReportTab = keyof typeof reportTabs
+
 export function teamFromPath(value: string | undefined): Team | null {
   return value === 'a' ? 'A' : value === 'b' ? 'B' : null
 }

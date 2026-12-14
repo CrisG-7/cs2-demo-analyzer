@@ -11,11 +11,12 @@ import { clock, money, roundTag } from '@/lib/format'
 import { useApi } from '@/lib/useApi'
 import { cn } from '@/lib/utils'
 
-import type { ReportContext } from './ReportPage'
+import type { EvidenceSource, ReportContext } from './ReportPage'
+import { RoundEvidence } from './RoundEvidence'
 
-type RoundDialogProps = ReportContext & { round: number; opener: HTMLElement; onClose: () => void }
+type RoundDialogProps = ReportContext & { source?: EvidenceSource; round: number; opener: HTMLElement; onClose: () => void }
 
-export function RoundDialog({ round, opener, onClose, ...context }: RoundDialogProps) {
+export function RoundDialog({ round, opener, source, onClose, ...context }: RoundDialogProps) {
   const { t } = useTranslation()
   const { report, focus, focusName, opponentName } = context
   const { data: detail, error, retry } = useApi<RoundDetail>(`/api/matches/${report.id}/rounds/${round}`)
@@ -25,14 +26,15 @@ export function RoundDialog({ round, opener, onClose, ...context }: RoundDialogP
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        className="report-theme max-h-[calc(100dvh-32px)] overflow-auto md:max-h-[calc(100dvh-112px)]"
         aria-describedby={undefined}
         onCloseAutoFocus={(event) => {
           // Safari 里点按钮不会让它获得焦点，所以自己记着从哪里打开的
           event.preventDefault()
-          opener.focus()
+          opener.focus({ preventScroll: true })
         }}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-panel px-5 py-4">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <DialogTitle className="font-display text-summary leading-none font-semibold">{roundTag(round)}</DialogTitle>
             <span className="wrap-anywhere text-text-2">
@@ -48,6 +50,7 @@ export function RoundDialog({ round, opener, onClose, ...context }: RoundDialogP
             </svg>
           </DialogClose>
         </div>
+        {source && <RoundEvidence round={round} source={source} />}
         {detail ? (
           <Detail detail={detail} {...context} />
         ) : (
@@ -133,7 +136,7 @@ function TeamBuy({ name, team }: { name: string; team: RoundDetail['teams']['A']
   )
 }
 
-const PLAYER_CLASS = 'truncate font-display text-point font-semibold uppercase'
+const PLAYER_CLASS = 'min-w-0 wrap-anywhere font-display text-point font-semibold uppercase'
 const SIDE_TEXT = { CT: 'text-side-ct', T: 'text-side-t' }
 
 // 手机上放不下一行，武器换到第二行。

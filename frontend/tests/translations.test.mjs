@@ -4,8 +4,8 @@ import { globSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 
 function load(locale) {
-  const file = new URL(`../src/i18n/${locale}.json`, import.meta.url)
-  return flatten(JSON.parse(readFileSync(file, 'utf8')))
+  const read = (name) => JSON.parse(readFileSync(new URL(`../src/i18n/${name}.json`, import.meta.url), 'utf8'))
+  return flatten({ ...read(locale), map: read(`map.${locale}`) })
 }
 
 function flatten(node, prefix = '') {
