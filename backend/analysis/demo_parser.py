@@ -1,7 +1,7 @@
 """解析一场 CS2 demo，写出比赛明细（SPEC-002 命令 1）。
 
 输出按 SPEC-002 和 SPEC-004 的比赛明细：
-rounds、team_rounds、kills、grenades、positions、equipment 六个 Parquet 文件和 meta.json。
+rounds、team_rounds、kills、grenades、positions、equipment、utility 七个 Parquet 文件和 meta.json。
 
 约定：
 - 队伍用 A / B：第一回合打 CT 的一方是 A，整场不变。
@@ -24,6 +24,7 @@ from typing import Any
 import polars as pl
 
 from analysis import rules
+from analysis.utility import active_throws
 
 DEMO_MAGIC = b"PBDEMS2\x00"
 SAMPLE_RATE_HZ = 8
@@ -40,7 +41,7 @@ CT = "CT"
 T = "T"
 _SIDE = {"counter-terrorist": CT, "terrorist": T}
 
-PARQUET_FILES = ("rounds", "team_rounds", "kills", "grenades", "positions", "equipment")
+PARQUET_FILES = ("rounds", "team_rounds", "kills", "grenades", "positions", "equipment", "utility")
 NO_BOMBSITE_NOTE = "这张地图的 demo 里没有包点地点名（BombsiteA、BombsiteB），T 方进点只按下包时间判断"
 # m_nWhichBombZone：0 不在包点范围里，1 是 A 点，2 是 B 点（用下包完成时下包人所在的包点核对过）
 BOMB_ZONE_SITE = {1: "A", 2: "B"}
@@ -350,7 +351,7 @@ def _int_convar(convars: dict[str, str], name: str, default: int) -> int:
 
 
 def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any], ParseResult]:
-    """解析 demo，返回 (六张表, meta, 摘要)。不写文件。"""
+    """解析 demo，返回 (七张表, meta, 摘要)。不写文件。"""
     demo = open_demo(demo_path)
     header = _load(demo, "header")
     map_name = header.get("map_name") or ""
@@ -692,6 +693,11 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             }
         )
 
+    # 主动事件和真实轨迹分开存放，换队和重开报告无需读取原文件。
+    events = _load(demo, "events")
+    raw = with_round(events["weapon_fire"], "tick") if "weapon_fire" in events.names else None
+    utility = active_throws(rounds_df, freeze_rows, with_round(_load(demo, "shots"), "tick"), raw)
+
     # ---- 名单和队名 ----
     names: dict[str, str] = {}
     for sid, name in snaps.sort("tick").select("steam_id", "name").iter_rows():
@@ -736,6 +742,7 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         "grenades": grenades_df,
         "positions": positions_df,
         "equipment": equipment,
+        "utility": utility,
     }
     result = ParseResult(
         out_dir=Path(),
