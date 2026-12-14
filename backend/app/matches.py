@@ -12,6 +12,7 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel
 from sqlalchemy import Connection, Row, text
 
+from analysis.advanced import build_advanced
 from analysis.report import round_detail, up_to_date
 from app.errors import AppError
 from db.engine import data_dir, transaction
@@ -224,7 +225,7 @@ def progress_steps(match: Row, teams: dict[str, Row], analysis: Row | None, job:
 
 @router.get("/{public_id}/analyses/{team}/report")
 def report(public_id: str, team: Literal["A", "B"]) -> dict[str, Any]:
-    """后台算好的概览和经济。以前的版本算的报告，经济部分在这里重算。"""
+    """读取概览、经济、选手及地图。旧版报告首次读取时从本场明细补算。"""
     with transaction() as connection:
         match = find_match(connection, public_id)
         teams = find_teams(connection, match.id)
@@ -235,7 +236,20 @@ def report(public_id: str, team: Literal["A", "B"]) -> dict[str, Any]:
     for key, row in teams.items():
         summary["teams"][key]["score"] = row.final_score
     overview = json.loads(match.overview_json)
-    return {**summary, "focus": team, **overview, **up_to_date(json.loads(analysis.report_json), overview, team)}
+    base = up_to_date(json.loads(analysis.report_json), overview, team)
+    if "players" in base and analysis.advanced_json:
+        advanced = json.loads(analysis.advanced_json)
+    else:
+        # 0.3.0 已清理原文件，直接从该场明细恢复；不占用写锁做计算。
+        base["players"], advanced = build_advanced(data_dir() / match.parquet_dir, team)
+        with transaction(write=True) as connection:
+            connection.execute(
+                text("""UPDATE analyses SET report_json=:base, advanced_json=:advanced
+                        WHERE id=:id AND status='ready' AND report_json=:previous"""),
+                {"id": analysis.id, "previous": analysis.report_json,
+                 "base": json.dumps(base, ensure_ascii=False), "advanced": json.dumps(advanced, ensure_ascii=False)},
+            )
+    return {**summary, "focus": team, **overview, **base, "advanced": advanced}
 
 
 @router.get("/{public_id}/rounds/{round_num}")
