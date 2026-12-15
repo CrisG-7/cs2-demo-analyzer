@@ -2,14 +2,13 @@ import { useTranslation } from 'react-i18next'
 
 import { Card } from '@/components/ui/card'
 import type { Radar } from '@/lib/advanced'
-import { exactClock } from '@/lib/format'
 import { useReport } from '../ReportPage'
 import { RoundButton } from '../RoundButton'
 import { Distribution, useSelection } from './Distribution'
 import { MapPanel, useMap } from './MapPanel'
 import { type Group, type MapRound, destination, routeGroups } from './model'
 import { type Pin, Pins } from './Pins'
-import { Coverage, PanelHeading, Ratio, useLabel, useRouteName } from './shared'
+import { Coverage, EntryTime, PanelHeading, Ratio, useLabel, useRouteName } from './shared'
 
 type Route = Radar['routes'][number] & Group
 type RouteProps = { routes: Route[]; selected?: string; pick: (group: Group) => void; floor?: string }
@@ -134,8 +133,8 @@ export function AttackRoutes({ rows }: { rows: MapRound[] }) {
           }))}
           name={(group) => name(group.rows[0].entry)} choose={choose} note={t('map.entryNote')}
           details={({ entry }) => entry.seconds === null ? <strong>{name(entry)}</strong> : (
-            <span className="grid gap-1">
-              <strong className="font-mono">{exactClock(entry.seconds)}</strong>
+            <span className="grid min-w-0 gap-1">
+              <strong className="min-w-0"><EntryTime entry={entry} /></strong>
               <span className="map-note">{t(`map.${entry.pace}`)}</span>
             </span>
           )}

@@ -285,6 +285,7 @@
     "kills": "[ Kill feed ]",
     "empty": "No eliminations this round",
     "missing": "Kill records unavailable",
+    "partial": "Some kill records are incomplete",
     "suicide": "Suicide / fall",
     "c4": "C4",
     "headshot": "Headshot",

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { Entry } from '@/lib/advanced'
 import { useReport } from '../ReportPage'
+import { entryLabels } from '../timing'
 import { percent } from './model'
 
 export function useLabel() {
@@ -20,6 +21,17 @@ export function useRouteName() {
     const route = entry.route ? label(entry.route) : t('map.unknownRoute')
     return short ? route : route + ' → ' + t(`map.site${entry.site}`)
   }
+}
+
+export function EntryTime({ entry, stacked = false }: { entry: Entry; stacked?: boolean }) {
+  const { t } = useTranslation()
+  const { time, marker } = entryLabels(entry, t)
+  return (
+    <span className={stacked ? 'inline-flex flex-col items-end' : 'inline-flex max-w-full flex-wrap items-baseline gap-x-1.5'}>
+      <span className="font-mono whitespace-nowrap">{time}</span>
+      {marker && <span className="font-sans text-label font-semibold"> {marker}</span>}
+    </span>
+  )
 }
 
 export function PanelHeading({ title, children }: { title: string; children?: ReactNode }) {

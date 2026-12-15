@@ -9,7 +9,7 @@ import { useReport } from '../ReportPage'
 import { MapPanel, revealPanel, useMap } from './MapPanel'
 import { type MapRound, attackGroups, comparePositions, formations } from './model'
 import { type Pin, Pins } from './Pins'
-import { Coverage, PanelHeading, Ratio, useLabel, useRouteName } from './shared'
+import { Coverage, EntryTime, PanelHeading, Ratio, useLabel, useRouteName } from './shared'
 
 const statusLabel = {
   ended: 'map.ended', missing: 'map.unplaced', incomplete: 'map.unplaced',
@@ -26,7 +26,7 @@ function Evidence({ row: { entry, push } }: { row: MapRound }) {
     <div className="map-section flex flex-wrap gap-x-4 gap-y-2 text-aux text-text-2">
       <span><b className="text-side-ct">CT</b>　{events.join(' / ') || t('map.noPush')}</span>
       <span><b className="text-side-t">T</b>　{routeName(entry)}
-        {entry.seconds !== null && ' · ' + exactClock(entry.seconds) + ' · ' + t(`map.${entry.pace}`)}
+        {entry.seconds !== null && <> · <EntryTime entry={entry} /> · {t(`map.${entry.pace}`)}</>}
       </span>
     </div>
   )
@@ -159,7 +159,7 @@ function AttackList({ rows, groups, current, choose }: Selection & { groups: Ret
                 onClick={() => choose(r)} className="map-chip">
                 <span>{roundTag(r.round)}</span>
                 <span className="min-w-0 font-sans">{r.entry.seconds !== null && routeName(r.entry, true)}</span>
-                <span>{r.entry.seconds === null ? '—' : exactClock(r.entry.seconds)}</span>
+                <EntryTime entry={r.entry} stacked />
               </button>
             ))}
           </div>
@@ -207,6 +207,7 @@ export function Setups({ rows }: { rows: MapRound[] }) {
                 onClick={() => changeTime(true)}>{t('map.entry')}</Button>
             </div>
           )}
+          {atEntry && <span className="text-aux"><EntryTime entry={entry} /></span>}
         </div>
         <Button variant="primary" className="map-action gap-2" onClick={(e) =>
           openRound(round, e.currentTarget, defense ? 'ct' : atEntry ? 'entry' : 't20')}>

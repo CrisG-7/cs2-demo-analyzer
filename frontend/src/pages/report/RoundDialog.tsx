@@ -15,6 +15,7 @@ import { KillFeed } from './KillFeed'
 import type { EvidenceSource, ReportContext } from './ReportPage'
 import { outcome } from './results'
 import { RoundEvidence } from './RoundEvidence'
+import { plantLabels } from './timing'
 
 type RoundDialogProps = ReportContext & { source?: EvidenceSource; round: number; opener: HTMLElement; onClose: () => void }
 
@@ -122,17 +123,14 @@ function Teams({ detail, focus, focusName, opponent, opponentName, economic }: D
 
 function Plant({ detail }: { detail: RoundDetail }) {
   const { t } = useTranslation()
-  const { plant_recorded, plant_seconds, plant_estimated, bomb_site } = detail
-  const planted = bomb_site || plant_seconds != null
+  const { site, time, marker } = plantLabels(detail, t)
   return (
     <div className="flex flex-wrap justify-between gap-1 text-aux">
-      <span>
-        {t('round.site')} · {bomb_site ?? t(plant_recorded && !planted ? 'round.noPlant' : 'map.missing')}
-      </span>
-      {planted && (
+      <span>{t('round.site')} · {site}</span>
+      {time !== null && (
         <span>
-          {t('round.plantTime')} · <span className="font-mono">{plant_seconds == null ? t('map.missing') : eventClock(plant_seconds)}</span>
-          {plant_estimated && ` · ${t('round.estimated')}`}
+          {t('round.plantTime')} · <span className="font-mono">{time}</span>
+          {marker && ` · ${marker}`}
         </span>
       )}
     </div>

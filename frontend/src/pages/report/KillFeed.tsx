@@ -25,13 +25,16 @@ export function KillFeed({ detail }: { detail: RoundDetail }) {
   return (
     <section>
       <h3 className="border-b border-border-strong pb-1"><SectionLabel>{t('round.kills')}</SectionLabel></h3>
-      {detail.kills.length ? (
+      {detail.kills.length > 0 && (
         <ol className="divide-y divide-border">
           {/* 接口已按原始 tick 和事件序号排列，不能按四舍五入后的时间重新排序。 */}
           {detail.kills.map((event) => <Kill key={event.seq} event={event} />)}
         </ol>
-      ) : (
-        <p className="py-2 text-aux text-text-2">{t(detail.kills_recorded ? 'round.empty' : 'round.missing')}</p>
+      )}
+      {(detail.kills_incomplete || detail.kills.length === 0) && (
+        <p className="py-2 text-aux text-text-2">
+          {t(detail.kills_incomplete ? 'round.partial' : detail.kills_recorded ? 'round.empty' : 'round.missing')}
+        </p>
       )}
     </section>
   )

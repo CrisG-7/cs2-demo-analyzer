@@ -51,6 +51,7 @@ export type Push = {
 export type Entry = {
   approaches?: { id: string; route: string; area: string | null; seconds: number; xyz: [number, number, number] | null }[]
   reason: 'carrier' | 'plant' | 'group' | 'no_entry' | 'missing'
+  estimated?: boolean
   seconds: number | null
   site: Team | null // site A/B
   pace: 'fast' | 'normal' | 'slow' | 'no_entry' | 'missing'
@@ -64,7 +65,7 @@ export type Evidence = {
   setup: Record<Side, Snapshot>
   push: Push
   entry: Entry
-  opening: { killer: string; victim: string } | null
+  opening: { killer: string | null; victim: string | null } | null
   players: Record<string, {
     equipment: 'sniper' | 'other' | 'missing' | 'dead' | 'ended'
     utility: Record<Utility, number | null> | null

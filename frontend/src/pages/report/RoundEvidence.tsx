@@ -6,8 +6,9 @@ import type { Side } from '@/lib/api'
 import { exactClock } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import { useLabel, useRouteName } from './positions/shared'
+import { EntryTime, useLabel, useRouteName } from './positions/shared'
 import { useReport } from './ReportPage'
+import { entryInRound } from './timing'
 
 // 不论从哪种观察时刻打开，都读取所选回合双方第 20 秒的整组位置。
 export function RoundEvidence({ round }: { round: number }) {
@@ -18,7 +19,8 @@ export function RoundEvidence({ round }: { round: number }) {
   const route = useRouteName()
   const data = evidence[round]
   if (!data) return <p>{t('map.missing')}</p>
-  const { setup, entry, push, end } = data
+  const { setup, push, end } = data
+  const entry = entryInRound(data)
   return (
     <section>
       <h3 className="border-b border-border-strong pb-1">
@@ -45,7 +47,7 @@ export function RoundEvidence({ round }: { round: number }) {
           {route(entry)}
           {entry.seconds !== null && (
             <>
-              {' · '}<span className="font-mono">{exactClock(entry.seconds)}</span>
+              {' · '}<EntryTime entry={entry} />
               {' · '}{t(`map.${entry.pace}`)}
             </>
           )}

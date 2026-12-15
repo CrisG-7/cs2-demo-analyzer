@@ -113,6 +113,8 @@ export type RoundDetail = {
   win_reason: WinReason
   score: Teams<number>
   kills_recorded: boolean
+  kills_incomplete?: boolean
+  planted?: boolean
   plant_recorded: boolean
   plant_estimated: boolean | null
   end_seconds: number | null
@@ -125,7 +127,7 @@ export type RoundDetail = {
     seconds: number
     cause: 'kill' | 'suicide' | 'c4'
     attacker: Player | null
-    victim: Player
+    victim: Player | null
     weapon: string | null
     weapon_key: string | null
     headshot: boolean | null

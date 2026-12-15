@@ -1,5 +1,6 @@
 import type { Entry, Evidence, PushEvent } from '@/lib/advanced'
 import type { Report, RoundSummary, Side, Team } from '@/lib/api'
+import { entryInRound } from '../timing.ts'
 
 export type MapRound = Evidence & Pick<RoundSummary, 'winner' | 'win_reason'>
 export type Filter = { side: Side; buy: 'all' | 'eco' | 'force' | 'full'; pace: boolean }
@@ -12,8 +13,10 @@ export function sample(report: Report, opponent: Team, { side, buy }: Filter) {
   const rows = onSide.filter((r) => {
     const other = r.teams[opponent].buy
     return buy === 'all' || (!r.pistol && (other === buy || (buy === 'force' && other === 'half')))
-  }).map((r) => ({ ...report.advanced.evidence[r.round], round: r.round, winner: r.winner, win_reason: r.win_reason }))
-    .sort((a, b) => a.round - b.round)
+  }).map(({ round, winner, win_reason }) => {
+    const evidence = report.advanced.evidence[round]
+    return { ...evidence, entry: entryInRound(evidence), round, winner, win_reason }
+  }).sort((a, b) => a.round - b.round)
   return { rows, hasSide: onSide.length > 0 }
 }
 
