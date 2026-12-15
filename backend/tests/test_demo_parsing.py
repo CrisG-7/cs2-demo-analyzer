@@ -34,7 +34,8 @@ SCHEMA = {
     },
     "kills": {
         "tick": pl.Int32, "round_num": pl.Int32, "attacker_steam_id": pl.String, "victim_steam_id": pl.String,
-        "weapon": pl.String, "seq": pl.UInt32, "assister_steam_id": pl.String, "assist_recorded": pl.Boolean,
+        "weapon": pl.String, "seq": pl.UInt32, "source_order": pl.UInt32,
+        "assister_steam_id": pl.String, "assist_recorded": pl.Boolean,
         "headshot": pl.Boolean, "thrusmoke": pl.Boolean, "airborne": pl.Boolean, "attackerblind": pl.Boolean,
         "noscope": pl.Boolean, "penetrated": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String,
         "victim_x": pl.Float32, "victim_y": pl.Float32, "victim_z": pl.Float32, "is_first_kill": pl.Boolean,
@@ -466,6 +467,7 @@ def test_death_events_include_their_own_verified_status(matches):
     for name, tables in matches.items():
         kills = tables["kills"]
         assert tables["meta"]["kill_fields"] == dict.fromkeys((*FLAGS, "assists"), True), name
+        assert kills["source_order"].equals(kills["seq"]), name
         assert kills["seq"].n_unique() == kills.height and kills["assist_recorded"].all(), name
         assert all(kills[k].null_count() == 0 for k in FLAGS), name
         assert kills.select("tick", "seq").equals(kills.select("tick", "seq").sort("tick", "seq")), name

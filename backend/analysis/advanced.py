@@ -6,7 +6,7 @@ from pathlib import Path
 
 import polars as pl
 
-from analysis.death_events import group_deaths, read_deaths, round_events
+from analysis.death_events import group_deaths, precedes, read_deaths, round_events
 from analysis.observations import Observation
 from analysis.places import labels
 from analysis.radar import MAPS
@@ -78,45 +78,27 @@ def frequent_places(sid, habit, evidence):
 
 
 def opening_pair(enemies, uncertain, missing):
-    """先确定第一笔对敌事件，再单独核对双方。不可排序的记录不能让下一笔递补。"""
-    if not uncertain and all(e["tick"] is not None for e in enemies):
-        if not enemies:
-            return None
-        return {"killer": enemies[0]["attacker_steam_id"], "victim": enemies[0]["victim_steam_id"]}
-
+    """只在仍可能最先发生的对敌事件中，分别核实两侧身份。"""
     known = [(e, {e["attacker_steam_id"]}, {e["victim_steam_id"]}) for e in enemies]
-    flagged = [item for item in known + uncertain if item[0].get("is_first_kill") and item[0]["round_num"] is not None]
-    if len(flagged) == 1:
-        event, attackers, victims = flagged[0]
-        killer, victim = event["attacker_steam_id"], event["victim_steam_id"]
-        if killer is None:
-            missing["kills"].update(attackers)
-        if victim is None:
-            missing["deaths"].update(victims)
-        return {"killer": killer, "victim": victim}
-
-    # 有可靠原始序号时可比较缺时间的事件；否则只有已知时刻能排除晚于首笔的记录。
-    events = [e for e, _, _ in known + uncertain]
-    use_seq = any(e["tick"] is None for e in events) and all(e["original_seq"] for e in events)
-
-    def order(event):
-        if use_seq:
-            return (event["seq"],)
-        if event["tick"] is not None:
-            return event["tick"], event["seq"]
+    candidates = [item for item in known + uncertain if not any(precedes(e, item[0]) for e in enemies)]
+    flagged = [item for item in candidates if item[0].get("is_first_kill")]
+    if flagged:
+        candidates = flagged
+    if not candidates:
         return None
 
-    ordered = [order(e) for e in enemies if order(e) is not None]
-    first = min(ordered, default=None)
-    candidates = [(e, a, v) for e, a, v in known + uncertain
-                  if first is None or order(e) is None or order(e) <= first]
-    if len(candidates) == 1 and candidates[0][0] in enemies:
-        event = candidates[0][0]
-        return {"killer": event["attacker_steam_id"], "victim": event["victim_steam_id"]}
-    for _, attackers, victims in candidates:
-        missing["kills"].update(attackers)
-        missing["deaths"].update(victims)
-    return None
+    def unique(field, index, metric):
+        ids = {item[0][field] for item in candidates}
+        # 对敌关系本身也未确认时，不能凭仅剩的一名候选人补上局号。
+        if (enemies or flagged) and len(ids) == 1 and None not in ids:
+            return ids.pop()
+        for item in candidates:
+            missing[metric].update(item[index])
+        return None
+
+    killer = unique("attacker_steam_id", 1, "kills")
+    victim = unique("victim_steam_id", 2, "deaths")
+    return {"killer": killer, "victim": victim} if killer or victim else None
 
 
 def mark_incomplete(event, members, teams, victims, missing):
@@ -278,7 +260,7 @@ def build_advanced(match_dir, focus):
         sides = teams[rn].to_dicts()
         if any(t["team"] == focus and t["side"] == "CT" for t in sides):
             ct.add(rn)
-        events = list(round_events(row, kills[rn]))
+        events = list(round_events(row, kills[rn], meta))
         observation = Observation(
             meta, radar, row, sides,
             positions[rn].iter_rows(named=True) if rn in positions else (),

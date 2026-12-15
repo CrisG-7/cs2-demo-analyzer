@@ -26,7 +26,7 @@ BUY_ORDER = (rules.FULL, rules.HALF, rules.FORCE, rules.ECO, rules.PISTOL)
 LOW_BUYS = frozenset({rules.ECO, rules.HALF, rules.FORCE})
 
 # 基础报告或进阶数据结构、标定变了就加 1。存下来的旧报告打开时按新的重算。
-REPORT_VERSION = 8
+REPORT_VERSION = 9
 
 
 def player_names(roster):
@@ -248,7 +248,7 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
     incomplete = False
     fields = meta.get("kill_fields", {})
     kills = []
-    for k in round_events(r, events):
+    for k in round_events(r, events, meta):
         if k["round_num"] is None or k["tick"] is None:
             incomplete = True
             continue
@@ -258,6 +258,7 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
         raw = k.get("weapon") if cause == "kill" else None
         kills.append({
             "seq": k["seq"],
+            **({"order_unknown": True} if k.get("order_unknown") else {}),
             "seconds": seconds(k["tick"]),
             "cause": cause,
             "attacker": player(k["attacker_steam_id"]) if cause == "kill" else None,
