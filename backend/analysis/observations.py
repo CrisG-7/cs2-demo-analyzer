@@ -43,13 +43,30 @@ class Observation:
             self.total[side] = team["player_count"]
         self.deaths = {}
         # 仅截止到结束时刻的阵亡能影响站位。全场首杀由有效事件流统一计算。
-        for event in kills:
+        for event in kills or ():
             if self.start <= event["tick"] <= self.end:
                 self.deaths.setdefault(event["victim_steam_id"], event)
         self.utility = round_utility(
             (sid for team in self.members.values() for sid in team),
             self.start, self.end, self.deaths, grenades, throws,
+            last_alive=self.last_alive() if kills is None else None,
         )
+
+    def last_alive(self):
+        """本局缺阵亡表时，只用本人独立的存活记录核对轨迹。"""
+        latest = {}
+        for tick in self.ticks:
+            for sid, pos in self.frames[tick].items():
+                if pos["is_alive"]:
+                    latest[sid] = tick
+        for sid, item in self.equipment.items():
+            tick = item["tick"]
+            if item["status"] == "recorded" and self.start <= tick <= self.end:
+                latest[sid] = max(latest.get(sid, self.start), tick)
+        planter, plant = self.round.get("planter_steam_id"), self.round.get("plant_tick")
+        if planter and plant is not None and self.start <= plant <= self.end and not self.round.get("plant_estimated"):
+            latest[planter] = max(latest.get(planter, self.start), plant)
+        return latest
 
     def seconds(self, tick):
         return (tick - self.start) / self.rate

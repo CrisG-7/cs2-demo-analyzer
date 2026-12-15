@@ -186,7 +186,7 @@ def build_advanced(match_dir, focus):
         observation = Observation(
             meta, radar, row, sides,
             positions[rn].iter_rows(named=True) if rn in positions else (),
-            events,
+            events if deaths is not None else None,
             grenades[rn].to_dicts() if rn in grenades else no_tracks,
             equipment[rn].to_dicts() if rn in equipment else (),
             throws[rn].iter_rows(named=True) if rn in throws else (),
