@@ -124,6 +124,7 @@ export type RoundDetail = {
   // attacker 和 weapon 只有 cause 是 kill 时才有
   kills: {
     seq: number
+    order_unknown?: boolean // 同刻先后无法确认时，仅该组首行标记
     seconds: number
     cause: 'kill' | 'suicide' | 'c4'
     attacker: Player | null

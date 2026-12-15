@@ -286,6 +286,7 @@
     "empty": "No eliminations this round",
     "missing": "Kill records unavailable",
     "partial": "Some kill records are incomplete",
+    "orderUnknown": "Order unknown for simultaneous events",
     "suicide": "Suicide / fall",
     "c4": "C4",
     "headshot": "Headshot",

@@ -27,7 +27,7 @@ export function KillFeed({ detail }: { detail: RoundDetail }) {
       <h3 className="border-b border-border-strong pb-1"><SectionLabel>{t('round.kills')}</SectionLabel></h3>
       {detail.kills.length > 0 && (
         <ol className="divide-y divide-border">
-          {/* 接口已按原始 tick 和事件序号排列，不能按四舍五入后的时间重新排序。 */}
+          {/* 同刻组和可核实的先后由接口确定，不按四舍五入后的时间重新分组或排序。 */}
           {detail.kills.map((event) => <Kill key={event.seq} event={event} />)}
         </ol>
       )}
@@ -49,6 +49,9 @@ function Kill({ event }: { event: Event }) {
   const special = cause === 'c4' ? 'round.c4' : cause === 'suicide' ? 'round.suicide' : 'map.missing'
   return (
     <li className="grid min-h-8 grid-cols-[58px_minmax(0,1fr)_60px_minmax(0,1fr)] items-center gap-1 py-1.5 wrap-anywhere sm:grid-cols-[74px_minmax(0,1fr)_92px_minmax(0,1fr)_74px]">
+      {event.order_unknown && (
+        <p role="note" className="col-span-full text-label text-text-2 sm:text-aux">{t('round.orderUnknown')}</p>
+      )}
       <span className="font-mono text-label-sm text-text-3 sm:text-label">{eventClock(event.seconds)}</span>
       {attacker ? (
         <span className={cn(playerClass, sideClass[attacker.side], 'text-right')} title={attacker.name}>
