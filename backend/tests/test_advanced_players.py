@@ -1,4 +1,4 @@
-"""SPEC-004 D01–D04、D06、D08 和选手卡并列。仅读取公开报告结果。"""
+"""SPEC-004 新版选手统计，含旧明细兼容、逐人逐局依据与并列。"""
 
 import json
 
@@ -113,7 +113,7 @@ def read(path, team="A"):
 
 @pytest.mark.parametrize("n", [4, 6, 7])
 def test_both_sides_keep_observed_rounds_separate_from_dead_ended_and_missing(tmp_path, n):
-    """D01、D08。两名队员并列，只有真实缺失暂停持狙排名。"""
+    """D01。旧装备记录保留，不替代对敌击杀数。"""
     game = sample(
         tmp_path, n, ends={6: 9}, kills=[(5, 8, B3, A1)] if n >= 5 else [],
         snipers={(1, A1), (2, A1), (1, A2), (4, A2), (3, B1), (4, B1)}, unrecorded={(7, A1)},
@@ -125,18 +125,18 @@ def test_both_sides_keep_observed_rounds_separate_from_dead_ended_and_missing(tm
     assert h["equipment_dead"] == ([5] if n >= 5 else [])
     assert h["equipment_ended"] == ([6] if n >= 6 else [])
     assert h["equipment_missing"] == ([7] if n == 7 else [])
-    assert {sid for sid, p in cards.items() if p["role"] == "sniper"} == (set() if n == 7 else {A1, A2})
+    assert all("role" not in c and c["sniper_kills"] == 0 for c in cards.values())
     assert [report["evidence"][rn]["players"][A1]["equipment"] for rn in range(1, n + 1)] == [
         "sniper", "sniper", "other", "other", "dead", "ended", "missing",
     ][:n]
     b, other = read(game, "B")
-    assert b[B1]["role"] == "sniper"
+    assert b[B1]["sniper_kills"] == 0
     assert other["habits"][B1]["sniper"] == [3, 4]
     assert b[B1]["observed"] == n - (n >= 6)
 
 
 def test_only_first_enemy_pair_counts_and_duplicate_names_remain_distinct(tmp_path):
-    """D02。无对敌击杀不记双方首战，持狙和首战同时第一时优先持狙。"""
+    """D02。无对敌击杀不记双方首战，误杀与局内自杀仍计阵亡。"""
     game = sample(tmp_path, 3, duplicate=True, snipers={(1, A1)}, kills=[
         (1, 11, A3, A3), (1, 12, A4, A5), (1, 13, A1, B1), (1, 14, B2, A2),
         (2, 11, A2, A2), (2, 12, B2, B3), (3, 13, B1, A2),
@@ -144,7 +144,9 @@ def test_only_first_enemy_pair_counts_and_duplicate_names_remain_distinct(tmp_pa
     cards, report = read(game)
     assert len(cards) == 5
     assert cards[A1]["name"] != cards[A2]["name"]
-    assert cards[A1]["role"] == "sniper" and cards[A2]["role"] == "opener"
+    assert (cards[A1]["k"], cards[A2]["d"]) == (1, 3)
+    assert cards[A3]["d"] == cards[A5]["d"] == 1
+    assert cards[A4]["k"] == 0
     assert report["habits"][A1]["kills"] == [1] and report["habits"][A2]["deaths"] == [3]
     assert sum(c["openers"] for c in cards.values()) == 2
     assert report["evidence"][1]["opening"] == {"killer": A1, "victim": B1}
@@ -165,7 +167,7 @@ def test_utility_deduplicates_rounds_but_preserves_throw_counts_and_ties(tmp_pat
     assert (cards[A1]["used"], cards[A1]["recorded"]) == (2, dict.fromkeys(("smoke", "flash", "fire", "he"), 3))
     assert report["evidence"][1]["players"][A1]["utility"]["flash"] == 2
     assert cards[A2]["utility"] == [] and cards[A2]["used"] == 0
-    assert all(c["role"] == "other" and c["sniper"] == c["openers"] == 0 for c in cards.values())
+    assert all("role" not in c and c["sniper_kills"] == c["openers"] == 0 for c in cards.values())
 
 
 def test_defensive_samples_and_setup_share_the_same_death(tmp_path):
@@ -199,7 +201,7 @@ def test_legacy_without_equipment_keeps_all_recoverable_evidence(tmp_path):
     """D06。旧明细缺失装备与精确坐标，不影响可恢复项。"""
     game = sample(tmp_path, 2, legacy=True, kills=[(1, 17, A1, B1)], throws=[(1, 50, A1, "he")])
     cards, report = read(game)
-    assert report["legacy"] and all(c["role"] != "sniper" and c["sniper"] is None for c in cards.values())
+    assert report["legacy"] and all(c["a"] is None and c["sniper"] is None for c in cards.values())
     assert report["habits"][A1]["equipment_missing"] == [1, 2]
     assert report["habits"][A1]["utility"]["he"] == [1] and cards[A1]["kills"] == 1
     assert cards[A1]["located"] == 2
@@ -211,7 +213,7 @@ def test_legacy_without_equipment_keeps_all_recoverable_evidence(tmp_path):
 
 def test_tied_openers_and_no_observable_equipment(tmp_path):
     cards, report = read(sample(tmp_path, 2, ends={1: 9, 2: 9}, kills=[(1, 5, A1, B1), (2, 6, B2, A2)]))
-    assert [p["id"] for p in cards.values() if p["role"] == "opener"] == [A1, A2]
+    assert [p["id"] for p in cards.values() if p["kills"] or p["deaths"]] == [A1, A2]
     assert all(p["observed"] == 0 and p["located"] == 0 for p in cards.values())
     assert report["habits"][A2]["equipment_ended"] == [1]
     assert report["habits"][A2]["equipment_dead"] == [2]
@@ -266,3 +268,87 @@ def test_unique_names_survive_existing_suffixes_across_views(tmp_path):
     assert read(tmp_path, "B")[1]["names"] == names
     assert round_detail(tmp_path, 2)["kills"][0]["victim"]["name"] == names[A1]
     assert round_detail(tmp_path, 3)["kills"][0]["attacker"]["name"] == names[A3]
+
+
+def test_event_identity_assists_and_missing_equipment(tmp_path):
+    """同刻独立事件按原始序号，重复明细只计一次，队友助攻与本人击杀分开。"""
+    from analysis.report import round_detail
+
+    sample(tmp_path, 2, legacy=True, duplicate=True, kills=[
+        (1, 9, A2, B2), (1, 9, A1, B1), (1, 10, A1, B3), (1, 11, A1, B4),
+        (1, 15, A1, B5), (2, 12, A2, B1), (2, 18, A4, A5),
+    ])
+    path = tmp_path / "kills.parquet"
+    table = pl.read_parquet(path).with_columns(
+        pl.Series("seq", [1, 0, 2, 3, 4, 5, 6]),
+        pl.Series("assister_steam_id", [A3, A3, A1, B1, "bad", None, A3]),
+        pl.Series("weapon", ["ak47", "weapon_awp", "awp_vip", "ssg08_txz02", "ak47", "deagle", "awp"]),
+    )
+    pl.concat([table, table.head(1)]).write_parquet(path)
+    cards, report = read(tmp_path)
+    assert (cards[A1]["k"], cards[A1]["sniper_kills"], cards[A1]["a"]) == (4, 3, 0)
+    assert cards[A3]["a"] == 2 and cards[A4]["k"] == cards[A4]["sniper_kills"] == 0
+    assert cards[A5]["d"] == 1 and cards[A2]["k"] == 2
+    assert report["habits"][A1]["kills"] == [1] and report["habits"][A2]["kills"] == [2]
+    assert [k["seq"] for k in round_detail(tmp_path, 1)["kills"]] == [0, 1, 2, 3, 4]
+    other, _ = read(tmp_path, "B")
+    assert other[B1]["a"] == 0 and other[B2]["d"] == 1
+    table.drop("assister_steam_id").write_parquet(path)
+    old, _ = read(tmp_path)
+    assert all(c["a"] is None for c in old.values())
+    assert old[A1]["sniper_kills"] == 3 and old[A1]["k"] == 4
+
+
+def test_missing_kills_and_known_zero_are_distinct(tmp_path):
+    sample(tmp_path, 1)
+    path = tmp_path / "kills.parquet"
+    pl.read_parquet(path).with_columns(pl.lit(None, dtype=pl.String).alias("assister_steam_id")).write_parquet(path)
+    known, _ = read(tmp_path)
+    path.unlink()
+    missing, _ = read(tmp_path)
+    for field in ("k", "d", "a", "kills", "deaths", "sniper_kills"):
+        assert known[A1][field] == 0 and missing[A1][field] is None
+
+
+def test_world_leave_and_normal_late_deaths_are_counted_like_details(tmp_path):
+    sample(tmp_path, 1, kills=[
+        (1, -1, A1, A1), (1, 5, A2, A2), (1, 14, B2, A3),
+        (1, 105, B1, A4), (1, 106, B3, B3),
+    ])
+    path = tmp_path / "kills.parquet"
+    pl.read_parquet(path).with_columns(pl.Series("weapon", [
+        "world", "world", "planted_c4", "awp", "world",
+    ])).write_parquet(path)
+    a, report = read(tmp_path)
+    b, _ = read(tmp_path, "B")
+    assert a[A1]["d"] == b[B3]["d"] == b[B2]["k"] == 0
+    assert a[A2]["d"] == a[A3]["d"] == a[A4]["d"] == b[B1]["k"] == b[B1]["sniper_kills"] == 1
+    assert report["evidence"][1]["opening"] == {"killer": B1, "victim": A4}
+
+
+def test_visits_are_per_actual_side_and_count_each_round_once(tmp_path, monkeypatch):
+    from analysis.observations import Observation
+
+    sample(tmp_path, 4, substitute=True)
+    team_path = tmp_path / "team_rounds.parquet"
+    pl.read_parquet(team_path).with_columns(
+        pl.when(pl.col("round_num") == 2).then(pl.col("side").replace({"CT": "T", "T": "CT"}))
+        .otherwise(pl.col("side")).alias("side"),
+    ).write_parquet(team_path)
+    actual = Observation.evidence
+
+    def with_visits(self):
+        row = actual(self)
+        for player in row["players"].values():
+            player["visits"] = {1: ["x", "x", "y"], 2: ["z"], 3: ["y", "z"], 4: ["x"]}[row["round"]]
+        return row
+
+    monkeypatch.setattr(Observation, "evidence", with_visits)
+    cards, report = read(tmp_path)
+    assert cards[A1]["visits"] == {
+        "CT": [{"place": "x", "rounds": [1, 4]}, {"place": "y", "rounds": [1, 3]}],
+        "T": [{"place": "z", "rounds": [2]}],
+    }
+    assert cards[A5]["visits"]["T"] == []
+    assert cards[SUB]["visits"]["T"] == [{"place": "z", "rounds": [2]}]
+    assert all("visits" not in p for row in report["evidence"].values() for p in row["players"].values())

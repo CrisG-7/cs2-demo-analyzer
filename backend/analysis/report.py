@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
 import polars as pl
 
 from analysis import rules
-from analysis.weapons import weapon_name
+from analysis.death_events import FLAGS, read_deaths, round_events
+from analysis.weapons import weapon_key, weapon_name
 
 # 报告里购买类型的排列顺序
 BUY_ORDER = (rules.FULL, rules.HALF, rules.FORCE, rules.ECO, rules.PISTOL)
@@ -23,11 +25,7 @@ BUY_ORDER = (rules.FULL, rules.HALF, rules.FORCE, rules.ECO, rules.PISTOL)
 LOW_BUYS = frozenset({rules.ECO, rules.HALF, rules.FORCE})
 
 # 基础报告或进阶数据结构、标定变了就加 1。存下来的旧报告打开时按新的重算。
-REPORT_VERSION = 5
-
-# 回合结束后、冻结时间里“武器 world、自己杀自己”的记录是选手离开服务器，不是击杀。
-LEFT_SERVER_WEAPON = "world"
-C4_WEAPON = "planted_c4"
+REPORT_VERSION = 6
 
 
 def player_names(roster):
@@ -213,14 +211,18 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
     """一个回合的购买、击杀顺序、下包和结束。没有这个回合时返回 None。"""
     d = Path(match_dir)
     this_round = pl.col("round_num") == round_num
-    found = pl.read_parquet(d / "rounds.parquet").filter(this_round)
+    previous = pl.read_parquet(d / "rounds.parquet").filter(pl.col("round_num") <= round_num)
+    found = previous.filter(this_round)
     if found.height == 0:
         return None
     r = found.row(0, named=True)
     meta = read_meta(d)
 
     def seconds(tick: int | None) -> float | None:
-        return None if tick is None else round((tick - r["freeze_end_tick"]) / meta["tick_rate"], 2)
+        if tick is None:
+            return None
+        elapsed = Decimal(tick - r["freeze_end_tick"]) / Decimal(str(meta["tick_rate"]))
+        return float(elapsed.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
     teams = {
         t["team"]: {
@@ -239,30 +241,38 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
         p = players.get(steam_id or "")
         return p and {"name": names[steam_id], "side": teams[p["team"]]["side"]}
 
+    table = read_deaths(d)
+    events = table.filter(this_round).iter_rows(named=True) if table is not None else ()
+    fields = meta.get("kill_fields", {})
     kills = []
-    for k in pl.read_parquet(d / "kills.parquet").filter(this_round).iter_rows(named=True):
-        self_inflicted = k["attacker_steam_id"] in (None, k["victim_steam_id"])
-        in_play = r["freeze_end_tick"] <= k["tick"] <= r["end_tick"]
-        if self_inflicted and k["weapon"] == LEFT_SERVER_WEAPON and not in_play:
-            continue
-        cause = "c4" if k["weapon"] == C4_WEAPON else "suicide" if self_inflicted else "kill"
-        kills.append(
-            {
-                "seconds": seconds(k["tick"]),
-                "cause": cause,
-                "attacker": player(k["attacker_steam_id"]) if cause == "kill" else None,
-                "victim": player(k["victim_steam_id"]),
-                "weapon": weapon_name(k["weapon"]) if cause == "kill" else None,
-                "headshot": cause == "kill" and k["headshot"],
-            }
-        )
+    for k in round_events(r, events):
+        cause = k["cause"]
+        raw = k.get("weapon") if cause == "kill" else None
+        kills.append({
+            "seq": k["seq"],
+            "seconds": seconds(k["tick"]),
+            "cause": cause,
+            "attacker": player(k["attacker_steam_id"]) if cause == "kill" else None,
+            "victim": player(k["victim_steam_id"]),
+            "weapon": weapon_name(raw) or None,
+            "weapon_key": weapon_key(raw) or None,
+            **{key: k.get(key) if cause == "kill" and fields.get(key, True) else None for key in FLAGS},
+        })
+    site, planted = r.get("bomb_site"), r.get("plant_tick")
+    plant_recorded = site in ("A", "B") and planted is not None
+    if site is None and planted is None and r["win_reason"] not in ("target_bombed", "bomb_defused"):
+        plant_recorded = "bomb_site" in r and "plant_tick" in r
     return {
         "round": round_num,
         "winner": r["winner"],
         "win_reason": r["win_reason"],
+        "score": {team: (previous["winner"] == team).sum() for team in ("A", "B")},
         "end_seconds": seconds(r["end_tick"]),
-        "bomb_site": r["bomb_site"],
-        "plant_seconds": seconds(r["plant_tick"]),
+        "bomb_site": site,
+        "plant_seconds": seconds(planted),
+        "plant_recorded": plant_recorded,
+        "plant_estimated": r.get("plant_estimated"),
         "teams": teams,
+        "kills_recorded": table is not None,
         "kills": kills,
     }

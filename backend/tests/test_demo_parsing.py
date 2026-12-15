@@ -34,7 +34,9 @@ SCHEMA = {
     },
     "kills": {
         "tick": pl.Int32, "round_num": pl.Int32, "attacker_steam_id": pl.String, "victim_steam_id": pl.String,
-        "weapon": pl.String, "headshot": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String,
+        "weapon": pl.String, "seq": pl.UInt32, "assister_steam_id": pl.String, "assist_recorded": pl.Boolean,
+        "headshot": pl.Boolean, "thrusmoke": pl.Boolean, "airborne": pl.Boolean, "attackerblind": pl.Boolean,
+        "noscope": pl.Boolean, "penetrated": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String,
         "victim_x": pl.Float32, "victim_y": pl.Float32, "victim_z": pl.Float32, "is_first_kill": pl.Boolean,
     },
     "equipment": {
@@ -113,7 +115,7 @@ def test_files_follow_the_schema(matches):
             assert dict(tables[table].schema) == schema, (name, table)
         meta = tables["meta"]
         # A8：meta.json 只写数据库文档列出的内容
-        assert set(meta) == {"map", "map_version", "parser", "sample_rate_hz", "tick_rate", "teams", "players"}, name
+        assert set(meta) == {"map", "map_version", "parser", "kill_fields", "sample_rate_hz", "tick_rate", "teams", "players"}, name
         assert "build_num" in meta["map_version"], name
         assert meta["map"].startswith("de_") and meta["parser"].startswith("awpy ") and meta["sample_rate_hz"] == 8
         assert meta["tick_rate"] > 0
@@ -456,3 +458,46 @@ def test_real_throws_and_ambiguous_legacy_tracks(
                 sid = person["steam_id"]
                 assert other["evidence"][number]["players"][sid]["utility"]["flash"] == 2
                 assert len(other["habits"][sid]["utility"]["flash"]) == 14
+
+
+def test_death_events_include_their_own_verified_status(matches):
+    from analysis.death_events import FLAGS
+
+    for name, tables in matches.items():
+        kills = tables["kills"]
+        assert tables["meta"]["kill_fields"] == dict.fromkeys((*FLAGS, "assists"), True), name
+        assert kills["seq"].n_unique() == kills.height and kills["assist_recorded"].all(), name
+        assert all(kills[k].null_count() == 0 for k in FLAGS), name
+        assert kills.select("tick", "seq").equals(kills.select("tick", "seq").sort("tick", "seq")), name
+
+
+def test_mirage_player_totals_and_close_events(measured, matches):
+    """D01、D05、D08 和 P06–08。以事件对应样本，避免把私人标识写进仓库。"""
+    from analysis.advanced import build_advanced
+    from analysis.report import round_detail
+
+    if "12.5_mirage.dem" not in matches:
+        pytest.skip("demo 文件夹里没有 12.5_mirage.dem")
+    directory = measured[0] / "matches" / "12.5_mirage"
+    a, _ = build_advanced(directory, "A")
+    b, report = build_advanced(directory, "B")
+    opening = report["evidence"][14]["opening"]
+    player = next(p for p in b if p["id"] == opening["killer"])
+    assert (player["k"], player["d"], player["a"]) == (16, 17, 4)
+    assert report["habits"][player["id"]]["kills"] == [2, 5, 14]
+    assert report["habits"][player["id"]]["deaths"] == [13, 18, 20]
+    sniper = next(p for p in a if p["id"] == report["evidence"][1]["opening"]["killer"])
+    assert sniper["sniper_kills"] == 4
+    details = {rn: round_detail(directory, rn) for rn in range(1, 22)}
+    assert sum(len(row["kills"]) for row in details.values()) == 145
+    assert len(details[21]["kills"]) == 7
+    row = details[14]
+    assert row["winner"] == "B" and row["score"] == {"A": 7, "B": 7}
+    assert row["plant_recorded"] and row["plant_seconds"] is None
+    assert [k["seconds"] for k in row["kills"]] == [10.52, 13.19, 14.73, 19.31, 21.30]
+    assert row["end_seconds"] == row["kills"][-1]["seconds"]
+    assert [k["headshot"] for k in row["kills"]] == [True, True, True, False, False]
+    assert row["teams"]["B"] == {"side": "CT", "buy": "full", "equipment_total": 19600, "equipment": 3920, "money": 360}
+    assert row["teams"]["A"] == {"side": "T", "buy": "eco", "equipment_total": 4650, "equipment": 930, "money": 1360}
+    assert details[15]["score"] == {"A": 8, "B": 7}
+    assert [k["seconds"] for k in details[15]["kills"][3:5]] == [31.34, 31.38]

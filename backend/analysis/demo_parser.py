@@ -24,6 +24,7 @@ from typing import Any
 import polars as pl
 
 from analysis import rules
+from analysis.death_events import FLAGS, death_events
 from analysis.utility import active_throws
 
 DEMO_MAGIC = b"PBDEMS2\x00"
@@ -225,7 +226,10 @@ def first_kill_flags(kills: pl.DataFrame) -> pl.Series:
         & pl.col("victim_side").is_not_null()
         & (pl.col("attacker_side") != pl.col("victim_side"))
     )
-    first_seq = kills.filter(enemy).group_by("round_num").agg(pl.col("seq").min())["seq"]
+    if "weapon" in kills.columns:
+        enemy &= ~pl.col("weapon").is_in(["world", "planted_c4"]).fill_null(False)
+    order = ["tick", "seq"] if "tick" in kills.columns else ["seq"]
+    first_seq = kills.filter(enemy).sort(order).group_by("round_num").agg(pl.col("seq").first())["seq"]
     return kills["seq"].is_in(first_seq.implode()).alias("is_first_kill")
 
 
@@ -575,14 +579,17 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
     def with_round(df: pl.DataFrame, tick_col: str) -> pl.DataFrame:
         return (
             df.with_columns(pl.col(tick_col).cast(pl.Int32))
-            .sort(tick_col)
+            .sort(tick_col, maintain_order=True)
             .join_asof(bounds, left_on=tick_col, right_on="round_start", strategy="backward")
             .filter(pl.col("round_num").is_not_null())
             .drop("round_start")
         )
 
     # ---- kills ----
-    kills = with_round(kills_raw, "tick").with_row_index("seq")
+    events = _load(demo, "events")
+    deaths = events["player_death"] if "player_death" in events.names else None
+    enriched, kill_fields = death_events(kills_raw, deaths)
+    kills = with_round(enriched, "tick")
     kills = kills.with_columns(
         pl.when(pl.col("attacker_steamid").is_null() | (pl.col("attacker_steamid") == 0))
         .then(None)
@@ -596,14 +603,17 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
     kills_df = (
         kills.join(att_place, on=["tick", "attacker_steam_id"], how="left")
         .join(vic_place, on=["tick", "victim_steam_id"], how="left")
-        .sort("seq")
+        .sort("tick", "seq")
         .select(
             "tick",
             pl.col("round_num").cast(pl.Int32),
             "attacker_steam_id",
             "victim_steam_id",
             "weapon",
-            pl.col("headshot").fill_null(False),
+            "seq",
+            "assister_steam_id",
+            "assist_recorded",
+            *FLAGS,
             "attacker_area",
             "victim_area",
             "victim_x",
@@ -694,7 +704,6 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         )
 
     # 主动事件和真实轨迹分开存放，换队和重开报告无需读取原文件。
-    events = _load(demo, "events")
     raw = with_round(events["weapon_fire"], "tick") if "weapon_fire" in events.names else None
     utility = active_throws(rounds_df, freeze_rows, with_round(_load(demo, "shots"), "tick"), raw)
 
@@ -725,6 +734,7 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         "map": map_name,
         "map_version": {"build_num": header.get("build_num")},
         "parser": parser_version(),
+        "kill_fields": kill_fields,
         "sample_rate_hz": SAMPLE_RATE_HZ,
         "tick_rate": tick_rate,
         "teams": [

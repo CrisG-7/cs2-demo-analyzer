@@ -240,11 +240,13 @@ def test_round_detail(tmp_path):
     a, b = [sid for sid, _ in A_PLAYERS], [sid for sid, _ in B_PLAYERS]
     write_kills(directory, [(24.5, b[0], a[0], "ak47_txz02", True), (61.0, a[1], b[0], "deagle", False)])
     detail = round_detail(directory, 1)
+    assert detail["score"] == {"A": 0, "B": 1} and detail["kills_recorded"]
+    missing = dict.fromkeys(("thrusmoke", "airborne", "attackerblind", "noscope", "penetrated"))
     assert detail["kills"] == [
         {"seconds": 24.5, "cause": "kill", "attacker": {"name": "B1", "side": "T"}, "victim": {"name": "A1", "side": "CT"},
-         "weapon": "AK-47", "headshot": True},
+         "weapon": "AK-47", "weapon_key": "ak47", "headshot": True, "seq": 0, **missing},
         {"seconds": 61.0, "cause": "kill", "attacker": {"name": "A2", "side": "CT"}, "victim": {"name": "B1", "side": "T"},
-         "weapon": "Desert Eagle", "headshot": False},
+         "weapon": "Desert Eagle", "weapon_key": "deagle", "headshot": False, "seq": 1, **missing},
     ]  # fmt: skip
     assert (detail["winner"], detail["win_reason"], detail["end_seconds"]) == ("B", "target_bombed", 100.0)
     assert (detail["bomb_site"], detail["plant_seconds"]) == ("B", 59.5)
@@ -299,3 +301,44 @@ def test_leaving_the_server_is_not_a_kill(tmp_path):
 )
 def test_weapon_names(raw, name):
     assert weapon_name(raw) == name
+
+
+def test_zero_missing_and_unverified_death_flags_and_rounding(tmp_path):
+    directory = make_match(tmp_path, [RoundSpec()])
+    a, b = A_PLAYERS[0][0], B_PLAYERS[0][0]
+    write_kills(directory, [(1.125, a, b, "knife_t", True), (2.375, b, a, None, False)])
+    path = directory / "kills.parquet"
+    table = pl.read_parquet(path).with_columns(
+        pl.Series("airborne", [True, None]), pl.Series("thrusmoke", [False, None]),
+        pl.Series("penetrated", [True, None]), pl.Series("noscope", [True, None]),
+    )
+    table.write_parquet(path)
+    first, second = round_detail(directory, 1)["kills"]
+    assert first["weapon_key"] == "knife_t" and first["seconds"] == 1.13
+    assert first["headshot"] and first["airborne"] and first["penetrated"] and first["noscope"]
+    assert first["thrusmoke"] is False
+    assert second["seconds"] == 2.38 and second["weapon"] is second["weapon_key"] is None
+    assert second["airborne"] is second["thrusmoke"] is second["penetrated"] is None
+    table.clear().write_parquet(path)
+    known = round_detail(directory, 1)
+    path.unlink()
+    unknown = round_detail(directory, 1)
+    assert known["kills"] == unknown["kills"] == []
+    assert known["kills_recorded"] and not unknown["kills_recorded"]
+
+
+def test_draw_unknown_and_estimated_plant_do_not_change_score(tmp_path):
+    directory = make_match(tmp_path, [RoundSpec() for _ in range(4)])
+    path = directory / "rounds.parquet"
+    pl.read_parquet(path).with_columns(
+        pl.Series("winner", ["B", None, None, "A"]),
+        pl.Series("win_reason", ["target_bombed", "round_draw", "unknown", "bomb_defused"]),
+        pl.Series("bomb_site", ["A", None, None, None]),
+        pl.Series("plant_tick", [10000 + 40 * TICK_RATE, None, None, None]),
+        pl.Series("plant_estimated", [True, False, None, None]),
+    ).write_parquet(path)
+    rows = [round_detail(directory, i) for i in range(1, 5)]
+    assert [r["score"] for r in rows] == [{"A": 0, "B": 1}] * 3 + [{"A": 1, "B": 1}]
+    assert rows[0]["plant_recorded"] and rows[0]["plant_estimated"] and rows[0]["plant_seconds"] == 40
+    assert rows[1]["win_reason"] == "round_draw" and rows[2]["win_reason"] == "unknown"
+    assert not rows[3]["plant_recorded"]

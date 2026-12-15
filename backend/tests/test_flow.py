@@ -413,3 +413,31 @@ def test_recent_statuses(db, client, demo):
 def test_recent_shows_at_most_50_newest_first(client, demo):
     ids = [upload(client) for _ in range(52)]
     assert [i[0] for i in recent(client)] == ids[::-1][:50]
+
+
+def test_version_five_retry_and_side_switch_without_original_demo(db, client, demo, match_id):
+    work()
+    start(client, match_id, "A")
+    work()
+    url = f"/api/matches/{match_id}/analyses"
+    expected = client.get(f"{url}/A/report").json()
+    stale = json.dumps({"version": 5, "players": [{"role": "opener"}]})
+    db.run("UPDATE analyses SET report_json=:stale, advanced_json='{}'", stale=stale)
+    path = db.path.parent / "matches" / match_id / "meta.json"
+    metadata = path.read_bytes()
+    path.unlink()
+    limited = client.get(f"{url}/A/report").json()
+    assert limited["advanced"]["unavailable"] and limited["players"] == []
+    assert all(limited[key] == expected[key] for key in ("rounds", "halves", "buys", "key_rounds"))
+    assert client.get(f"/api/matches/{match_id}/rounds/1").status_code == 503
+    start(client, match_id, "B")
+    work()
+    other = client.get(f"{url}/B/report").json()
+    assert other["focus"] == "B" and other["advanced"]["unavailable"]
+    assert other["rounds"] == expected["rounds"] and other["buys"]
+    path.write_bytes(metadata)
+    assert client.get(f"{url}/A/report").json() == expected
+    recovered = client.get(f"{url}/B/report").json()
+    assert all("sniper_kills" in p and p["a"] is None for p in recovered["players"])
+    assert recovered["advanced"]["evidence"] == expected["advanced"]["evidence"]
+    assert demo.calls == ["roster", "parse"]

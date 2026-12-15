@@ -12,7 +12,7 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel
 from sqlalchemy import Connection, Row, text
 
-from analysis.advanced import build_advanced
+from analysis.advanced import DETAIL_ERRORS, restore_advanced
 from analysis.report import round_detail, up_to_date
 from app.errors import AppError
 from db.engine import data_dir, transaction
@@ -240,8 +240,11 @@ def report(public_id: str, team: Literal["A", "B"]) -> dict[str, Any]:
     if "players" in base and analysis.advanced_json:
         advanced = json.loads(analysis.advanced_json)
     else:
-        # 0.3.0 已清理原文件，直接从该场明细恢复；不占用写锁做计算。
-        base["players"], advanced = build_advanced(data_dir() / match.parquet_dir, team)
+        # 旧库和上一版缓存均可用本地明细重建。缺失时下次重开再试。
+        directory = data_dir() / match.parquet_dir if match.parquet_dir else None
+        base["players"], advanced = restore_advanced(directory, team)
+        if advanced.get("unavailable"):
+            return {**summary, "focus": team, **overview, **base, "advanced": advanced}
         with transaction(write=True) as connection:
             connection.execute(
                 text("""UPDATE analyses SET report_json=:base, advanced_json=:advanced
@@ -256,7 +259,10 @@ def report(public_id: str, team: Literal["A", "B"]) -> dict[str, Any]:
 def round_info(public_id: str, round_num: int) -> dict[str, Any]:
     with transaction() as connection:
         match = find_match(connection, public_id)
-    detail = round_detail(data_dir() / match.parquet_dir, round_num) if match.parquet_dir else None
+    try:
+        detail = round_detail(data_dir() / match.parquet_dir, round_num) if match.parquet_dir else None
+    except DETAIL_ERRORS as exc:
+        raise AppError(503, "not_ready") from exc
     if detail is None:
         raise AppError(404, "not_found")
     return detail
