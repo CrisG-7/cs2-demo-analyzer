@@ -2,45 +2,60 @@ import { useTranslation } from 'react-i18next'
 
 import { BuyTag } from '@/components/BuyTag'
 import { LoadFailed, Loading } from '@/components/Page'
-import { SectionLabel } from '@/components/SectionLabel'
 import { SideTag } from '@/components/SideTag'
 import { buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import type { RoundDetail } from '@/lib/api'
-import { clock, money, roundTag } from '@/lib/format'
+import { eventClock, money, roundTag } from '@/lib/format'
+import { roundData } from '@/lib/routes'
 import { useApi } from '@/lib/useApi'
 import { cn } from '@/lib/utils'
 
+import { KillFeed } from './KillFeed'
 import type { EvidenceSource, ReportContext } from './ReportPage'
+import { outcome } from './results'
 import { RoundEvidence } from './RoundEvidence'
 
 type RoundDialogProps = ReportContext & { source?: EvidenceSource; round: number; opener: HTMLElement; onClose: () => void }
 
 export function RoundDialog({ round, opener, source, onClose, ...context }: RoundDialogProps) {
   const { t } = useTranslation()
-  const { report, focus, focusName, opponentName } = context
-  const { data: detail, error, retry } = useApi<RoundDetail>(`/api/matches/${report.id}/rounds/${round}`)
-  const { winner, win_reason } = report.rounds.find((item) => item.round === round)!
-  const result = winner && t('report.won', { name: winner === focus ? focusName : opponentName })
-
+  const { report, focus, focusName, opponent } = context
+  // 经济入口不携带地图或选手来源。打开后不跟随背景标签变化。
+  const economic = source === undefined
+  const { data, error, retry } = useApi<RoundDetail>(roundData(report.id, round))
+  const detail = data?.round === round ? data : null
+  const summary = report.rounds.find((item) => item.round === round)!
+  const result = outcome(detail ?? summary, focus)
+  const side = summary.teams[focus].side
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className="report-theme max-h-[calc(100dvh-32px)] overflow-auto md:max-h-[calc(100dvh-112px)]"
+        className="report-theme max-h-[calc(100dvh-32px)] overflow-y-auto overscroll-contain"
         aria-describedby={undefined}
         onCloseAutoFocus={(event) => {
-          // Safari 里点按钮不会让它获得焦点，所以自己记着从哪里打开的
+          // Safari 点按钮时不会自动聚焦，显式回到原入口且不移动背景。
           event.preventDefault()
           opener.focus({ preventScroll: true })
         }}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-panel px-5 py-4">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <DialogTitle className="font-display text-summary leading-none font-semibold">{roundTag(round)}</DialogTitle>
-            <span className="wrap-anywhere text-text-2">
-              {[result, t(`reason.${win_reason}`)].filter(Boolean).join(' · ')}
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2.5 border-b border-border-strong bg-panel px-3 py-2 sm:gap-4 sm:px-5">
+          <DialogTitle className="flex min-w-0 grow items-center gap-2.5 sm:gap-4">
+            <span className="font-display text-score-sm leading-none font-semibold">{roundTag(round)}</span>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <strong className={cn(
+                'px-2 py-1 font-display text-point leading-tight font-semibold wrap-anywhere sm:text-name',
+                result === 'won' ? (side === 'CT' ? 'bg-side-ct text-bg' : 'bg-side-t text-bg') : 'bg-raised text-text',
+              )}>
+                {focusName} · {t(`outcome.${result}`)}
+              </strong>
+              {detail && (
+                <span className="font-mono text-label text-text-2 sm:text-aux">
+                  {t('round.score')} {detail.score[focus]} : {detail.score[opponent]}
+                </span>
+              )}
             </span>
-          </div>
+          </DialogTitle>
           <DialogClose
             aria-label={t('round.close')}
             className={cn(buttonVariants({ variant: 'secondary' }), 'size-11 shrink-0 p-0')}
@@ -50,116 +65,100 @@ export function RoundDialog({ round, opener, source, onClose, ...context }: Roun
             </svg>
           </DialogClose>
         </div>
-        {source && <RoundEvidence round={round} source={source} />}
         {detail ? (
-          <Detail detail={detail} {...context} />
+          <div className="flex flex-col gap-3 p-3 sm:gap-4 sm:px-5 sm:py-4">
+            <Teams detail={detail} economic={economic} {...context} />
+            {!economic && <RoundEvidence round={round} />}
+            <KillFeed detail={detail} />
+            {economic && <Plant detail={detail} />}
+            <Result detail={detail} {...context} />
+          </div>
         ) : (
-          <div className="p-5">{error ? <LoadFailed onRetry={retry} /> : <Loading />}</div>
+          <div className="p-5">{error || data ? <LoadFailed onRetry={retry} /> : <Loading />}</div>
         )}
       </DialogContent>
     </Dialog>
   )
 }
 
-const SECTION_CLASS = 'flex flex-col gap-2.5 border-b border-border px-5 py-4 last:border-b-0'
+type DetailProps = ReportContext & { detail: RoundDetail }
 
-function Detail({ detail, focus, opponent, focusName, opponentName }: ReportContext & { detail: RoundDetail }) {
+function Teams({ detail, focus, focusName, opponent, opponentName, economic }: DetailProps & { economic: boolean }) {
   const { t } = useTranslation()
+  const { teams } = detail
+  const order = teams[focus].side === 'CT' ? [focus, opponent] : [opponent, focus]
   return (
-    <>
-      <section className={SECTION_CLASS}>
-        <h3 className="leading-none">
-          <SectionLabel>{t('round.buys')}</SectionLabel>
-        </h3>
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <TeamBuy name={focusName} team={detail.teams[focus]} />
-          <TeamBuy name={opponentName} team={detail.teams[opponent]} />
-        </div>
-      </section>
-      <section className={SECTION_CLASS}>
-        <h3 className="leading-none">
-          <SectionLabel>{t('round.kills')}</SectionLabel>
-        </h3>
-        <ol>
-          {detail.kills.map((kill, index) => (
-            <Kill key={index} kill={kill} />
-          ))}
-        </ol>
-      </section>
-      <section className={SECTION_CLASS}>
-        <h3 className="leading-none">
-          <SectionLabel>{t('round.ending')}</SectionLabel>
-        </h3>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-aux">
-          <dt className="text-text-3">{t('round.site')}</dt>
-          <dd>{detail.bomb_site ?? t('round.noPlant')}</dd>
-          {detail.plant_seconds !== null && (
-            <>
-              <dt className="text-text-3">{t('round.plantTime')}</dt>
-              <dd className="font-mono">{clock(detail.plant_seconds)}</dd>
-            </>
-          )}
-          <dt className="text-text-3">{t('round.end')}</dt>
-          <dd>
-            {`${t(`reason.${detail.win_reason}`)} · `}
-            <span className="font-mono">{clock(detail.end_seconds)}</span>
-          </dd>
-        </dl>
-      </section>
-    </>
-  )
-}
-
-function TeamBuy({ name, team }: { name: string; team: RoundDetail['teams']['A'] }) {
-  const { t } = useTranslation()
-  const rows = [
-    ['round.teamValue', team.equipment_total],
-    ['round.averageValue', team.equipment],
-    ['round.moneyLeft', team.money],
-  ] as const
-  return (
-    <div className="flex min-w-0 flex-col gap-2 border border-border px-3.5 py-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 font-display text-name leading-[1.4] font-semibold wrap-anywhere">{name}</span>
-        <SideTag side={team.side} />
-        <BuyTag buy={team.buy} />
-      </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-aux">
-        {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="text-text-3">{t(label)}</dt>
-            <dd className="text-right font-mono">{money(value)}</dd>
-          </div>
-        ))}
-      </dl>
+    <div className="grid grid-cols-2 gap-3 sm:gap-7">
+      {order.map((id) => {
+        const team = teams[id]
+        return (
+          <section key={id} className="flex min-w-0 flex-col gap-1 sm:gap-2">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <h3 className="flex min-w-0 items-center gap-1.5 text-aux wrap-anywhere">
+                <SideTag side={team.side} />
+                {id === focus ? focusName : opponentName}
+              </h3>
+              <span className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 font-mono text-label sm:text-aux">
+                <BuyTag buy={team.buy} />
+                <span><span className="sr-only">{t('round.teamValue')}</span>{money(team.equipment_total)}</span>
+              </span>
+            </div>
+            {economic && (
+              <dl className="flex flex-col gap-1 text-aux">
+                <div className="flex flex-wrap justify-between gap-x-1">
+                  <dt className="text-text-3">{t('round.averageValue')}</dt><dd className="font-mono">{money(team.equipment)}</dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-x-1">
+                  <dt className="text-text-3">{t('round.moneyLeft')}</dt><dd className="font-mono">{money(team.money)}</dd>
+                </div>
+              </dl>
+            )}
+          </section>
+        )
+      })}
     </div>
   )
 }
 
-const PLAYER_CLASS = 'min-w-0 wrap-anywhere font-display text-point font-semibold uppercase'
-const SIDE_TEXT = { CT: 'text-side-ct', T: 'text-side-t' }
-
-// 手机上放不下一行，武器换到第二行。
-function Kill({ kill: { seconds, cause, attacker, victim, weapon, headshot } }: { kill: RoundDetail['kills'][number] }) {
+function Plant({ detail }: { detail: RoundDetail }) {
   const { t } = useTranslation()
-  const weaponText = [weapon, headshot && t('round.headshot')].filter(Boolean).join(' · ')
+  const { plant_recorded, plant_seconds, plant_estimated, bomb_site } = detail
+  const planted = bomb_site || plant_seconds != null
   return (
-    <li className="grid grid-cols-[40px_minmax(0,1fr)_16px_minmax(0,1fr)] items-center gap-x-2 border-b border-raised py-1.5 text-aux last:border-b-0 md:grid-cols-[48px_minmax(0,1fr)_20px_minmax(0,1fr)_152px]">
-      <span className="font-mono text-text-3">{clock(seconds)}</span>
-      {attacker ? (
-        <span title={attacker.name} className={cn(PLAYER_CLASS, SIDE_TEXT[attacker.side])}>
-          {attacker.name}
+    <div className="flex flex-wrap justify-between gap-1 text-aux">
+      <span>
+        {t('round.site')} · {bomb_site ?? t(plant_recorded && !planted ? 'round.noPlant' : 'map.missing')}
+      </span>
+      {planted && (
+        <span>
+          {t('round.plantTime')} · <span className="font-mono">{plant_seconds == null ? t('map.missing') : eventClock(plant_seconds)}</span>
+          {plant_estimated && ` · ${t('round.estimated')}`}
         </span>
-      ) : (
-        <span className="truncate text-text-2">{t(cause === 'c4' ? 'round.c4' : 'round.suicide')}</span>
       )}
-      <span role="img" aria-label={t('round.killed')} className="text-center text-text-3">
-        ›
+    </div>
+  )
+}
+
+function Result({ detail, focus, focusName, opponentName }: DetailProps) {
+  const { t } = useTranslation()
+  const { winner, teams, win_reason, end_seconds } = detail
+  const side = winner && teams[winner].side
+  const team = winner === focus ? focusName : opponentName
+  return (
+    <section className={cn(
+      'flex items-center gap-2 border-l-3 bg-raised px-3 py-2.5 text-aux sm:gap-4',
+      !side ? 'border-border-strong' : side === 'CT' ? 'border-side-ct' : 'border-side-t',
+    )}>
+      <h3 className="shrink-0 font-semibold">{t('round.result')}</h3>
+      <div className="flex min-w-0 grow flex-col gap-x-3 gap-y-1 wrap-anywhere sm:flex-row sm:flex-wrap sm:items-center">
+        <strong className={cn('font-display text-lead leading-tight font-semibold', side && (side === 'CT' ? 'text-side-ct' : 'text-side-t'))}>
+          {side ? t('round.winner', { team, side }) : win_reason === 'round_draw' ? '—' : t('outcome.unknown')}
+        </strong>
+        <span className="text-text-2">{t(`reason.${win_reason ?? 'unknown'}`)}</span>
+      </div>
+      <span className="shrink-0 font-mono text-label text-text-2">
+        {end_seconds == null ? t('map.missing') : eventClock(end_seconds)}
       </span>
-      <span title={victim.name} className={cn(PLAYER_CLASS, SIDE_TEXT[victim.side])}>
-        {victim.name}
-      </span>
-      <span className="text-text-2 empty:hidden max-md:col-span-3 max-md:col-start-2 md:text-right">{weaponText}</span>
-    </li>
+    </section>
   )
 }

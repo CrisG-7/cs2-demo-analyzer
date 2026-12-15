@@ -31,7 +31,7 @@ function place(pins: Pin[], { size, labels, landmarks }: Metrics) {
     const { w, h } = labels[i]
     let best = { x: 0, y: 0, w, h }
     let score = Infinity
-    for (const left of [x + 12, x - w - 12, x - w / 2]) {
+    for (const left of [x + 12, x - w - 12, x - w / 2, 4, size - w - 4]) {
       for (let offset = 0; offset < size; offset += 8) {
         if (offset > score + h) break
         for (const top of [y - h / 2 - offset, y - h / 2 + offset]) {
@@ -80,7 +80,8 @@ export function Pins({ pins }: { pins: Pin[] }) {
     <div ref={element} className="map-layer pointer-events-none">
       <svg className="map-layer" aria-hidden="true">
         {boxes.map(({ x, y, w, h, anchorX, anchorY }, i) => (
-          <line key={pins[i].key} x1={anchorX} y1={anchorY} x2={x + w / 2} y2={y + h / 2}
+          <line key={pins[i].key} x1={anchorX} y1={anchorY} x2={Math.max(x, Math.min(x + w, anchorX))}
+            y2={Math.max(y, Math.min(y + h, anchorY))}
             stroke={pins[i].muted ? 'var(--text-2)' : 'var(--side)'} strokeWidth="1.5" />
         ))}
       </svg>
@@ -100,7 +101,7 @@ export function Pins({ pins }: { pins: Pin[] }) {
               </span>
             )}
             {action ? (
-              <button type="button" {...props} aria-label={title} aria-pressed={selected} onClick={action}>
+              <button type="button" {...props} title={title} aria-label={title} aria-pressed={selected} onClick={action}>
                 {text}
               </button>
             ) : <span {...props}>{text}</span>}

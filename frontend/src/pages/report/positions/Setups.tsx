@@ -6,28 +6,40 @@ import { Card } from '@/components/ui/card'
 import type { Location, Snapshot } from '@/lib/advanced'
 import { exactClock, roundTag } from '@/lib/format'
 import { useReport } from '../ReportPage'
-import { RoundButton, RoundLinks } from '../RoundButton'
-import { MapPanel, useMap } from './MapPanel'
-import { type MapRound, complete, destination, formations, initialAttack, numbers, percent } from './model'
+import { MapPanel, revealPanel, useMap } from './MapPanel'
+import { type MapRound, attackGroups, comparePositions, formations } from './model'
 import { type Pin, Pins } from './Pins'
-import { Coverage, useLabel, useRouteName } from './shared'
+import { Coverage, PanelHeading, Ratio, useLabel, useRouteName } from './shared'
 
 const statusLabel = {
   ended: 'map.ended', missing: 'map.unplaced', incomplete: 'map.unplaced',
   unknown_zone: 'map.unknownZone', all_dead: 'map.allOut',
 }
 
+function Evidence({ row: { entry, push } }: { row: MapRound }) {
+  const { t } = useTranslation()
+  const label = useLabel()
+  const routeName = useRouteName()
+  const events = push.events.map((e) => label(e.zone) + ' ' + t(`map.${e.kind}`) + ' · ' + exactClock(e.seconds))
+  if (push.reason === 'missing') events.push(t('map.missing'))
+  return (
+    <div className="map-section flex flex-wrap gap-x-4 gap-y-2 text-aux text-text-2">
+      <span><b className="text-side-ct">CT</b>　{events.join(' / ') || t('map.noPush')}</span>
+      <span><b className="text-side-t">T</b>　{routeName(entry)}
+        {entry.seconds !== null && ' · ' + exactClock(entry.seconds) + ' · ' + t(`map.${entry.pace}`)}
+      </span>
+    </div>
+  )
+}
+
 type SetupProps = {
   map: ReturnType<typeof useMap>
   row: MapRound
   frame: Snapshot | null
-  heading: ReactNode
-  meta?: ReactNode
-  entry?: boolean
-  children?: ReactNode
+  children: ReactNode
 }
 
-function SetupMap({ map, row, frame, heading, meta, entry, children }: SetupProps) {
+function SetupMap({ map, row, frame, children }: SetupProps) {
   const { t } = useTranslation()
   const label = useLabel()
   const { report, openPlayer } = useReport()
@@ -37,56 +49,51 @@ function SetupMap({ map, row, frame, heading, meta, entry, children }: SetupProp
   const unplaced: ReactNode[] = []
 
   function add(player: Location, death?: number) {
-    const { id, point, floor, area, zone } = player
-    const name = names[id]
-    const place = area || zone
+    const { id, point, floor, xyz, area, zone } = player
+    const name = names[id] ?? t('map.missing')
+    const place = player.place ? label(player.place) : area || (zone && label(zone))
     const time = death === undefined ? '' : exactClock(death)
-    if ((entry && time) || map.failed || !point || !map.radar?.floors.some((f) => f.id === floor)) {
+    const state = time ? t('map.eliminated') : t('map.alive')
+    const validFloor = map.radar?.floors.some((f) => f.id === floor)
+    if (validFloor && floor !== map.floor) return
+    if (map.failed || !point || !xyz || !validFloor) {
       unplaced.push(
-        <span className="flex flex-wrap items-center gap-1" key={id}>
-          {time ? t('map.eliminated') : t('map.alive')}
-          <button type="button" className="map-ink cursor-pointer font-display text-lead font-semibold uppercase underline"
+        <span className="flex flex-wrap items-center gap-x-2" key={id}>
+          {state}
+          <button type="button" className="map-link map-ink font-display text-lead font-semibold underline"
             onClick={() => openPlayer(id)}>{name}</button>
           {time && <span className="font-mono text-label">{time}</span>}
-          {place && label(place)}
-          {floor && label(floor)}
+          {[place, floor && label(floor), !xyz && t('map.noPoint')].filter(Boolean).join(' · ')}
         </span>,
       )
-    } else if (floor === map.floor) {
+    } else {
       pins.push({
         key: id, point, kind: time ? 'dead' : 'alive',
-        title: [t('map.goPlayer', { name }), time ? t('map.eliminated') : t('map.alive'), time].join(' '),
-        text: <><span>{name}</span>{time && <span className="font-mono text-label-sm">{time}</span>}</>,
+        title: [t('map.goPlayer', { name }), place, state, time].filter(Boolean).join(' · '),
+        text: <><span className="line-clamp-2">{name}</span>{time && <span className="font-mono text-label-sm">{time}</span>}</>,
         action: () => openPlayer(id),
       })
     }
   }
-  frame?.alive.forEach((p) => add(p))
+  if (status !== 'ended') frame?.alive.forEach((p) => add(p))
   frame?.dead.forEach((p) => add(p, p.seconds))
 
   return (
-    <MapPanel map={map} heading={heading} meta={meta}
-      legend={<><b className="map-ink">■</b> {t('map.alive')}
-        {!entry && <>　<b className="map-ink">×</b> {t('map.location')}</>}</>}
+    <MapPanel map={map} heading={children}
+      legend={<><b className="map-ink">■</b> {t('map.alive')}　<b>×</b> {t('map.location')}</>}
       footer={
         <>
           {status !== 'ok' && (
-            <p className="text-aux text-text-2">
+            <p className="map-note map-section">
               {t(statusLabel[status])}
-              {frame?.status === 'ended' && ' · ' + exactClock(row.end)}
+              {status === 'ended' && ' · ' + exactClock(row.end)}
             </p>
           )}
           {frame && frame.sampled !== null && frame.sampled !== frame.target && (
-            <p className="text-aux text-text-2">{t('map.sampled')} · {exactClock(frame.sampled)}</p>
+            <p className="map-note map-section">{t('map.sampled')} · {exactClock(frame.sampled)}</p>
           )}
-          {children}
-          {children && !entry && !map.failed && !!frame?.dead.some((p) => p.point && p.floor === map.floor) && (
-            <p className="text-aux text-text-2">
-              {t('map.eliminated')} · {frame.dead.filter((p) => p.point && p.floor === map.floor)
-                .map((p) => names[p.id] + ' ' + exactClock(p.seconds)).join(' / ')}
-            </p>
-          )}
-          {!!unplaced.length && <div className="flex flex-col gap-1 text-aux text-text-2">{unplaced}</div>}
+          {!!unplaced.length && <div className="map-section flex flex-col text-aux text-text-2">{unplaced}</div>}
+          <Evidence row={row} />
         </>
       }>
       <Pins pins={pins} />
@@ -94,126 +101,120 @@ function SetupMap({ map, row, frame, heading, meta, entry, children }: SetupProp
   )
 }
 
-export function DefenseSetup({ rows }: { rows: MapRound[] }) {
+type Selection = { rows: MapRound[]; current: number; choose: (row: MapRound) => void }
+
+function DefenseList({ groups, known, zones, current, choose, rows }: Selection &
+  ReturnType<typeof formations> & { zones: string[] }) {
   const { t } = useTranslation()
-  const map = useMap()
-  const label = useLabel()
-  const zones = map.radar?.zones ?? []
-  const groups = formations(rows, zones)
-  const [index, setIndex] = useState(0)
-  const current = groups[index]
-  const example = current.rounds[0]
   return (
-    <>
-      <SetupMap map={map} row={example} frame={example.setup.CT} heading={t('map.ctAt20')}
-        meta={
-          <>
-            {complete(example.setup.CT) && t('map.representative') + ' '}{roundTag(example.round)}
-            {complete(example.setup.CT) && ' · ' + current.rounds.length + ' / ' + rows.length}
-          </>
-        } />
-      <Card className="map-card">
-        <div className="map-row">
-          <h2 className="map-title">{t('map.ctSetup')}</h2>
-          <span className="map-note">{t('map.sec20')}</span>
-        </div>
-        <Coverage known={rows.filter((r) => complete(r.setup.CT)).length} total={rows.length} />
-        {groups.map(({ rounds, count }, i) => {
-          const first = rounds[0]
-          const status = first.setup.CT.status
-          const title = status === 'ok'
-            ? zones.map((zone, j) => t('map.setupLine', { zone: label(zone), count: count[j] })).join(' / ')
-            : t(statusLabel[status]) + ' · ' + roundTag(first.round)
-          return (
-            <div key={first.round} className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-2">
-                <button type="button" className="min-h-9 cursor-pointer text-left underline decoration-border-strong underline-offset-4 hover:text-accent-text aria-pressed:text-accent-text"
-                  aria-pressed={index === i} onClick={() => { setIndex(i); map.reveal() }}>{title}</button>
-                <span className="flex items-center gap-1">
-                  <span className="font-mono text-label text-text-2">{percent(rounds.length, rows.length)}</span>
-                  <strong className="map-count map-ink">×{rounds.length}</strong>
-                </span>
+    <Card className="map-card">
+      <PanelHeading title={t('map.formations')}>
+        {!!zones.length && <span className="map-note">{zones.length === 4 ? t('map.nukeOrder') : t('map.order')}</span>}
+      </PanelHeading>
+      <Coverage known={known} total={rows.length} />
+      {groups.map(({ rows: members, count }) => {
+        const first = members[0]
+        const status = first.setup.CT.status
+        const comparison = count.length ? comparePositions(members) : null
+        const reason = status === 'ok' ? 'map.unknownZone' : statusLabel[status]
+        return (
+          <div key={first.round} className="map-section map-group" data-current={members.some((r) => r.round === current)}>
+            <div className="map-row">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="map-title">{count.length ? count.join(' – ') : t(reason)}</h3>
+                {!!comparison && <span className="map-note">{t(`map.${comparison}`)}</span>}
               </div>
-              <RoundLinks rounds={numbers(rounds)} source="ct" />
+              {!!count.length && <Ratio count={members.length} total={known} />}
             </div>
-          )
-        })}
-      </Card>
-    </>
+            <div className="flex flex-wrap gap-2">
+              {members.map((r) => (
+                <button key={r.round} type="button" className="map-chip" aria-pressed={current === r.round}
+                  onClick={() => choose(r)}>{roundTag(r.round)}</button>
+              ))}
+            </div>
+          </div>
+        )
+      })}
+    </Card>
   )
 }
 
-export function AttackSetup({ rows }: { rows: MapRound[] }) {
+function AttackList({ rows, groups, current, choose }: Selection & { groups: ReturnType<typeof attackGroups> }) {
   const { t } = useTranslation()
-  const { focusName, openRound } = useReport()
-  const map = useMap()
   const routeName = useRouteName()
-  const [current, choose] = useState(() => initialAttack(rows))
-  const [atEntry, changeTime] = useState(false)
-  const { round, setup, entry } = current
-  const frame = atEntry ? entry.snapshot : setup.T
-  const entered = entry.seconds !== null
-  const entryTime = entry.seconds === null ? '—' : exactClock(entry.seconds)
-  const showCount = frame && frame.status !== 'ended' && frame.status !== 'missing' && frame.status !== 'incomplete'
-  function select(next: MapRound) {
-    choose(next)
-    changeTime(atEntry && next.entry.seconds !== null)
-    map.reveal()
-  }
+  const known = rows.filter((r) => r.entry.reason !== 'missing').length
   return (
-    <>
-      <SetupMap map={map} row={current} frame={frame} entry={atEntry} heading={
-        <div className="flex flex-wrap items-center gap-2">
-          <RoundButton round={round} className="min-h-9"
-            onOpen={(n, opener) => openRound(n, opener, atEntry ? 'entry' : 't20')} />
-          <div className="map-segment" role="group" aria-label={t('map.moment')}>
-            <Button variant="segment" aria-pressed={!atEntry} onClick={() => changeTime(false)}>{t('map.sec20')}</Button>
-            <Button variant="segment" aria-pressed={atEntry} disabled={!entered}
-              onClick={() => changeTime(true)}>
-              {entered ? t('map.entry') : t(`map.${entry.reason}`)}
-            </Button>
+    <Card className="map-card">
+      <PanelHeading title={t('map.select')}><span className="map-note">{t('map.routeTime')}</span></PanelHeading>
+      <Coverage known={known} total={rows.length} />
+      {groups.map(({ key, rows: members }) => (
+        <div className="map-section map-group" key={key} data-current={members.some((r) => r.round === current)}>
+          <div className="map-row">
+            <h3 className="font-semibold">{t(`map.${key}`)}</h3>
+            {key !== 'missing' && <Ratio count={members.length} total={known} />}
+          </div>
+          <div className="map-entry-grid">
+            {members.map((r) => (
+              <button type="button" key={r.round} aria-pressed={r.round === current}
+                onClick={() => choose(r)} className="map-chip">
+                <span>{roundTag(r.round)}</span>
+                <span className="min-w-0 font-sans">{r.entry.seconds !== null && routeName(r.entry, true)}</span>
+                <span>{r.entry.seconds === null ? '—' : exactClock(r.entry.seconds)}</span>
+              </button>
+            ))}
           </div>
         </div>
-      } meta={<>
-        {atEntry ? entryTime : exactClock(20)}
-        {showCount && <> · {frame.alive.length} / {frame.total} {t('map.alive')}</>}
-      </>}>
-        <div className="map-row border-t border-border pt-3">
-          <strong className="map-ink font-display text-name font-semibold">{routeName(entry)}</strong>
-          <span className="text-aux text-text-2">
-            {entered ? <>{t(`map.${entry.pace}`)} · {t('map.entry')} {entryTime}</> : t('map.only20')}
-          </span>
-        </div>
-      </SetupMap>
-      <Card className="map-card">
-        <div className="map-row">
-          <h2 className="map-title">{t('map.select')}</h2>
-          <span className="map-note">{focusName} · T</span>
-        </div>
-        <Coverage known={rows.filter((r) => r.entry.reason !== 'missing').length} total={rows.length} />
-        {['toA', 'toB', 'no_entry', 'unknownSite', 'missing'].map((group) => {
-          const members = rows.filter((r) => destination(r.entry) === group)
-          if (!members.length) return null
-          return (
-            <div className="flex flex-col gap-1" key={group}>
-              <div className="map-row">
-                <h3>{t(`map.${group}`)}</h3>
-                <span className="font-mono text-label text-text-2">
-                  {members.length} / {rows.length} · {percent(members.length, rows.length)}
-                </span>
-              </div>
-              {members.map((r) => (
-                <button type="button" key={r.round} aria-pressed={r.round === round} onClick={() => select(r)}
-                  className="map-option grid-cols-[auto_1fr_auto]">
-                  <span className="font-mono text-aux">{roundTag(r.round)}</span>
-                  <span>{routeName(r.entry, true)}</span>
-                  <span className="font-mono text-aux text-text-2">{r.entry.seconds === null ? '—' : exactClock(r.entry.seconds)}</span>
-                </button>
-              ))}
+      ))}
+    </Card>
+  )
+}
+
+export function Setups({ rows }: { rows: MapRound[] }) {
+  const { t } = useTranslation()
+  const { filters: { side }, openRound } = useReport()
+  const map = useMap()
+  const zones = map.radar?.zones ?? []
+  const defense = side === 'CT'
+  const ct = defense ? formations(rows, zones) : null
+  const attack = defense ? [] : attackGroups(rows)
+  const groups = ct?.groups ?? attack
+  const [picked, setPicked] = useState<number>()
+  const [atEntry, setAtEntry] = useState(false)
+  const row = rows.find((r) => r.round === picked) ?? groups[0].rows[0]
+  const { round, entry, setup } = row
+  const frame = atEntry ? entry.snapshot : setup[side]
+
+  function changeTime(next: boolean) {
+    setAtEntry(next)
+    map.setHidden(false)
+  }
+
+  function choose(next: MapRound) {
+    setPicked(next.round)
+    changeTime(atEntry && next.entry.seconds !== null)
+    requestAnimationFrame(() => revealPanel(map.ref.current, true))
+  }
+
+  return (
+    <>
+      <SetupMap map={map} row={row} frame={frame}>
+        <div className="flex flex-wrap items-center gap-2">
+          <strong className="map-ink font-display text-section" aria-live="polite">{roundTag(round)}</strong>
+          {defense ? <span className="font-mono text-lead">{exactClock(20)}</span> : (
+            <div className="map-segment" role="group" aria-label={t('map.moment')}>
+              <Button variant="segment" aria-pressed={!atEntry} onClick={() => changeTime(false)}>{t('map.sec20')}</Button>
+              <Button variant="segment" aria-pressed={atEntry} disabled={entry.seconds === null}
+                onClick={() => changeTime(true)}>{t('map.entry')}</Button>
             </div>
-          )
-        })}
-      </Card>
+          )}
+        </div>
+        <Button variant="primary" className="map-action gap-2" onClick={(e) =>
+          openRound(round, e.currentTarget, defense ? 'ct' : atEntry ? 'entry' : 't20')}>
+          {t('map.details')} <span aria-hidden="true">↗</span>
+        </Button>
+      </SetupMap>
+      {ct ? <DefenseList rows={rows} {...ct} zones={zones} current={round} choose={choose} />
+        : <AttackList rows={rows} groups={attack} current={round} choose={choose} />}
     </>
   )
 }

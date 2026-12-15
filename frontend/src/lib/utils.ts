@@ -8,7 +8,7 @@ export const cn = createCn({
         {
           text: [
             'label-sm', 'label', 'aux', 'body', 'point', 'lead', 'name', 'card', 'num', 'section',
-            'summary', 'score-sm', 'score', 'map-name-sm', 'map-name', 'intro', 'hero-zh', 'hero-en', 'map', 'map-site',
+            'summary', 'score-sm', 'score', 'map-name-sm', 'map-name', 'intro',
           ],
         },
       ],

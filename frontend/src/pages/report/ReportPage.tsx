@@ -52,7 +52,7 @@ export const useReport = () => useContext(CurrentReport)!
 export function ReportPage() {
   const { id = '', team: teamInPath } = useParams()
   const team = routes.teamFromPath(teamInPath)
-  const { data: report, error, retry } = useApi<Report>(`/api/matches/${id}/analyses/${team ?? '-'}/report`)
+  const { data: report, error, retry } = useApi<Report>(routes.reportData(id, team))
 
   if (team === null || error === 'not_found') return <NotFound />
   if (error === 'not_ready') return <Navigate to={routes.analysisProgress(id, team)} replace />
@@ -111,7 +111,7 @@ function ReportView({ report }: { report: Report }) {
   )
 }
 
-// 地图首次打开后保留具体选择，切走时由 mapActive 通知演示停止。
+// 地图首次打开后保留具体选择，从选手详情返回时继续核对同一局。
 function ReportContent() {
   const context = useReport()
   const [visited, setVisited] = useState(context.mapActive)

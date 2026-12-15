@@ -10,51 +10,46 @@ import * as routes from '@/lib/routes'
 
 import type { ReportContext } from './ReportPage'
 
-const NAME_CLASS = 'min-w-0 font-display text-num leading-[1.2] font-semibold wrap-anywhere md:text-summary'
-const FOCUS_TAG_CLASS = 'w-fit border border-brand px-1.5 py-px font-mono text-label-sm text-accent-text'
+const NAME = 'min-w-0 font-display text-num leading-tight font-semibold wrap-anywhere md:text-summary'
 
-export function ReportHeader({ report, focus, opponent, focusName, opponentName, filters, tab }: ReportContext) {
+export function ReportHeader(context: ReportContext) {
+  const { report, focus, opponent, focusName, opponentName } = context
   const { t, i18n } = useTranslation()
   const count = report.rounds.length
   return (
-    <section className="relative overflow-hidden border-b border-border bg-bg-hero">
-      <div className="page-container relative flex flex-wrap items-end justify-between gap-x-5 gap-y-3.5 py-5 md:gap-y-5 md:py-8">
-        <div className="flex min-w-0 flex-col gap-2">
-          <SectionLabel>
-            {t('report.label', { count, time: dateTime(report.uploaded_at, i18n.language) })}
+    <section className="border-b border-border bg-bg-hero">
+      <div className="page-container flex flex-col gap-3 py-4 md:flex-row md:flex-wrap md:items-center md:gap-6 md:py-5">
+        <div className="min-w-0">
+          <SectionLabel className="block wrap-anywhere">
+            {report.id === 'example'
+              ? t('report.example', { count })
+              : t('report.label', { count, time: dateTime(report.uploaded_at, i18n.language) })}
           </SectionLabel>
-          <h1 className="font-display text-map-name-sm leading-[0.95] font-semibold tracking-[0.02em] wrap-anywhere md:text-map-name">
+          <h1 className="mt-1 font-display text-map-name-sm leading-[0.95] font-semibold wrap-anywhere md:text-map-name">
             {mapTitle(report.map)}
           </h1>
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 md:gap-x-3.5">
-            <span className="inline-flex min-w-0 items-baseline gap-2">
-              <span className={NAME_CLASS}>{focusName}</span>
-              <span className={`${FOCUS_TAG_CLASS} shrink-0 max-md:hidden`}>{t('report.focus')}</span>
-            </span>
-            <span className="font-display text-score-sm leading-none font-semibold whitespace-nowrap md:text-score">
-              {report.teams[focus].score}
-              <span className="text-text-dim"> : </span>
-              {report.teams[opponent].score}
-            </span>
-            <span className={`${NAME_CLASS} text-text-2`}>{opponentName}</span>
-          </div>
-          <span className={`${FOCUS_TAG_CLASS} wrap-anywhere md:hidden`}>
-            {t('common.scouting', { name: focusName })}
-          </span>
         </div>
-        <SwitchTeam matchId={report.id} team={opponent} name={opponentName} filters={filters} tab={tab} />
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 md:gap-x-4">
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <span className={NAME}>{focusName}</span>
+            <span className="shrink-0 border border-brand px-1.5 py-px font-mono text-label-sm text-accent-text">
+              {t('report.focus')}
+            </span>
+          </span>
+          <span className="font-display text-score-sm leading-none font-semibold whitespace-nowrap md:text-score">
+            {report.teams[focus].score}
+            <span className="text-text-dim"> : </span>
+            {report.teams[opponent].score}
+          </span>
+          <span className={NAME + ' text-text-2'}>{opponentName}</span>
+        </div>
+        <SwitchTeam {...context} />
       </div>
     </section>
   )
 }
 
-type SwitchProps = Pick<ReportContext, 'filters' | 'tab'> & {
-  matchId: string
-  team: ReportContext['opponent']
-  name: string
-}
-
-function SwitchTeam({ matchId, team, name, filters, tab }: SwitchProps) {
+function SwitchTeam({ report, opponent, opponentName, filters, tab }: ReportContext) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
@@ -68,10 +63,10 @@ function SwitchTeam({ matchId, team, name, filters, tab }: SwitchProps) {
     pending.current = request
     setFailed(false)
     try {
-      const ready = await startAnalysis(matchId, team, request.signal)
+      // 示例只读，不触发分析。真实比赛未分析的队先看进度。
+      const ready = report.id === 'example' || await startAnalysis(report.id, opponent, request.signal)
       if (request.signal.aborted) return
-      // 未分析的队先看进度，保留回到当前标签和筛选所需的信息。
-      const to = ready ? routes.reportTabs[tab](matchId, team) : routes.analysisProgress(matchId, team)
+      const to = ready ? routes.reportTabs[tab](report.id, opponent) : routes.analysisProgress(report.id, opponent)
       void navigate(to, { state: { tab, filters } })
     } catch {
       if (!request.signal.aborted) setFailed(true)
@@ -79,15 +74,14 @@ function SwitchTeam({ matchId, team, name, filters, tab }: SwitchProps) {
   }
 
   return (
-    <div className="flex min-w-0 flex-col items-end gap-2 max-md:w-full max-md:items-stretch">
-      <Button variant="secondary" className="bg-bg-hero max-md:min-h-11" onClick={() => void switchTeam()}>
-        {t('report.switch', { name })}
+    <div className="flex min-w-0 flex-col gap-2 md:ml-auto">
+      <Button variant="secondary" className="gap-2 max-md:min-h-11 en:uppercase" onClick={() => void switchTeam()}>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none" strokeWidth="1.5" className="shrink-0">
+          <path d="M1 5h13l-3.5-3.5M15 11H2l3.5 3.5" />
+        </svg>
+        <span className="min-w-0">{t('report.switch', { name: opponentName })}</span>
       </Button>
-      {failed && (
-        <p role="alert" className="text-aux text-danger">
-          {t('common.loadFailed')}
-        </p>
-      )}
+      {failed && <p role="alert" className="text-aux text-danger">{t('common.loadFailed')}</p>}
     </div>
   )
 }

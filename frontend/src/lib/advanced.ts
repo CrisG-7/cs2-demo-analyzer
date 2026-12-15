@@ -3,33 +3,20 @@ import type { Side, Team } from './api'
 export type PlayerCard = {
   id: string
   name: string // includes a stable suffix for duplicate names
-  role: 'sniper' | 'opener' | 'other'
-  openers: number
-  kills: number
-  deaths: number
-  sniper: number | null
-  observed: number
-  utility: Utility[]
-  used: number
+  // 首杀、首死与全场 K / D / A 独立，null 表示没有可靠记录。
+  kills: number | null
+  deaths: number | null
+  k: number | null
+  d: number | null
+  a: number | null
+  sniper_kills: number | null
+  visits: Record<Side, { place: string; rounds: number[] }[]>
   recorded: Record<Utility, number>
-  zones: string[]
-  held: number
-  located: number
 }
 export type Utility = 'smoke' | 'flash' | 'fire' | 'he'
 export type Habit = {
   rounds: number[]
   ct: number[]
-  alive: number[]
-  dead: number[]
-  ended: number[] // round ended before 20s, still alive
-  missing: number[] // position not recorded
-  unlocated: number[] // alive, unknown zone
-  zones: Record<string, number[]>
-  sniper: number[]
-  equipment_missing: number[]
-  equipment_dead: number[]
-  equipment_ended: number[]
   kills: number[]
   deaths: number[]
   utility: Record<Utility, number[]>
@@ -40,6 +27,7 @@ export type Point = [number, number] // 1024x1024 radar, even when scaled
 export type Location = {
   id: string
   area: string | null
+  place?: string | null
   zone: string | null
   floor: string | null
   point: Point | null
@@ -53,10 +41,12 @@ export type Snapshot = {
   alive: Location[]
   dead: (Location & { seconds: number })[]
 }
-export type PushEvent = { zone: string; seconds: number; people: string[] }
+export type PushEvent = { zone: string; seconds: number; people: string[]; kind: 'solo' | 'team' }
 export type Push = {
-  reason: 'push' | 'none' | 'solo' | 'separate' | 'different' | 'staggered' | 'missing'
-  events: PushEvent[] // push: first trigger(s), otherwise counterexamples
+  reason: 'none' | 'solo' | 'team' | 'missing'
+  events: PushEvent[]
+  separated?: boolean
+  upper?: string[]
 }
 export type Entry = {
   approaches?: { id: string; route: string; area: string | null; seconds: number; xyz: [number, number, number] | null }[]
@@ -93,6 +83,7 @@ export type Radar = {
 
 export type Advanced = {
   legacy: boolean
+  unavailable?: boolean
   habits: Record<string, Habit>
   names: Record<string, string> // both teams
   labels: Record<string, { zh: string; en: string }> // zones, floors, routes, pushes, raw area
