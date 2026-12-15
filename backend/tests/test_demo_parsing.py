@@ -523,3 +523,57 @@ def test_parser_preserves_unknown_possession(demos, monkeypatch, drop_column):
     flags = tables["positions"]["has_bomb"]
     assert flags.dtype == pl.Boolean and flags.null_count() > 0 and not flags.any()
     assert (flags.null_count() == len(flags)) == drop_column
+
+
+def test_estimate_from_early_finish_and_out_of_round_stored_ticks(demos, tmp_path, monkeypatch):
+    """M08。只有从完成事件生成估算时可取冻结结束为下限，读取已有开始时间时不可截断。"""
+    from analysis import demo_parser
+    from analysis.advanced import build_advanced
+    from analysis.report import round_detail
+
+    source = next((p for p in demos if p.name == "12.5_mirage.dem"), None)
+    if source is None:
+        pytest.skip("demo 文件夹里没有 12.5_mirage.dem")
+    original = demo_parser._load
+
+    def early_finish(demo, attr):
+        table = original(demo, attr)
+        if attr != "bomb":
+            return table
+        # 使用第一局原有的完成事件和身份。只在内存中移除该局开始事件，把完成改到冻结后 1 tick。
+        first = demo_parser._live_rounds(demo).row(0, named=True)
+        start = first["freeze_end_tick"]
+        in_round = pl.col("tick").is_between(start, first["end_tick"])
+        return table.filter(~(in_round & (pl.col("event") == "start_plant"))).with_columns(
+            tick=pl.when(in_round & (pl.col("event") == "finish_plant")).then(start + 1).otherwise(pl.col("tick")),
+        )
+
+    monkeypatch.setattr(demo_parser, "_load", early_finish)
+    directory = tmp_path / "early-finish"
+    demo_parser.parse_demo(source, directory)
+    path = directory / "rounds.parquet"
+    rounds = pl.read_parquet(path)
+    row = rounds.filter(pl.col("round_num") == 1).row(0, named=True)
+    assert row["plant_tick"] == row["freeze_end_tick"] and row["plant_estimated"]
+    entry = build_advanced(directory, "B")[1]["evidence"][1]["entry"]
+    assert (entry["reason"], entry["seconds"], entry["estimated"]) == ("plant", 0, True)
+    detail = round_detail(directory, 1)
+    assert detail["planted"] and detail["plant_seconds"] == 0 and detail["plant_estimated"]
+
+    # 临时副本中屏蔽其他进点触发，分别写入实测与估算的两侧越界时刻。
+    positions_path = directory / "positions.parquet"
+    first = pl.col("round_num") == 1
+    pl.read_parquet(positions_path).with_columns(
+        area=pl.when(first).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col("area")),
+    ).write_parquet(positions_path)
+    for tick in (row["freeze_end_tick"] - 1, row["end_tick"] + 1):
+        for estimated in (False, True):
+            rounds.with_columns(
+                plant_tick=pl.when(first).then(tick).otherwise(pl.col("plant_tick")),
+                plant_estimated=pl.when(first).then(estimated).otherwise(pl.col("plant_estimated")),
+            ).write_parquet(path)
+            entry = build_advanced(directory, "B")[1]["evidence"][1]["entry"]
+            assert entry["reason"] == "missing" and entry["seconds"] is None and not entry["estimated"]
+            detail = round_detail(directory, 1)
+            assert detail["planted"] and detail["bomb_site"] == row["bomb_site"]
+            assert detail["plant_seconds"] is None and not detail["plant_estimated"]

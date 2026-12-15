@@ -6,6 +6,7 @@ from math import isfinite
 from analysis import rules
 from analysis.places import locate
 from analysis.passages import verdict
+from analysis.plant import plant_info
 from analysis.radar import Radar
 from analysis.utility import round_utility
 
@@ -41,19 +42,42 @@ class Observation:
                 present.update(sid for frame in self.frames.values() for sid in frame)
             self.members[side] = [sid for sid in roster if sid in present or len(roster) == team["player_count"]]
             self.total[side] = team["player_count"]
+        members = [sid for team in self.members.values() for sid in team]
         self.deaths = {}
-        # 仅截止到结束时刻的阵亡能影响站位。全场首杀由有效事件流统一计算。
+        # 只有受害者、回合和时刻都可靠的记录才可用于阵亡标记。
+        incomplete = []
         for event in kills or ():
-            if self.start <= event["tick"] <= self.end:
-                self.deaths.setdefault(event["victim_steam_id"], event)
+            sid, tick = event["victim_steam_id"], event["tick"]
+            if sid is None or tick is None or event["round_num"] is None:
+                incomplete.append(event)
+            elif self.start <= tick <= self.end:
+                self.deaths.setdefault(sid, event)
+
+        self.possible_victims = {}
+        uncertain = set(members) if kills is None else set()
+        latest = self.last_alive() if incomplete or kills is None else None
+        if incomplete:
+            team_of = {p["steam_id"]: p["team"] for p in meta["players"]}
+            for event in incomplete:
+                tick, victim = event["tick"], event["victim_steam_id"]
+                # 不用缺失身份猜测落点。其他已确认阵亡者和事后仍存活者不受影响。
+                possible = {sid for sid in members if sid == victim or (
+                    victim is None and sid not in self.deaths and (tick is None or latest.get(sid, -1) <= tick)
+                )}
+                # 可核实为对敌首杀时，击杀者的队友不可能是这笔记录的受害者。
+                attacker = event["attacker_steam_id"]
+                if victim is None and event.get("is_first_kill") and attacker in team_of:
+                    possible = {sid for sid in possible if team_of[sid] != team_of[attacker]}
+                self.possible_victims[event["seq"]] = possible
+                if tick is None or self.start <= tick <= self.end:
+                    uncertain.update(possible)
         self.utility = round_utility(
-            (sid for team in self.members.values() for sid in team),
-            self.start, self.end, self.deaths, grenades, throws,
-            last_alive=self.last_alive() if kills is None else None,
+            members, self.start, self.end, self.deaths, grenades, throws,
+            last_alive=latest, uncertain_deaths=uncertain,
         )
 
     def last_alive(self):
-        """本局缺阵亡表时，只用本人独立的存活记录核对轨迹。"""
+        """阵亡记录不完整时，只用本人独立的存活记录核对轨迹。"""
         latest = {}
         for tick in self.ticks:
             for sid, pos in self.frames[tick].items():
@@ -63,9 +87,9 @@ class Observation:
             tick = item["tick"]
             if item["status"] == "recorded" and self.start <= tick <= self.end:
                 latest[sid] = max(latest.get(sid, self.start), tick)
-        planter, plant = self.round.get("planter_steam_id"), self.round.get("plant_tick")
-        if planter and plant is not None and self.start <= plant <= self.end and not self.round.get("plant_estimated"):
-            latest[planter] = max(latest.get(planter, self.start), plant)
+        planter, plant = self.round.get("planter_steam_id"), plant_info(self.round)
+        if planter and plant.tick is not None and not plant.estimated:
+            latest[planter] = max(latest.get(planter, self.start), plant.tick)
         return latest
 
     def seconds(self, tick):
@@ -219,28 +243,26 @@ class Observation:
                 return {"id": sid, "route": route, "area": area, "seconds": self.seconds(t), "xyz": coords(p)}
         return None
 
-    def entered(self, tick, reason, site, people):
+    def entered(self, tick, reason, site, people, *, estimated=False):
         approaches = [a for sid in people if (a := self.approach(sid, site, tick))]
         votes = Counter(a["route"] for a in approaches)
         route = next((key for key, count in votes.items() if 2 * count > len(people)), None)
         seconds = self.seconds(tick)
         return {"reason": reason, "site": site, "people": people, "approaches": approaches, "route": route,
-                "seconds": seconds, "pace": rules.classify_tempo(seconds), "snapshot": self.snapshot("T", tick)}
+                "seconds": seconds, "estimated": estimated, "pace": rules.classify_tempo(seconds),
+                "snapshot": self.snapshot("T", tick)}
 
     def attack(self):
-        plant = self.round.get("plant_tick")
-        if plant is not None and not self.start <= plant <= self.end:
-            plant = None
+        plant = plant_info(self.round)
 
-        def planted():
+        def planted(*, observed=False):
             sid = self.round.get("planter_steam_id")
-            site = self.round.get("bomb_site")
-            return self.entered(plant, "plant", site if site in ("A", "B") else None,
-                                [sid] if sid in self.members["T"] else [])
+            return self.entered(plant.tick, "plant", plant.site, [sid] if sid in self.members["T"] else [],
+                                estimated=plant.estimated and not observed)
 
         possible_entry = False
         for tick, frame in self.frames_until("T", self.end):
-            if plant is not None and plant < tick:
+            if plant.tick is not None and plant.tick < tick:
                 return planted()
             sites = defaultdict(list)
             carriers = {}
@@ -265,9 +287,10 @@ class Observation:
             if carriers:
                 targets = set(carriers.values())
                 return self.entered(tick, "carrier", targets.pop() if len(targets) == 1 else None, list(carriers))
-            if plant == tick:
-                return planted()
             targets = [s for s in sites if len(sites[s]) >= rules.ENTRY_MIN_T_IN_SITE]
+            if plant.tick == tick:
+                # 同刻下包优先于人数触发。实测三人同点能独立证实时刻，不改变该局下包时间的来源。
+                return planted(observed=bool(targets))
             if targets:
                 return self.entered(tick, "group", targets[0] if len(targets) == 1 else None,
                                     [sid for s in targets for sid in sites[s]])
@@ -277,18 +300,12 @@ class Observation:
             # 地点缺失只影响否定结论。仅当同帧未知人员可能补足同一包点的人数时才存疑。
             if unknown and unknown + max(map(len, sites.values()), default=0) >= rules.ENTRY_MIN_T_IN_SITE:
                 possible_entry = True
-        if plant is not None:
+        if plant.tick is not None:
             return planted()
-        # 下包证据可排除「未进点」，不能凭最终包点、拆包或引爆推测首次进点时间。
-        no_plant = (
-            "plant_tick" in self.round and self.round["plant_tick"] is None
-            and "bomb_site" in self.round and self.round["bomb_site"] is None
-            and not self.round.get("planter_steam_id") and not self.round.get("plant_estimated")
-            and self.round.get("win_reason") not in ("bomb_defused", "target_bombed")
-        )
+        no_plant = plant.recorded and not plant.planted
         reason = rules.NO_ENTRY if no_plant and not possible_entry and self.covered("T", self.end) else "missing"
         return {"reason": reason, "site": None, "people": [], "approaches": [], "route": None,
-                "seconds": None, "pace": reason, "snapshot": None}
+                "seconds": None, "estimated": False, "pace": reason, "snapshot": None}
 
     def evidence(self):
         visits = self.visits()

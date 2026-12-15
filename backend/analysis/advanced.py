@@ -1,11 +1,12 @@
 """选手卡与逐回合依据。仅把可核对的时刻与回合索引交给前端，不传整场轨迹。"""
 
 import json
+from collections import defaultdict
 from pathlib import Path
 
 import polars as pl
 
-from analysis.death_events import read_deaths, round_events
+from analysis.death_events import group_deaths, read_deaths, round_events
 from analysis.observations import Observation
 from analysis.places import labels
 from analysis.radar import MAPS
@@ -76,18 +77,97 @@ def frequent_places(sid, habit, evidence):
     }
 
 
-def record_events(events, members, teams, totals):
-    """每个原始事件最多一次。首杀、阵亡与助攻的适用范围独立。"""
-    opening = None
+def opening_pair(enemies, uncertain, missing):
+    """先确定第一笔对敌事件，再单独核对双方。不可排序的记录不能让下一笔递补。"""
+    if not uncertain and all(e["tick"] is not None for e in enemies):
+        if not enemies:
+            return None
+        return {"killer": enemies[0]["attacker_steam_id"], "victim": enemies[0]["victim_steam_id"]}
+
+    known = [(e, {e["attacker_steam_id"]}, {e["victim_steam_id"]}) for e in enemies]
+    flagged = [item for item in known + uncertain if item[0].get("is_first_kill") and item[0]["round_num"] is not None]
+    if len(flagged) == 1:
+        event, attackers, victims = flagged[0]
+        killer, victim = event["attacker_steam_id"], event["victim_steam_id"]
+        if killer is None:
+            missing["kills"].update(attackers)
+        if victim is None:
+            missing["deaths"].update(victims)
+        return {"killer": killer, "victim": victim}
+
+    # 有可靠原始序号时可比较缺时间的事件；否则只有已知时刻能排除晚于首笔的记录。
+    events = [e for e, _, _ in known + uncertain]
+    use_seq = any(e["tick"] is None for e in events) and all(e["original_seq"] for e in events)
+
+    def order(event):
+        if use_seq:
+            return (event["seq"],)
+        if event["tick"] is not None:
+            return event["tick"], event["seq"]
+        return None
+
+    ordered = [order(e) for e in enemies if order(e) is not None]
+    first = min(ordered, default=None)
+    candidates = [(e, a, v) for e, a, v in known + uncertain
+                  if first is None or order(e) is None or order(e) <= first]
+    if len(candidates) == 1 and candidates[0][0] in enemies:
+        event = candidates[0][0]
+        return {"killer": event["attacker_steam_id"], "victim": event["victim_steam_id"]}
+    for _, attackers, victims in candidates:
+        missing["kills"].update(attackers)
+        missing["deaths"].update(victims)
+    return None
+
+
+def mark_incomplete(event, members, teams, victims, missing):
+    """只降级这笔事件可能改变的个人总数。受害者与时刻可靠时，D 独立保留。"""
+    if event["victim_steam_id"] is None or event["round_num"] is None or (
+        event["tick"] is None and event.get("weapon") == "world"
+    ):
+        missing["d"].update(victims)
+    if event["cause"] != "kill":
+        return set(), set()
+    attacker = event["attacker_steam_id"]
+    candidates = [attacker] if attacker in members else members
+    attackers = {sid for sid in candidates if any(teams[sid] != teams[v] for v in victims)}
+    victims = {v for v in victims if any(teams[sid] != teams[v] for sid in attackers)}
+    if event.get("is_first_kill") and event["round_num"] is not None and attacker in members:
+        # 原始首杀标志可证明对敌关系，不能用它反推受害者身份。
+        return {attacker}, victims
+    missing["k"].update(attackers)
+    key = weapon_key(event.get("weapon"))
+    if not key or key in SNIPER_WEAPONS:
+        missing["sniper_kills"].update(attackers)
+    assister = event.get("assister_steam_id")
+    for sid in members:
+        if (sid == assister or not event.get("assist_recorded", True)) and any(
+            sid != a and teams[sid] == teams[a] for a in attackers
+        ):
+            missing["a"].add(sid)
+    return attackers, victims
+
+
+def record_events(events, members, teams, totals, possible_victims, missing):
+    """同一条事件分别核对阵亡、对敌击杀、助攻和首杀首死。"""
+    enemies, uncertain = [], []
     for event in events:
         attacker, victim = event["attacker_steam_id"], event["victim_steam_id"]
-        if victim not in members:
-            continue
-        totals[victim]["d"] += 1
-        if event["cause"] != "kill" or attacker not in members or teams[attacker] == teams[victim]:
-            continue
-        if opening is None:
-            opening = {"killer": attacker, "victim": victim}
+        assigned = event["round_num"] is not None
+        unknown_world = event.get("weapon") == "world" and event["tick"] is None
+        if assigned and victim in members and not unknown_world:
+            totals[victim]["d"] += 1
+        if not assigned or victim is None or unknown_world or (event["cause"] == "kill" and attacker is None):
+            victims = possible_victims.get(event["seq"], {victim} if victim in members else set())
+            attackers, victims = mark_incomplete(event, members, teams, victims, missing)
+            if attackers:
+                uncertain.append((event, attackers, victims))
+            if not (assigned and event["cause"] == "kill" and event.get("is_first_kill") and attacker in members):
+                continue
+        else:
+            if (event["cause"] != "kill" or attacker not in members or victim not in members
+                    or teams[attacker] == teams[victim]):
+                continue
+            enemies.append(event)
         total = totals[attacker]
         total["k"] += 1
         key = weapon_key(event.get("weapon"))
@@ -98,14 +178,13 @@ def record_events(events, members, teams, totals):
 
         assister = event.get("assister_steam_id")
         if not event.get("assist_recorded", True):
-            # 只有本局在场且可能参与了这次助攻的队友受影响。
             for sid in members:
                 if sid != attacker and teams[sid] == teams[attacker]:
                     totals[sid]["a"] = None
         elif (assister in members and assister != attacker and teams[assister] == teams[attacker]
               and totals[assister]["a"] is not None):
             totals[assister]["a"] += 1
-    return opening
+    return opening_pair(enemies, uncertain, missing)
 
 
 def player_cards(habits, names, legacy, totals, evidence):
@@ -185,22 +264,21 @@ def build_advanced(match_dir, focus):
     deaths = read_deaths(directory)
     assists = (deaths is not None and "assister_steam_id" in deaths.columns
                and meta.get("kill_fields", {}).get("assists", True))
-    kills = {} if deaths is None else {
-        rn: group for (rn,), group in deaths.partition_by("round_num", as_dict=True).items()
-    }
     team_of = {p["steam_id"]: p["team"] for p in meta["players"]}
     zero = 0 if deaths is not None else None
     totals = {sid: {"k": zero, "d": zero, "a": 0 if assists else None, "sniper_kills": zero} for sid in names}
     rounds = pl.read_parquet(directory / "rounds.parquet").sort("round_num").to_dicts()
+    kills = group_deaths(deaths, rounds, names)
     if radar and build is None and not matches_spawns(radar, meta, teams, positions, rounds):
         radar = None
     evidence, ct = {}, set()
+    missing = defaultdict(set)
     for row in rounds:
         rn = row["round_num"]
         sides = teams[rn].to_dicts()
         if any(t["team"] == focus and t["side"] == "CT" for t in sides):
             ct.add(rn)
-        events = list(round_events(row, kills[rn].iter_rows(named=True) if rn in kills else ()))
+        events = list(round_events(row, kills[rn]))
         observation = Observation(
             meta, radar, row, sides,
             positions[rn].iter_rows(named=True) if rn in positions else (),
@@ -210,12 +288,20 @@ def build_advanced(match_dir, focus):
             throws[rn].iter_rows(named=True) if rn in throws else (),
         )
         evidence[rn] = observation.evidence()
-        evidence[rn]["opening"] = record_events(events, evidence[rn]["players"], team_of, totals)
+        evidence[rn]["opening"] = record_events(
+            events, evidence[rn]["players"], team_of, totals, observation.possible_victims, missing,
+        )
     public = radar.public(name) if radar else None
     zones = public.get("zones", []) if public else []
     habits = {p["steam_id"]: habit_for(p["steam_id"], evidence, ct, zones)
               for p in meta["players"] if p["team"] == focus}
     cards = player_cards(habits, names, legacy, totals, evidence)
+    for card in cards:
+        for field, affected in missing.items():
+            if card["id"] in affected:
+                card[field] = None
+        if card["kills"] is None or card["deaths"] is None:
+            card["openers"] = None
     for row in evidence.values():
         for player in row["players"].values():
             player.pop("visits", None)

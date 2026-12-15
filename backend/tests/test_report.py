@@ -342,3 +342,32 @@ def test_draw_unknown_and_estimated_plant_do_not_change_score(tmp_path):
     assert rows[0]["plant_recorded"] and rows[0]["plant_estimated"] and rows[0]["plant_seconds"] == 40
     assert rows[1]["win_reason"] == "round_draw" and rows[2]["win_reason"] == "unknown"
     assert not rows[3]["plant_recorded"]
+
+
+@pytest.mark.parametrize("delta,seconds", [
+    (0, 0.0), (100 * TICK_RATE, 100.0), (-1, None), (100 * TICK_RATE + 1, None),
+    (None, None), (8.5, None), (float("nan"), None), (float("inf"), None),
+])
+def test_plant_time_must_be_a_tick_within_the_closed_round(tmp_path, delta, seconds):
+    directory = make_match(tmp_path / "m", [RoundSpec(win_reason="bomb_defused", bomb_site="A")])
+    path = directory / "rounds.parquet"
+    table = pl.read_parquet(path)
+    start = table["freeze_end_tick"][0]
+    table.with_columns(
+        plant_tick=pl.lit(start + delta if delta is not None else None),
+        plant_estimated=pl.lit(True),
+    ).write_parquet(path)
+    detail = round_detail(directory, 1)
+    assert detail["planted"] and detail["bomb_site"] == "A" and detail["win_reason"] == "bomb_defused"
+    assert detail["plant_seconds"] == seconds
+    assert detail["plant_estimated"] is detail["plant_recorded"] is (seconds is not None)
+
+
+@pytest.mark.parametrize("reason,planted", [("target_saved", False), ("target_bombed", True), ("bomb_defused", True)])
+def test_plant_fact_without_site_or_start(tmp_path, reason, planted):
+    directory = make_match(tmp_path / "m", [RoundSpec(win_reason=reason)])
+    detail = round_detail(directory, 1)
+    assert detail["planted"] is planted
+    assert detail["plant_recorded"] is not planted
+    assert detail["plant_estimated"] is False
+    assert detail["plant_seconds"] is detail["bomb_site"] is None

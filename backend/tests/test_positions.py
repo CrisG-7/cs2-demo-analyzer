@@ -323,3 +323,61 @@ def test_valid_estimated_plant_start_is_independent_of_site_and_possession(tmp_p
     assert (entry["reason"], entry["site"], entry["seconds"], entry["pace"]) == ("plant", site, 17, "fast")
     detail = round_detail(tmp_path, 1)
     assert detail["plant_estimated"] and detail["plant_seconds"] == 17
+
+
+@pytest.mark.parametrize("changes,reason,seconds,estimated", [
+    ({}, "plant", 36, True),
+    ({(35.875, T[0]): (*SITE_A, True)}, "carrier", 35.875, False),
+    ({(36, T[0]): (*SITE_A, True)}, "carrier", 36, False),
+    ({(36.125, T[0]): (*SITE_A, True)}, "plant", 36, True),
+    ({(35.875, sid): SITE_B for sid in T[:3]}, "group", 35.875, False),
+    ({(36, sid): SITE_B for sid in T[:3]}, "plant", 36, False),
+    ({(36, sid): SITE_B for sid in T[:2]}, "plant", 36, True),
+])
+def test_entry_estimate_depends_on_its_own_first_trigger(tmp_path, changes, reason, seconds, estimated):
+    from analysis.report import round_detail
+
+    report(tmp_path, changes, end=41, plant=36)
+    path = tmp_path / "rounds.parquet"
+    pl.read_parquet(path).with_columns(plant_estimated=pl.lit(True)).write_parquet(path)
+    entry = build_advanced(tmp_path, "B")[1]["evidence"][1]["entry"]
+    assert (entry["reason"], entry["seconds"], entry["estimated"]) == (reason, seconds, estimated)
+    if reason == "plant":
+        assert entry["people"] == [T[1]]  # 同刻人数佐证时间，仍保留下包触发的入口归属
+    detail = round_detail(tmp_path, 1)
+    assert detail["planted"] and detail["plant_estimated"] and detail["plant_seconds"] == 36
+
+
+@pytest.mark.parametrize("sec,pace", [(30, "fast"), (30.0625, "normal"), (70, "normal"), (70.0625, "slow")])
+def test_estimated_time_and_approximate_location_are_independent(tmp_path, sec, pace):
+    report(tmp_path, {}, end=73, plant=sec)
+    path = tmp_path / "rounds.parquet"
+    for estimated in (False, True):
+        pl.read_parquet(path).with_columns(plant_estimated=pl.lit(estimated)).write_parquet(path)
+        entry = build_advanced(tmp_path, "A")[1]["evidence"][1]["entry"]
+        assert entry["estimated"] is estimated
+        assert (entry["seconds"], entry["pace"], entry["snapshot"]["sampled"]) == (sec, pace, int(sec))
+
+
+@pytest.mark.parametrize("tick", [START - 1, START + 45 * RATE])
+@pytest.mark.parametrize("observed", [False, True])
+def test_out_of_round_plant_does_not_supply_first_entry(tmp_path, tick, observed):
+    from analysis.report import round_detail
+
+    changes = {(30, T[1]): (*SITE_B, True)} if observed else {}
+    report(tmp_path, changes, end=40.921875)
+    path = tmp_path / "rounds.parquet"
+    pl.read_parquet(path).with_columns(
+        plant_tick=pl.lit(tick), plant_estimated=pl.lit(True), bomb_site=pl.lit("A"),
+    ).write_parquet(path)
+    evidence = build_advanced(tmp_path, "B")[1]["evidence"][1]
+    entry = evidence["entry"]
+    assert not entry["estimated"] and evidence["setup"]["T"]["sampled"] == 20
+    if observed:
+        assert (entry["reason"], entry["site"], entry["seconds"]) == ("carrier", "B", 30)
+    else:
+        assert entry["reason"] == entry["pace"] == "missing"
+        assert entry["seconds"] is entry["site"] is entry["route"] is entry["snapshot"] is None
+    detail = round_detail(tmp_path, 1)
+    assert detail["end_seconds"] == 40.92 and detail["planted"] and detail["bomb_site"] == "A"
+    assert detail["plant_seconds"] is None and not detail["plant_estimated"]

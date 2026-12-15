@@ -46,7 +46,7 @@ def active_throws(rounds, roster, shots, events):
     })
 
 
-def round_utility(members, start, end, deaths, grenades, throws, *, last_alive=None):
+def round_utility(members, start, end, deaths, grenades, throws, *, last_alive=None, uncertain_deaths=None):
     """有阵亡表时按阵亡时刻核对，缺表时传入本人最后确认存活的时刻（可为空字典）。"""
     actions = {(r["steam_id"], r["type"]): r for r in throws}
     tracks = defaultdict(list)
@@ -60,10 +60,10 @@ def round_utility(members, start, end, deaths, grenades, throws, *, last_alive=N
         death = deaths[sid]["tick"] if sid in deaths else end + 1
         # 轨迹首帧必须严格早于独立依据。本人稍后明确投出的其他道具也能证明存活。
         confirmed_before = death
-        if last_alive is not None:
+        if last_alive is not None and (uncertain_deaths is None or sid in uncertain_deaths):
             later_actions = (t for kind in UTILITY for t in actions.get((sid, kind), {}).get("ticks", ())
                              if start <= t <= end)
-            confirmed_before = max(last_alive.get(sid, start), max(later_actions, default=start))
+            confirmed_before = min(death, max(last_alive.get(sid, start), max(later_actions, default=start)))
         counts, at_least = {}, []
         for kind in UTILITY:
             row = actions.get((sid, kind))

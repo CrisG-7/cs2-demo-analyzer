@@ -15,7 +15,8 @@ from typing import Any
 import polars as pl
 
 from analysis import rules
-from analysis.death_events import FLAGS, read_deaths, round_events
+from analysis.death_events import FLAGS, group_deaths, read_deaths, round_events
+from analysis.plant import plant_info
 from analysis.weapons import weapon_key, weapon_name
 
 # 报告里购买类型的排列顺序
@@ -25,7 +26,7 @@ BUY_ORDER = (rules.FULL, rules.HALF, rules.FORCE, rules.ECO, rules.PISTOL)
 LOW_BUYS = frozenset({rules.ECO, rules.HALF, rules.FORCE})
 
 # 基础报告或进阶数据结构、标定变了就加 1。存下来的旧报告打开时按新的重算。
-REPORT_VERSION = 7
+REPORT_VERSION = 8
 
 
 def player_names(roster):
@@ -211,7 +212,8 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
     """一个回合的购买、击杀顺序、下包和结束。没有这个回合时返回 None。"""
     d = Path(match_dir)
     this_round = pl.col("round_num") == round_num
-    previous = pl.read_parquet(d / "rounds.parquet").filter(pl.col("round_num") <= round_num)
+    rounds = pl.read_parquet(d / "rounds.parquet")
+    previous = rounds.filter(pl.col("round_num") <= round_num)
     found = previous.filter(this_round)
     if found.height == 0:
         return None
@@ -242,11 +244,17 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
         return p and {"name": names[steam_id], "side": teams[p["team"]]["side"]}
 
     table = read_deaths(d)
-    events = table.filter(this_round).iter_rows(named=True) if table is not None else ()
+    events = group_deaths(table, rounds.to_dicts(), players)[round_num]
+    incomplete = False
     fields = meta.get("kill_fields", {})
     kills = []
     for k in round_events(r, events):
+        if k["round_num"] is None or k["tick"] is None:
+            incomplete = True
+            continue
         cause = k["cause"]
+        if not k["victim_steam_id"] or (cause == "kill" and not k["attacker_steam_id"]):
+            incomplete = True
         raw = k.get("weapon") if cause == "kill" else None
         kills.append({
             "seq": k["seq"],
@@ -258,21 +266,20 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
             "weapon_key": weapon_key(raw) or None,
             **{key: k.get(key) if cause == "kill" and fields.get(key, True) else None for key in FLAGS},
         })
-    site, planted = r.get("bomb_site"), r.get("plant_tick")
-    plant_recorded = site in ("A", "B") and planted is not None
-    if site is None and planted is None and r["win_reason"] not in ("target_bombed", "bomb_defused"):
-        plant_recorded = "bomb_site" in r and "plant_tick" in r
+    plant = plant_info(r)
     return {
         "round": round_num,
         "winner": r["winner"],
         "win_reason": r["win_reason"],
         "score": {team: (previous["winner"] == team).sum() for team in ("A", "B")},
         "end_seconds": seconds(r["end_tick"]),
-        "bomb_site": site,
-        "plant_seconds": seconds(planted),
-        "plant_recorded": plant_recorded,
-        "plant_estimated": r.get("plant_estimated"),
+        "bomb_site": plant.site,
+        "planted": plant.planted,
+        "plant_seconds": seconds(plant.tick),
+        "plant_recorded": plant.recorded,
+        "plant_estimated": plant.estimated,
         "teams": teams,
         "kills_recorded": table is not None,
+        "kills_incomplete": incomplete,
         "kills": kills,
     }

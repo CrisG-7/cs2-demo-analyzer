@@ -59,31 +59,76 @@ def death_events(kills: pl.DataFrame, raw: pl.DataFrame | None) -> tuple[pl.Data
 
 
 def read_deaths(directory):
-    """旧表未记录序号时，沿用该表的原始行序。无明细与明确零击杀分开。"""
+    """保留残缺记录。缺整表与明确零击杀分开，旧表按原始行序区分同刻事件。"""
     path = directory / "kills.parquet"
     if not path.is_file():
         return None
-    table = pl.read_parquet(path)
-    if not {"tick", "round_num", "attacker_steam_id", "victim_steam_id"} <= set(table.columns):
-        return None
-    if "seq" not in table.columns:
-        table = table.with_row_index("seq")
-    return table.sort("tick", "seq")
+    return pl.read_parquet(path)
+
+
+def _integer(value):
+    if (type(value) is int or (isinstance(value, float) and value.is_integer())) and value >= 0:
+        return int(value)
+    return None
+
+
+def group_deaths(table, rounds, players):
+    """按原始回合区间恢复缺失局号。没有足够依据的行只标记缺失，不分配给某一局。"""
+    grouped = defaultdict(list)
+    if table is None:
+        return grouped
+    by_number = {r["round_num"]: r for r in rounds}
+    starts = defaultdict(list)
+    for row in rounds:
+        starts[row.get("start_tick")].append(row["round_num"])
+    has_seq = "seq" in table.columns
+    for index, event in enumerate(table.iter_rows(named=True)):
+        tick = event["tick"] = _integer(event.get("tick"))
+        rn = _integer(event.get("round_num"))
+        if rn not in by_number:
+            rn = None
+            if tick is not None:
+                # 与解析时的 with_round 同口径，正常局后击杀仍属于上一局。
+                if None not in starts:
+                    start = max((t for t in starts if t <= tick), default=None)
+                    owners = starts.get(start, [])
+                else:
+                    owners = [n for n, r in by_number.items() if r["freeze_end_tick"] <= tick <= r["end_tick"]]
+                if len(owners) == 1:
+                    rn = owners[0]
+        event["round_num"] = rn
+        for field in ("attacker_steam_id", "victim_steam_id"):
+            if event.get(field) not in players:
+                event[field] = None
+        seq = _integer(event.get("seq"))
+        event["original_seq"] = seq is not None
+        event["seq"] = seq if seq is not None else (-index - 1 if has_seq else index)
+        if rn is None:
+            for number in by_number:
+                grouped[number].append(event)
+        else:
+            grouped[rn].append(event)
+    return grouped
 
 
 def round_events(row, deaths):
-    """详情、选手统计和站位共用同一条有序事件流。"""
+    """同一份事件用于详情、选手和站位。时间未知的记录不进入时间线。"""
     seen = set()
-    for event in deaths:
+    for event in sorted(deaths, key=lambda e: (e["tick"] is None, e["tick"], e["seq"])):
         seq = event["seq"]
         if seq in seen:
             continue
         seen.add(seq)
         weapon = event.get("weapon")
-        self_inflicted = event["attacker_steam_id"] in (None, event["victim_steam_id"])
-        in_play = row["freeze_end_tick"] <= event["tick"] <= row["end_tick"]
-        if self_inflicted and weapon == "world" and not in_play:
-            # 冻结期和回合结束后的离服。保留对局内环境阵亡和结束后的正常击杀。
+        attacker, victim = event["attacker_steam_id"], event["victim_steam_id"]
+        tick = event["tick"]
+        if weapon == "world" and tick is not None and not row["freeze_end_tick"] <= tick <= row["end_tick"]:
             continue
-        cause = "c4" if weapon == "planted_c4" else "suicide" if self_inflicted or weapon == "world" else "kill"
-        yield {**event, "cause": cause, "is_first_kill": event.get("is_first_kill", False)}
+        if weapon == "planted_c4":
+            cause = "c4"
+        elif weapon == "world" or (attacker is not None and attacker == victim):
+            cause = "suicide"
+        else:
+            # 普通击杀缺少攻击者时仍保留受害者和时刻，不能按自杀处理。
+            cause = "kill"
+        yield {**event, "cause": cause}
