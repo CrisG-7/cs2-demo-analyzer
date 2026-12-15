@@ -25,7 +25,7 @@ BUY_ORDER = (rules.FULL, rules.HALF, rules.FORCE, rules.ECO, rules.PISTOL)
 LOW_BUYS = frozenset({rules.ECO, rules.HALF, rules.FORCE})
 
 # 基础报告或进阶数据结构、标定变了就加 1。存下来的旧报告打开时按新的重算。
-REPORT_VERSION = 6
+REPORT_VERSION = 7
 
 
 def player_names(roster):

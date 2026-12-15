@@ -132,6 +132,24 @@ def player_cards(habits, names, legacy, totals, evidence):
 DETAIL_ERRORS = (OSError, json.JSONDecodeError, pl.exceptions.PolarsError, KeyError)
 
 
+def detail_revision(directory: Path | None) -> dict | None:
+    """缓存按本场实际可用的明细失效。只查文件状态，无需每次重开都读整场轨迹。"""
+    if directory is None:
+        return None
+    revision = {}
+    for name in ("meta.json", "rounds.parquet", "team_rounds.parquet", "kills.parquet",
+                 "positions.parquet", "equipment.parquet", "grenades.parquet", "utility.parquet"):
+        try:
+            stat = (directory / name).stat()
+        except FileNotFoundError:
+            revision[name] = None
+        except OSError:
+            return None
+        else:
+            revision[name] = [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
+    return revision
+
+
 def restore_advanced(match_dir, focus):
     if match_dir:
         try:

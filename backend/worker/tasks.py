@@ -17,7 +17,7 @@ from typing import Any
 
 from sqlalchemy import text
 
-from analysis.advanced import build_advanced, restore_advanced
+from analysis.advanced import build_advanced, detail_revision, restore_advanced
 from analysis.demo_parser import DemoError
 from analysis.measure_worker import read_payload
 from analysis.report import build_overview, build_report, read_meta
@@ -107,6 +107,7 @@ def analyze(job: Job, stop: threading.Event) -> None:
     _start_step(job, REPORT)
     # 新上传必须完整分析后才能清理原件。旧报告换队时允许仅展示可恢复的基础信息。
     build = restore_advanced if saved_overview else build_advanced
+    report["_details"] = detail_revision(match_dir)
     report["players"], advanced = build(match_dir, focus)
     _delete_raw_demo(job)
     with transaction(write=True) as connection:
