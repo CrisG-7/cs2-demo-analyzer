@@ -12,7 +12,7 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel
 from sqlalchemy import Connection, Row, text
 
-from analysis.advanced import build_advanced
+from analysis.advanced import DETAIL_ERRORS, detail_revision, restore_advanced
 from analysis.report import round_detail, up_to_date
 from app.errors import AppError
 from db.engine import data_dir, transaction
@@ -237,17 +237,23 @@ def report(public_id: str, team: Literal["A", "B"]) -> dict[str, Any]:
         summary["teams"][key]["score"] = row.final_score
     overview = json.loads(match.overview_json)
     base = up_to_date(json.loads(analysis.report_json), overview, team)
-    if "players" in base and analysis.advanced_json:
+    directory = data_dir() / match.parquet_dir if match.parquet_dir else None
+    revision = detail_revision(directory)
+    cached = base.pop("_details", None)
+    if revision is not None and cached == revision and "players" in base and analysis.advanced_json:
         advanced = json.loads(analysis.advanced_json)
     else:
-        # 0.3.0 已清理原文件，直接从该场明细恢复；不占用写锁做计算。
-        base["players"], advanced = build_advanced(data_dir() / match.parquet_dir, team)
+        # 两队各自核对明细，失效后同步重建选手卡和逐回合依据。文件状态只存本地。
+        base["players"], advanced = restore_advanced(directory, team)
+        if advanced.get("unavailable") or revision is None or revision != detail_revision(directory):
+            return {**summary, "focus": team, **overview, **base, "advanced": advanced}
         with transaction(write=True) as connection:
             connection.execute(
                 text("""UPDATE analyses SET report_json=:base, advanced_json=:advanced
                         WHERE id=:id AND status='ready' AND report_json=:previous"""),
                 {"id": analysis.id, "previous": analysis.report_json,
-                 "base": json.dumps(base, ensure_ascii=False), "advanced": json.dumps(advanced, ensure_ascii=False)},
+                 "base": json.dumps({**base, "_details": revision}, ensure_ascii=False),
+                 "advanced": json.dumps(advanced, ensure_ascii=False)},
             )
     return {**summary, "focus": team, **overview, **base, "advanced": advanced}
 
@@ -256,7 +262,10 @@ def report(public_id: str, team: Literal["A", "B"]) -> dict[str, Any]:
 def round_info(public_id: str, round_num: int) -> dict[str, Any]:
     with transaction() as connection:
         match = find_match(connection, public_id)
-    detail = round_detail(data_dir() / match.parquet_dir, round_num) if match.parquet_dir else None
+    try:
+        detail = round_detail(data_dir() / match.parquet_dir, round_num) if match.parquet_dir else None
+    except DETAIL_ERRORS as exc:
+        raise AppError(503, "not_ready") from exc
     if detail is None:
         raise AppError(404, "not_found")
     return detail

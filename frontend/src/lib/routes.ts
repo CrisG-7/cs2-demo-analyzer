@@ -11,6 +11,13 @@ export const economy = (id: string, team: Team) => `${report(id, team)}/economy`
 export const positions = (id: string, team: Team) => `${report(id, team)}/positions`
 export const players = (id: string, team: Team) => `${report(id, team)}/players`
 
+// 示例只读静态数据，不访问比赛、分析和历史接口。
+export const example = positions('example', 'B')
+export const reportData = (id: string, team: Team | null) =>
+  id === 'example' ? `/example/${team}.json` : `/api/matches/${id}/analyses/${team ?? '-'}/report`
+export const roundData = (id: string, round: number) =>
+  id === 'example' ? `/example/rounds/${round}.json` : `/api/matches/${id}/rounds/${round}`
+
 export const reportTabs = { overview: report, economy, positions, players }
 export type ReportTab = keyof typeof reportTabs
 

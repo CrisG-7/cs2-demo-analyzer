@@ -34,7 +34,10 @@ SCHEMA = {
     },
     "kills": {
         "tick": pl.Int32, "round_num": pl.Int32, "attacker_steam_id": pl.String, "victim_steam_id": pl.String,
-        "weapon": pl.String, "headshot": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String,
+        "weapon": pl.String, "seq": pl.UInt32, "source_order": pl.UInt32,
+        "assister_steam_id": pl.String, "assist_recorded": pl.Boolean,
+        "headshot": pl.Boolean, "thrusmoke": pl.Boolean, "airborne": pl.Boolean, "attackerblind": pl.Boolean,
+        "noscope": pl.Boolean, "penetrated": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String,
         "victim_x": pl.Float32, "victim_y": pl.Float32, "victim_z": pl.Float32, "is_first_kill": pl.Boolean,
     },
     "equipment": {
@@ -113,7 +116,7 @@ def test_files_follow_the_schema(matches):
             assert dict(tables[table].schema) == schema, (name, table)
         meta = tables["meta"]
         # A8：meta.json 只写数据库文档列出的内容
-        assert set(meta) == {"map", "map_version", "parser", "sample_rate_hz", "tick_rate", "teams", "players"}, name
+        assert set(meta) == {"map", "map_version", "parser", "kill_fields", "sample_rate_hz", "tick_rate", "teams", "players"}, name
         assert "build_num" in meta["map_version"], name
         assert meta["map"].startswith("de_") and meta["parser"].startswith("awpy ") and meta["sample_rate_hz"] == 8
         assert meta["tick_rate"] > 0
@@ -456,3 +459,123 @@ def test_real_throws_and_ambiguous_legacy_tracks(
                 sid = person["steam_id"]
                 assert other["evidence"][number]["players"][sid]["utility"]["flash"] == 2
                 assert len(other["habits"][sid]["utility"]["flash"]) == 14
+
+
+def test_death_events_include_their_own_verified_status(matches):
+    from analysis.death_events import FLAGS
+
+    for name, tables in matches.items():
+        kills = tables["kills"]
+        assert tables["meta"]["kill_fields"] == dict.fromkeys((*FLAGS, "assists"), True), name
+        assert kills["source_order"].equals(kills["seq"]), name
+        assert kills["seq"].n_unique() == kills.height and kills["assist_recorded"].all(), name
+        assert all(kills[k].null_count() == 0 for k in FLAGS), name
+        assert kills.select("tick", "seq").equals(kills.select("tick", "seq").sort("tick", "seq")), name
+
+
+def test_mirage_player_totals_and_close_events(measured, matches):
+    """D01、D05、D08 和 P06–08。以事件对应样本，避免把私人标识写进仓库。"""
+    from analysis.advanced import build_advanced
+    from analysis.report import round_detail
+
+    if "12.5_mirage.dem" not in matches:
+        pytest.skip("demo 文件夹里没有 12.5_mirage.dem")
+    directory = measured[0] / "matches" / "12.5_mirage"
+    a, _ = build_advanced(directory, "A")
+    b, report = build_advanced(directory, "B")
+    opening = report["evidence"][14]["opening"]
+    player = next(p for p in b if p["id"] == opening["killer"])
+    assert (player["k"], player["d"], player["a"]) == (16, 17, 4)
+    assert report["habits"][player["id"]]["kills"] == [2, 5, 14]
+    assert report["habits"][player["id"]]["deaths"] == [13, 18, 20]
+    sniper = next(p for p in a if p["id"] == report["evidence"][1]["opening"]["killer"])
+    assert sniper["sniper_kills"] == 4
+    details = {rn: round_detail(directory, rn) for rn in range(1, 22)}
+    assert sum(len(row["kills"]) for row in details.values()) == 145
+    assert len(details[21]["kills"]) == 7
+    row = details[14]
+    assert row["winner"] == "B" and row["score"] == {"A": 7, "B": 7}
+    assert row["plant_recorded"] and row["plant_seconds"] is None
+    assert [k["seconds"] for k in row["kills"]] == [10.52, 13.19, 14.73, 19.31, 21.30]
+    assert row["end_seconds"] == row["kills"][-1]["seconds"]
+    assert [k["headshot"] for k in row["kills"]] == [True, True, True, False, False]
+    assert row["teams"]["B"] == {"side": "CT", "buy": "full", "equipment_total": 19600, "equipment": 3920, "money": 360}
+    assert row["teams"]["A"] == {"side": "T", "buy": "eco", "equipment_total": 4650, "equipment": 930, "money": 1360}
+    assert details[15]["score"] == {"A": 8, "B": 7}
+    assert [k["seconds"] for k in details[15]["kills"][3:5]] == [31.34, 31.38]
+
+
+@pytest.mark.parametrize("drop_column", [False, True])
+def test_parser_preserves_unknown_possession(demos, monkeypatch, drop_column):
+    """在内存中遮除持包者记录或整列，文件与其他采集字段不变。"""
+    from analysis import demo_parser
+
+    original = demo_parser._call
+
+    def masked(demo, method, **kwargs):
+        table = original(demo, method, **kwargs)
+        if method != "snapshots":
+            return table
+        if drop_column:
+            return table.drop("has_bomb")
+        return table.with_columns(has_bomb=pl.when(pl.col("has_bomb")).then(None).otherwise(False))
+
+    monkeypatch.setattr(demo_parser, "_call", masked)
+    tables, _, _ = demo_parser.build_match(min(demos, key=lambda p: p.stat().st_size))
+    flags = tables["positions"]["has_bomb"]
+    assert flags.dtype == pl.Boolean and flags.null_count() > 0 and not flags.any()
+    assert (flags.null_count() == len(flags)) == drop_column
+
+
+def test_estimate_from_early_finish_and_out_of_round_stored_ticks(demos, tmp_path, monkeypatch):
+    """M08。只有从完成事件生成估算时可取冻结结束为下限，读取已有开始时间时不可截断。"""
+    from analysis import demo_parser
+    from analysis.advanced import build_advanced
+    from analysis.report import round_detail
+
+    source = next((p for p in demos if p.name == "12.5_mirage.dem"), None)
+    if source is None:
+        pytest.skip("demo 文件夹里没有 12.5_mirage.dem")
+    original = demo_parser._load
+
+    def early_finish(demo, attr):
+        table = original(demo, attr)
+        if attr != "bomb":
+            return table
+        # 使用第一局原有的完成事件和身份。只在内存中移除该局开始事件，把完成改到冻结后 1 tick。
+        first = demo_parser._live_rounds(demo).row(0, named=True)
+        start = first["freeze_end_tick"]
+        in_round = pl.col("tick").is_between(start, first["end_tick"])
+        return table.filter(~(in_round & (pl.col("event") == "start_plant"))).with_columns(
+            tick=pl.when(in_round & (pl.col("event") == "finish_plant")).then(start + 1).otherwise(pl.col("tick")),
+        )
+
+    monkeypatch.setattr(demo_parser, "_load", early_finish)
+    directory = tmp_path / "early-finish"
+    demo_parser.parse_demo(source, directory)
+    path = directory / "rounds.parquet"
+    rounds = pl.read_parquet(path)
+    row = rounds.filter(pl.col("round_num") == 1).row(0, named=True)
+    assert row["plant_tick"] == row["freeze_end_tick"] and row["plant_estimated"]
+    entry = build_advanced(directory, "B")[1]["evidence"][1]["entry"]
+    assert (entry["reason"], entry["seconds"], entry["estimated"]) == ("plant", 0, True)
+    detail = round_detail(directory, 1)
+    assert detail["planted"] and detail["plant_seconds"] == 0 and detail["plant_estimated"]
+
+    # 临时副本中屏蔽其他进点触发，分别写入实测与估算的两侧越界时刻。
+    positions_path = directory / "positions.parquet"
+    first = pl.col("round_num") == 1
+    pl.read_parquet(positions_path).with_columns(
+        area=pl.when(first).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col("area")),
+    ).write_parquet(positions_path)
+    for tick in (row["freeze_end_tick"] - 1, row["end_tick"] + 1):
+        for estimated in (False, True):
+            rounds.with_columns(
+                plant_tick=pl.when(first).then(tick).otherwise(pl.col("plant_tick")),
+                plant_estimated=pl.when(first).then(estimated).otherwise(pl.col("plant_estimated")),
+            ).write_parquet(path)
+            entry = build_advanced(directory, "B")[1]["evidence"][1]["entry"]
+            assert entry["reason"] == "missing" and entry["seconds"] is None and not entry["estimated"]
+            detail = round_detail(directory, 1)
+            assert detail["planted"] and detail["bomb_site"] == row["bomb_site"]
+            assert detail["plant_seconds"] is None and not detail["plant_estimated"]

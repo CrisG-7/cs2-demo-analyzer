@@ -1,72 +1,72 @@
-"""报告地点对照。以解析器地点名为键，保留原始值供核对。"""
+"""build 10955。报点、原始地点和雷达分区分别保留，禁止按最近文字匹配。"""
 
-PLACES = {
-    "upper": ("上层", "Upper"), "lower": ("下层", "Lower"),
-    "BombsiteA": ("A 点", "A site"), "BombsiteB": ("B 点", "B site"),
-    "CTSpawn": ("CT 出生点", "CT spawn"), "TSpawn": ("T 出生点", "T spawn"),
-    "Middle": ("中路", "Mid"), "Mid": ("中路", "Mid"), "MidDoors": ("中门", "Mid doors"),
-    "TopofMid": ("中路上段", "Top mid"), "LowerMid": ("中路下段", "Lower mid"),
-    "SecondMid": ("侧道", "Second mid"), "MidRoof": ("中路屋顶", "Mid roof"),
-    "Apartments": ("二楼", "Apartments"), "Connector": ("连接", "Connector"),
-    "TRamp": ("T 坡", "T ramp"), "Catwalk": ("小道", "Catwalk"),
-    "PalaceInterior": ("宫殿", "Palace"), "PalaceAlley": ("宫殿外", "Palace alley"),
-    "Jungle": ("丛林", "Jungle"), "Ladder": ("梯子间", "Ladder"),
-    "Shop": ("超市", "Market"), "SnipersNest": ("窗口", "Window"),
-    "BackAlley": ("后巷", "Back alley"), "SideAlley": ("侧巷", "Side alley"),
-    "Underpass": ("下水道", "Underpass"), "House": ("房屋", "House"),
-    "Scaffolding": ("脚手架", "Scaffolding"), "Truck": ("卡车", "Truck"),
-    "Stairs": ("楼梯", "Stairs"), "LongA": ("A 大", "A long"),
-    "ARamp": ("A 坡", "A ramp"), "BDoors": ("B 门", "B doors"),
-    "Hole": ("狗洞", "Window"), "ExtendedA": ("A 小", "A short"),
-    "ShortStairs": ("小道楼梯", "Short stairs"), "LongDoors": ("A 大门", "Long doors"),
-    "LowerTunnel": ("下层通道", "Lower tunnel"), "UpperTunnel": ("上层通道", "Upper tunnel"),
-    "TunnelStairs": ("通道楼梯", "Tunnel stairs"), "UnderA": ("A 点下方", "Under A"),
-    "OutsideLong": ("大门外", "Outside long"), "OutsideTunnel": ("通道外", "Outside tunnel"),
-    "Pit": ("大坑", "Pit"), "Side": ("侧面", "Side"), "Tunnel": ("通道", "Tunnel"),
-    "Alley": ("小巷", "Alley"), "BackofB": ("B 点后方", "Back of B"),
-    "Bricks": ("砖墙", "Bricks"), "Bridge": ("桥", "Bridge"), "Water": ("水下", "Water"),
-    "CTSideUpper": ("CT 高台", "CT upper"), "Canal": ("水道", "Canal"),
-    "Fountain": ("喷泉", "Fountain"), "Heaven": ("高台", "Heaven"),
-    "Main": ("A 主道", "A main"), "Ruins": ("废墟", "Ruins"), "Street": ("街道", "Street"),
-    "TSideUpper": ("T 高台", "T upper"), "TStairs": ("T 楼梯", "T stairs"),
-    "Walkway": ("步道", "Walkway"), "Banana": ("香蕉道", "Banana"),
-    "Arch": ("拱门", "Arch"), "Balcony": ("阳台", "Balcony"), "Deck": ("平台", "Deck"),
-    "Kitchen": ("厨房", "Kitchen"), "Library": ("图书馆", "Library"),
-    "Quad": ("四箱", "Quad"), "Upstairs": ("楼上", "Upstairs"),
-    "Admin": ("办公室", "Admin"), "Control": ("控制室", "Control"),
-    "Crane": ("吊车", "Crane"), "Decon": ("消毒间", "Decon"),
-    "Garage": ("车库", "Garage"), "Hell": ("高台下", "Hell"), "Hut": ("黄房", "Hut"),
-    "HutRoof": ("黄房顶", "Hut roof"), "Lobby": ("大厅", "Lobby"),
-    "LockerRoom": ("更衣室", "Locker room"), "Mini": ("正门", "Mini"),
-    "Observation": ("观察室", "Observation"), "Outside": ("外场", "Outside"),
-    "Rafters": ("横梁", "Rafters"), "Ramp": ("斜坡", "Ramp"), "Roof": ("屋顶", "Roof"),
-    "Secret": ("外场下楼", "Secret"), "Silo": ("油罐", "Silo"),
-    "Squeaky": ("铁门", "Squeaky"), "Trophy": ("奖杯室", "Trophy"),
-    "Tunnels": ("地下通道", "Tunnels"), "Vending": ("售货机", "Vending"),
-    "Vents": ("通风管", "Vents"), "ABoost": ("A 双架", "A boost"),
-    "AHalls": ("A 走廊", "A halls"), "AMain": ("A 主道", "A main"),
-    "AStairs": ("A 楼梯", "A stairs"), "BHalls": ("B 走廊", "B halls"),
-    "BMain": ("B 主道", "B main"), "BackHall": ("后走廊", "Back hall"),
-    "Bear": ("熊", "Bear"), "Boost": ("双架", "Boost"), "BusStop": ("车站", "Bus stop"),
-    "CTLane": ("CT 通道", "CT lane"), "Checkers": ("棋盘房", "Checkers"),
-    "Corner": ("拐角", "Corner"), "Cubby": ("凹角", "Cubby"),
-    "ElectricalBox": ("电箱", "Electrical box"), "ForkLift": ("叉车", "Forklift"),
-    "Headshot": ("爆头位", "Headshot"), "Highway": ("高速", "Highway"),
-    "Lockers": ("储物柜", "Lockers"), "OutsideA": ("A 外", "Outside A"),
-    "OutsideB": ("B 外", "Outside B"), "Sandbags": ("沙袋", "Sandbags"),
-    "SunRoom": ("日光房", "Sun room"), "TTruck": ("T 卡车", "T truck"),
-    "TYard": ("T 庭院", "T yard"), "Toxic": ("毒桶", "Toxic"),
-    "TreeRoom": ("树房", "Tree room"), "Useless": ("杂物间", "Useless"), "Red": ("红箱", "Red"),
-}
+import json
+from pathlib import Path
 
-LOCAL = {
-    "de_mirage": {"TRamp": ("A 坡", "A ramp"), "Apartments": ("B 二楼", "B apartments"),
-                  "Catwalk": ("B 小", "B short")},
-    "de_anubis": {"OutsideLong": ("B 大", "B long"), "Bridge": ("中桥", "Mid bridge"),
-                  "Connector": ("B 连接", "B connector")},
-    "de_inferno": {"Apartments": ("A 二楼", "A apartments"), "TopofMid": ("A 短", "A short")},
+from analysis.polygons import candidates, index
+
+POINTS = json.loads(Path(__file__).with_name("callouts.json").read_text())
+CHANNELS = json.loads(Path(__file__).with_name("channels.json").read_text())
+GRIDS = {name: index(points) for name, points in POINTS.items()}
+
+
+def locate(name, uv, z, area, side=None):
+    """常去点调用时传阵营以排除己方出生区。地图取样不排除。"""
+    if not uv or not area or (side and area == side + "Spawn"):
+        return None
+    result = None
+    for p in candidates(GRIDS[name], *uv):
+        if side and p["en"] == side + " Spawn":
+            return None
+        channel = CHANNELS[name][p["id"]]
+        if (not result and area in channel["areas"]
+                and channel.get("min", -10000) <= z <= channel.get("max", 10000)):
+            result = p["id"]
+    return result
+
+
+# 已校准入口/通道引用对应报点。未能确认等同的游戏原名由调用方原样展示。
+ALIASES = {
+    "de_mirage": {
+        "TRamp": "A1", "PalaceInterior": "A二楼", "Connector": "拱门", "Jungle": "Jungle",
+        "Apartments": "B二楼", "Catwalk": "B小", "Shop": "超市", "Underpass": "下水道",
+        "SnipersNest": "VIP", "Ladder": "小黑屋", "TopofMid": "中远匪口", "Truck": "白车",
+    },
+    "de_dust2": {
+        "LongA": "A大", "LongDoors": "A门", "Catwalk": "A小", "ExtendedA": "A小", "Hole": "狗洞",
+        "UpperTunnel": "B通/B2", "BDoors": "B门", "LowerTunnel": "B1", "ShortStairs": "A小楼梯",
+    },
+    "de_cache": {
+        "AMain": "A厅", "Squeaky": "蓝门", "Highway": "A小", "BMain": "B门", "Checkers": "管房",
+        "TreeRoom": "B1", "Connector": "警中/VIP", "Garage": "匪中厅", "BHalls": "B厅",
+    },
+    "de_inferno": {
+        "Banana": "香蕉道", "Arch": "拱门", "Apartments": "A二楼", "Ruins": "教堂",
+        "Library": "书房", "SecondMid": "侧道", "Underpass": "下水道", "Balcony": "阳台",
+    },
+    "de_anubis": {
+        "Main": "A通", "Walkway": "A小/连接", "Heaven": "天堂", "Bridge": "桥上", "Canal": "水下",
+        "OutsideLong": "B通", "Connector": "黑屋", "MidDoors": "中门",
+    },
+    "de_nuke": {
+        "Squeaky": "铁门", "Hut": "黄房", "Mini": "正门", "Rafters": "屋檐", "Decon": "单开门/死门",
+        "Observation": "观测室", "Lobby": "匪厅", "Trophy": "陈列室", "Heaven": "三楼",
+    },
 }
 
 
 def labels(name):
-    return {k: {"zh": zh, "en": en} for k, (zh, en) in (PLACES | LOCAL.get(name, {})).items()}
+    result = {
+        "upper": {"zh": "上层", "en": "Upper"}, "lower": {"zh": "下层", "en": "Lower"},
+        "BombsiteA": {"zh": "A点", "en": "A site"}, "BombsiteB": {"zh": "B点", "en": "B site"},
+        "Middle": {"zh": "中路", "en": "Middle"}, "Mid": {"zh": "中路", "en": "Mid"},
+        "Ramp": {"zh": "斜坡", "en": "Ramp"}, "Outside": {"zh": "外场", "en": "Outside"},
+    }
+    for p in POINTS.get(name, ()):
+        value = result[p["id"]] = {"zh": p["zh"], "en": p["en"]}
+        for raw, zh in ALIASES[name].items():
+            if zh == p["zh"]:
+                result[raw] = value
+        if p["en"] in ("CT Spawn", "T Spawn"):
+            result[p["en"].replace(" ", "")] = value
+    return result

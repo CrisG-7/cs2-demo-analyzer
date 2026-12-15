@@ -1,179 +1,273 @@
+import { useLayoutEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
-import { BuyTag } from '@/components/BuyTag'
+import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { RoundTags } from '@/components/RoundTags'
-import { SectionLabel } from '@/components/SectionLabel'
-import { SideTag } from '@/components/SideTag'
-import { TopNav } from '@/components/TopNav'
+import { Brand } from '@/components/TopNav'
 import { buttonVariants } from '@/components/ui/button'
+import { example, UPLOAD } from '@/lib/routes'
 
-import { ExampleMap } from './ExampleMap'
-import { ExamplePanel } from './ExamplePanel'
-import { economyRows, playerRows, positionFindings, summaryPoints } from './homeData'
+import './home.css'
+import roster from './roster.json'
 
-const RESULT_CLASS = 'min-w-12 text-right font-display text-num leading-[1.2] font-semibold whitespace-nowrap'
+const sections = ['brief', 'economy', 'positions', 'players'] as const
+const solo = [14, 15, 17, 21]
+const ramp = [1, 10, 11]
+const forces = [5, 8, 17]
+const attacks = [ramp, [3], [9], [2, 4, 5, 6, 7, 8, 12]]
+const defenses = [solo, [19, 20], [13, 16, 18]]
 
-export function HomePage() {
+function Mark() {
   return (
-    <div className="min-h-screen">
-      <TopNav atHome />
-      <main>
-        <Hero />
-        <Evidence />
-      </main>
-    </div>
+    <svg width="18" height="15" aria-hidden="true" className="fill-brand">
+      <path d="M5 0H10L5 15H0ZM13 0H18L13 15H8Z" />
+    </svg>
+  )
+}
+
+function Arrow({ path }: { path: string }) {
+  return (
+    <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d={path} />
+    </svg>
+  )
+}
+
+// 原生片段跳转会与报告返回时的滚动恢复竞争。站内锚点直接移动焦点及视窗。
+function jump(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+  const target = document.getElementById(event.currentTarget.hash.slice(1))
+  if (target) {
+    event.preventDefault()
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ block: 'start' })
+  }
+}
+
+function Navigation() {
+  const { t } = useTranslation()
+  const [active, select] = useState(-1)
+  useLayoutEffect(() => {
+    const header = document.querySelector('.home-bar')!
+    const chapters = sections.map((id) => document.getElementById(id)!)
+    function follow() {
+      const edge = header.getBoundingClientRect().bottom + (window.innerHeight - header.clientHeight) * 0.35
+      const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+      select(bottom ? chapters.length - 1 : chapters.filter((el) => el.getBoundingClientRect().top <= edge).length - 1)
+    }
+    follow()
+    window.addEventListener('scroll', follow, { passive: true })
+    const resize = new ResizeObserver(follow)
+    chapters.forEach((chapter) => resize.observe(chapter))
+    return () => {
+      resize.disconnect()
+      window.removeEventListener('scroll', follow)
+    }
+  }, [])
+  return (
+    <header className="home-bar">
+      <div className="home-width">
+        <a onClick={jump} href="#start" aria-label={t('home.topLabel')}><Brand /></a>
+        <nav aria-label={t('home.featuresLabel')}>
+          {sections.map((id, i) => (
+            <a key={id} onClick={jump} href={'#' + id} aria-current={i === active ? 'location' : undefined}>
+              <span>0{i + 1}</span>{t(`home.${id}.label`)}
+            </a>
+          ))}
+        </nav>
+        <LanguageSwitch />
+      </div>
+    </header>
   )
 }
 
 function Hero() {
   const { t } = useTranslation()
   return (
-    <section className="relative overflow-hidden border-b border-border bg-bg-hero">
-      <svg aria-hidden="true" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full">
-        <path
-          d="M0 80H600M0 160H600M0 240H600M0 320H600M100 0V400M200 0V400M300 0V400M400 0V400M500 0V400"
-          className="fill-none stroke-raised"
-          strokeWidth="0.6"
-        />
-      </svg>
-      <div className="page-container relative flex flex-wrap items-center gap-x-12 gap-y-10 py-[clamp(40px,5.6vw,72px)]">
-        <div className="min-w-0 flex-[1_1_320px]">
-          <SectionLabel variant="intro" className="text-accent">{t('home.hero.label')}</SectionLabel>
-          <h1 className="mt-4 mb-6 font-cjk text-hero-zh leading-[1.1] font-semibold en:font-display en:text-hero-en en:leading-[0.95] en:font-bold en:uppercase">
-            <span className="block">{t('home.hero.titleLine1')}</span>
-            <span className="block text-accent">{t('home.hero.titleLine2')}</span>
-          </h1>
-          <p className="mb-6 max-w-[30em] text-lead text-text-2">{t('home.hero.description')}</p>
-          <Link to="/upload" className={buttonVariants({ variant: 'primary' })}>
-            {t('home.hero.upload')}
-          </Link>
-        </div>
-        <ExamplePanel
-          label="home.summary.label"
-          title="home.summary.title"
-          titleClassName="text-summary leading-[1.2]"
-          heading="h2"
-          className="min-w-0 flex-[1_1_320px] border-border-strong"
-        >
-          <ol>
-            {summaryPoints.map(({ no, text, rounds }) => (
-              <li key={no} className="flex gap-4 border-t border-border py-3.5">
-                <span className="font-mono text-body text-accent">{no}</span>
-                <div className="min-w-0 text-point leading-[1.5]">
-                  {t(text)}
-                  <RoundTags {...rounds} />
-                </div>
-              </li>
-            ))}
-          </ol>
-        </ExamplePanel>
-      </div>
-    </section>
-  )
-}
-
-function Evidence() {
-  const { t } = useTranslation()
-  return (
-    <section className="page-container py-[clamp(40px,5vw,64px)]">
-      <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h2 className="font-display text-intro leading-[1.2] font-semibold">{t('home.evidence.title')}</h2>
-        <span className="text-text-2">{t('home.evidence.note')}</span>
-      </div>
-      <div className="flex flex-wrap gap-6">
-        <PositionsPanel />
-        <div className="flex min-w-[min(100%,320px)] flex-[1_1_340px] flex-col gap-6">
-          <EconomyPanel />
-          <PlayersPanel />
+    <section className="home-hero">
+      <div className="home-width">
+        <div>
+          <div className="home-kicker"><Mark />{t('home.kicker')}</div>
+          <h1>{t('home.line1')} <span>{t('home.line2')}</span></h1>
+          <p>{t('home.subtitle')}</p>
+          <div className="home-actions">
+            <Link to={UPLOAD} className={buttonVariants({ variant: 'primary' })}>
+              <Arrow path="M12 16V3M5 10L12 3L19 10M3 15V21H21V15" />{t('home.upload')}
+            </Link>
+            <Link to={example}>
+              {t('home.explore')}<Arrow path="M5 19L19 5M5 5H19V19" />
+            </Link>
+          </div>
         </div>
       </div>
     </section>
   )
 }
 
-function PositionsPanel() {
+function Section({ id, defense, children }: {
+  id: (typeof sections)[number]; defense?: boolean; children: ReactNode
+}) {
   const { t } = useTranslation()
-  const titleId = 'positions-title'
+  const n = '0' + (sections.indexOf(id) + 1)
+  const key = defense ? 'defense' : id
   return (
-    <ExamplePanel
-      label="home.positions.label"
-      title="home.positions.title"
-      titleId={titleId}
-      className="min-w-[min(100%,320px)] flex-[999_1_560px]"
-    >
-      <div className="flex flex-1 flex-col justify-center">
-        <ExampleMap labelledBy={titleId} />
+    <section className="chapter" id={id} aria-labelledby={id + '-title'} tabIndex={-1}>
+      <div className="home-width">
+        <div aria-hidden="true" className="chapter-art">
+          <span>{n}</span><i /><Mark />
+        </div>
+        <div className="chapter-demo">
+          <header>
+            <div className="chapter-label">
+              <span>{n}</span>{t(`home.${id}.label`)}
+              <small>{t(id === 'brief' ? 'home.plannedSample' : 'home.sample')}</small>
+            </div>
+            <h2 id={id + '-title'}>{t(`home.${key}.title`)}</h2>
+          </header>
+          <p>{t(`home.${key}.intro`)}</p>
+          {children}
+        </div>
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-aux text-text-2">
-        <span className="flex items-center gap-2">
-          <span className="size-2.5 bg-side-ct" />
-          {t('home.positions.legendCt')}
-        </span>
-        <span className="flex items-center gap-2">
-          <span className="h-[3px] w-4 bg-side-t" />
-          {t('home.positions.legendT')}
-        </span>
-        <span>{t('home.positions.legendCount')}</span>
-      </div>
-      <ul className="mt-4 flex flex-wrap gap-x-6">
-        {positionFindings.map(({ side, text, rounds }) => (
-          <li key={side} className="mb-1 flex-[1_1_260px] border-t border-border pt-3">
-            <span className="flex items-center gap-2">
-              <SideTag side={side} />
-              {t(text)}
-            </span>
-            <RoundTags {...rounds} />
-          </li>
-        ))}
-      </ul>
-    </ExamplePanel>
+    </section>
   )
 }
 
-function ColumnName({ name }: { name: string }) {
-  const { t } = useTranslation()
-  return <SectionLabel variant="intro" className="-mt-1 mb-1.5 text-right">{t(name)}</SectionLabel>
+function Rounds({ rounds }: { rounds: number[] }) {
+  return <RoundTags shown={rounds.map((n) => 'R' + String(n).padStart(2, '0'))} />
 }
 
-function EconomyPanel() {
+function Brief() {
   const { t } = useTranslation()
+  const [current, set] = useState(0)
   return (
-    <ExamplePanel label="home.economy.label" title="home.economy.title">
-      <ColumnName name="home.economy.column" />
-      <ul>
-        {economyRows.map(({ text, buy, result, rounds }) => (
-          <li key={text} className="flex items-start gap-3 border-t border-border py-2.5">
-            <div className="min-w-0 flex-1">
-              {t(text)}
-              <RoundTags {...rounds} />
-            </div>
-            <BuyTag buy={buy} />
-            <span className={RESULT_CLASS}>{result}</span>
-          </li>
+    <Section id="brief">
+      <div className="home-brief">
+        {[forces, ramp, solo].map((rounds, i) => (
+          <div key={i}>
+            <button aria-expanded={i === current} onClick={() => set(i === current ? -1 : i)}>
+              <span>0{i + 1}</span>{t(`home.insights.${i}.title`)}
+              <Arrow path={i === current ? 'M3 12H21' : 'M3 12H21M12 3V21'} />
+            </button>
+            {i === current && <div>{t(`home.insights.${i}.evidence`)}<Rounds rounds={rounds} /></div>}
+          </div>
         ))}
-      </ul>
-    </ExamplePanel>
+      </div>
+    </Section>
   )
 }
 
-function PlayersPanel() {
+function Options({ label, items, current, onChange }: {
+  label: string; items: string[]; current: number; onChange: (i: number) => void
+}) {
+  return (
+    <div role="group" className="home-options" aria-label={label}>
+      {items.map((item, i) => (
+        <button key={i} aria-pressed={current === i} onClick={() => onChange(i)}>{item}</button>
+      ))}
+    </div>
+  )
+}
+
+function Economy() {
+  const { t } = useTranslation()
+  const [index, set] = useState(0)
+  const rounds = [[2], forces, [14]][index]
+  return (
+    <Section id="economy">
+      <Options label={t('home.scenarioLabel')} items={[0, 1, 2].map((i) => t(`home.buys.${i}.name`))}
+        current={index} onChange={set} />
+      <div aria-live="polite">
+        <div className="home-buy">
+          <div>{t('home.buyLabel')}<strong>{t(`home.buys.${index}.type`)}</strong></div>
+          <div>{t('home.resultLabel')}<strong>1 <span>/</span> {rounds.length - 1}</strong></div>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-body">
+          {t(`home.buys.${index}.note`)}<Rounds rounds={rounds} />
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+function Positions() {
+  const { t } = useTranslation()
+  const [side, setSide] = useState(0)
+  const [selected, set] = useState(0)
+  const rows = side ? defenses : attacks
+  const total = rows.flat().length
+  return (
+    <Section id="positions" defense={side === 1}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Options label={t('home.sideLabel')} items={[t('home.attack'), t('home.ct')]} current={side}
+          onChange={(i) => { if (side !== i) { setSide(i); set(0) } }} />
+        <span className="font-mono text-label text-text-2">{side ? 'R13 – R21' : 'R01 – R12'}</span>
+      </div>
+      {rows.map((rounds, i) => (
+        <button className="home-route" key={i} aria-pressed={selected === i} onClick={() => set(i)}>
+          <span>{t(`home.${side ? 'defenses' : 'attacks'}.${i}`)}</span>
+          <span aria-hidden="true">
+            {Array.from({ length: total }, (_, j) => <i key={j} className={j < rounds.length ? 'filled' : ''} />)}
+          </span>
+          <strong>{rounds.length} <small>/ {total}</small></strong>
+        </button>
+      ))}
+      <div aria-live="polite" className="pt-2"><Rounds rounds={rows[selected]} /></div>
+    </Section>
+  )
+}
+
+function Players() {
+  const { t, i18n } = useTranslation()
+  const [index, set] = useState(0)
+  const player = roster[index]
+  return (
+    <Section id="players">
+      <div role="group" aria-label={t('home.athLabel')}>
+        <div className="home-player">
+          <span>{t('home.nameLabel')}</span><span aria-label={t('home.kdaLabel')}>K / D / A</span>
+          <span>{t('home.firstLabel')}</span><span>{t('home.sniperLabel')}</span>
+        </div>
+        {roster.map((p, i) => (
+          <button className="home-player" key={p.name} aria-pressed={i === index} onClick={() => set(i)}>
+            <span><Arrow path="M8 4L16 12L8 20" />{p.name}</span>
+            <span>{p.k} <i>/</i> {p.d} <i>/</i> <span aria-label={t('home.noAssist')}>—</span></span>
+            <span>{p.first.length} <i>/</i> {p.fd}</span>
+            <span>{p.sniper}</span>
+          </button>
+        ))}
+      </div>
+      <div className="home-spots" aria-live="polite">
+        {(['CT', 'T'] as const).map((side) => (
+          <div key={side}>
+            {t(`home.spot.${side}`)}
+            <strong>{player[side].map((p) => p[i18n.language === 'zh' ? 'zh' : 'en']).join(' / ')}</strong>
+          </div>
+        ))}
+        <div>{t('home.openingRounds')}<Rounds rounds={player.first} /></div>
+      </div>
+    </Section>
+  )
+}
+
+export function HomePage() {
   const { t } = useTranslation()
   return (
-    <ExamplePanel label="home.players.label" title="home.players.title">
-      <ColumnName name="home.players.column" />
-      <ul>
-        {playerRows.map(({ name, role, result, rounds }) => (
-          <li key={name} className="flex items-center gap-3 border-t border-border py-2.5">
-            <div className="min-w-0 flex-1">
-              <div className="font-display text-card leading-[1.2] font-semibold">{name}</div>
-              <div className="text-aux text-text-2">{t(role)}</div>
-              <RoundTags {...rounds} />
-            </div>
-            <span className={RESULT_CLASS}>{result}</span>
-          </li>
-        ))}
-      </ul>
-    </ExamplePanel>
+    <div id="start" className="home" tabIndex={-1}>
+      <Navigation />
+      <main>
+        <Hero />
+        <Brief />
+        <Economy />
+        <Positions />
+        <Players />
+      </main>
+      <footer>
+        <div className="home-width">
+          <Link to={UPLOAD}><Mark />{t('home.upload')}<Arrow path="M4 12H20M13 5L20 12 13 19" /></Link>
+          <a onClick={jump} href="#start">{t('home.back')}<Arrow path="M12 21V3M4 11L12 3 20 11" /></a>
+        </div>
+      </footer>
+    </div>
   )
 }

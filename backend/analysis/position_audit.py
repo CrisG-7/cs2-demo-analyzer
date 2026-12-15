@@ -1,13 +1,15 @@
 """SPEC-006 逐局抽查。只读已解析比赛，输出含选手名的本地 Markdown，禁止提交数据。
 
-在 backend 下运行 python -m analysis.position_audit ../data/check ../data/audit
+在 backend 下运行 python -m analysis.position_audit ../data/matches ../data/audit
 """
 
 from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from decimal import Decimal, ROUND_HALF_UP
 from html import escape
+from math import dist
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -15,15 +17,13 @@ from urllib.parse import quote
 import polars as pl
 
 from analysis.advanced import build_advanced
-from analysis.calibration import push_samples, write_calibration
+from analysis.calibration import FOCUS, KIND, Sample, check_point, limits, write_calibration
 from analysis.checklist import BUY_LABEL, TEMPO_LABEL, load_match, t_entry_seconds
+from analysis.passages import verdict
 from analysis.radar import MAPS
 from analysis.rules import classify_tempo
 
-PUSH = {
-    "push": "团队前压", "none": "稳守 · 无人进区", "solo": "稳守 · 仅一人",
-    "different": "稳守 · 错时异区", "separate": "稳守 · 同时异区", "staggered": "稳守 · 同区错时", "missing": "无法判定",
-}
+PUSH = {"team": "有团队", "solo": "仅单人", "none": "无前压", "missing": "无法判定"}
 SETUP = {
     "ok": "完整", "ended": "回合已结束", "missing": "缺少站位记录",
     "incomplete": "记录不全", "unknown_zone": "分区缺失", "all_dead": "全员阵亡",
@@ -44,7 +44,10 @@ def safe(value: str) -> str:
 
 
 def seconds(value: float | None) -> str:
-    return "—" if value is None else f"{value:.6f}".rstrip("0").rstrip(".") + " 秒"
+    if value is None:
+        return "—"
+    ms = Decimal(str(value)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+    return str(ms).rstrip("0").rstrip(".") + " 秒"
 
 
 def coords(values) -> str:
@@ -79,11 +82,12 @@ def write_match(directory: Path, out: Path) -> dict[str, Any]:
     def tick_at(sec):
         return freeze + round(sec * match.tick_rate)
 
+    step = max(1, round(match.tick_rate / match.meta["sample_rate_hz"]))
     first_twenty = (
-        match.positions.filter(pl.col("seconds") <= 20)
+        match.positions.filter(pl.col("seconds") <= 20 + step / match.tick_rate)
         .sort("tick", "steam_id").partition_by("round_num", as_dict=True)
     )
-    step = max(1, round(match.tick_rate / match.meta["sample_rate_hz"]))
+    samples, comparison, focus_rows = [], [], []
     previous = t_entry_seconds(match)
     index = [
         f"# {safe(directory.name)} · {safe(raw_map)}",
@@ -113,8 +117,8 @@ def write_match(directory: Path, out: Path) -> dict[str, Any]:
             f"目标 {seconds(snap['target'])}，实际取样 {sample}。{SETUP[snap['status']]}。"
             f"已定位存活 {len(snap['alive'])} 人，阵亡 {len(snap['dead'])} 人，在场 {snap['total']} 人。",
             "",
-            "| 状态 | 选手 | 站位大区 | 地点 | 楼层 | 世界坐标 | 雷达坐标 |",
-            "|---|---|---|---|---|---|---|",
+            "| 状态 | 选手 | 站位大区 | 原始地点 | 报点 | 楼层 | 世界坐标 | 雷达坐标 |",
+            "|---|---|---|---|---|---|---|---|",
         ])
         located = set()
         for state in ("alive", "dead"):
@@ -123,12 +127,13 @@ def write_match(directory: Path, out: Path) -> dict[str, Any]:
                 status = "存活" if state == "alive" else "× " + seconds(p["seconds"])
                 zone = label(p["zone"]) if state == "alive" else "—"
                 body.append(
-                    f"| {status} | {people([p['id']])} | {zone} | {label(p['area'])} | {label(p['floor'])} "
+                    f"| {status} | {people([p['id']])} | {zone} | {safe(p['area'] or '—')} | "
+                    f"{label(p.get('place'))} | {label(p['floor'])} "
                     f"| {coords(p['xyz'])} | {coords(p['point'])} |"
                 )
         for sid in evidence["players"]:
             if sid not in located and players.get(sid) == team:
-                body.append(f"| {SETUP[snap['status']]} | {people([sid])} | — | — | — | — | — |")
+                body.append(f"| {SETUP[snap['status']]} | {people([sid])} | — | — | — | — | — | — |")
         body.append("")
 
     for r in match.rounds.sort("round_num").iter_rows(named=True):
@@ -153,7 +158,7 @@ def write_match(directory: Path, out: Path) -> dict[str, Any]:
                 f"{code}　旧规则 {seconds(previous[rn])}，当前 {seconds(entry['seconds'])}，依据为 {ENTRY[entry['reason']]}。"
             )
 
-        winner = r["winner"] or "平局"
+        winner = r["winner"] or ("平局" if r["win_reason"] == "round_draw" else "未知")
         index.append(
             f"| [{code}](#{code.lower()}) | {ct['team']} / {BUY_LABEL[ct['buy_type']]} "
             f"| {t['team']} / {BUY_LABEL[t['buy_type']]} | {PUSH[reason]} | {seconds(entry['seconds'])} "
@@ -166,58 +171,150 @@ def write_match(directory: Path, out: Path) -> dict[str, Any]:
             f"冻结结束 tick {freeze}，回合结束 {seconds(evidence['end'])}，胜方 {winner}。",
             "", f"### CT 防守 · {PUSH[reason]}", "",
         ])
-        for i, event in enumerate(push["events"]):
-            detail = ("首次触发" if i == 0 else "同时触发") if reason == "push" else "反例"
-            body.append(f"- {detail}　{seconds(event['seconds'])}，{label(event['zone'])}，{people(event['people'])}")
-        if push["events"]:
+        new_events = push["events"]
+        for event in new_events:
+            body.append(f"- {KIND[event['kind']]}　{seconds(event['seconds'])}，{label(event['zone'])}，{people(event['people'])}")
+        if new_events:
             body.append("")
 
-        # 取首次触发（或反例）的相邻两帧，逐人列出同一时刻的 CT。没有事件时展示观察末帧。
-        frames = {}
-        last = {}
+        # 同一批存活 CT 位置分别复现旧版矩形判定和新版通道证据。第 20 秒后一帧只作参照。
+        frames = defaultdict(dict)
+        last, reference = {}, []
         eliminated = {p["id"]: tick_at(p["seconds"]) for p in evidence["setup"]["CT"]["dead"]}
+        until = min(tick_at(20), r["end_tick"])
         if (rn,) in first_twenty:
             for pos in first_twenty[rn,].iter_rows(named=True):
                 sid, tick = pos["steam_id"], pos["tick"]
-                if players.get(sid) != ct["team"] or not pos["is_alive"] or tick >= eliminated.get(sid, tick + 1):
+                xyz = tuple(pos[k] for k in "xyz")
+                uv = radar.project(*xyz) if radar else None
+                floor = label(uv[2]) if uv else "—"
+                point = coords(uv[:2]) if uv else "—"
+                area = safe(pos["area"] or "—")
+                if tick == freeze and sid in players:
+                    side = "CT" if players[sid] == ct["team"] else "T"
+                    spawn = radar.spawns[1 if side == "T" else 0] if radar else None
+                    distance = f"{dist(uv[:2], spawn):.2f}" if uv and spawn else "—"
+                    reference.append(f"| {side} | {people([sid])} | {area} | {floor} | {coords(xyz)} | {point} | {distance} |")
+                if (players.get(sid) != ct["team"] or not pos["is_alive"]
+                        or tick >= eliminated.get(sid, tick + 1) or not freeze <= tick <= min(until + step, r["end_tick"])):
                     continue
-                xyz = [pos[k] for k in "xyz"]
-                projected = radar.project(*xyz) if radar and None not in xyz else None
-                zone = radar.push_at(*projected) if projected else None
-                floor = label(projected[2]) if projected else "—"
-                point = coords(projected[:2]) if projected else "—"
-                area = label(pos["area"])
-                region = label(zone) if zone else ("区外" if projected else "未定位")
-                row = f"{region} | {area} | {floor} | {coords(xyz)} | {point}"
-                frames.setdefault(tick, []).append((sid, row))
-                if projected and sid in last:
-                    prev_tick, prev_proj, prev_zone, prev_row = last[sid]
-                    if zone and not prev_zone and prev_tick == tick - step and prev_proj[2] == projected[2]:
-                        crossings.setdefault(zone, (code, sid, prev_tick, prev_row, tick, row))
-                if projected:
-                    last[sid] = tick, projected, zone, row
+                zone = radar.push_at(*uv) if uv else None
+                region = label(zone) if zone else ("区外" if uv else "未定位")
+                result = check_point(raw_map, zone, pos["area"], xyz[2]) if uv else "未定位"
+                row = f"{region} | {area} | {floor} | {coords(xyz)} | {point} | {result}"
+                frames[tick][sid] = (zone, row, pos, uv)
+                if tick <= until and uv:
+                    if sid in last and result == "符合":
+                        prev_tick, prev_floor, prev_zone, prev_row = last[sid]
+                        if not prev_zone and prev_tick == tick - step and prev_floor == uv[2]:
+                            crossings.setdefault(zone, (code, sid, prev_tick, prev_row, tick, row))
+                    last[sid] = tick, uv[2], zone, row
 
-        ticks = {tick_at(e["seconds"]) + offset for e in push["events"] for offset in (-step, 0, step)}
-        if not ticks and frames:
-            ticks = {max(frames)}
-        if ticks:
-            body.extend([
-                "| 观察时刻 | tick | 存活 CT | 前压区 | 地点 | 楼层 | 世界坐标 | 雷达坐标 |",
-                "|---|---|---|---|---|---|---|---|",
-            ])
+        legacy = []
+        conflict_tick = None
+        for tick, frame in frames.items():
+            if tick > until:
+                break
+            grouped = defaultdict(list)
+            for sid, (zone, _, pos, _) in frame.items():
+                if zone:
+                    grouped[zone].append(sid)
+                    if conflict_tick is None and not verdict(raw_map, zone, pos["area"], pos["z"]):
+                        conflict_tick = tick
+            legacy = [{"zone": zone, "people": ids, "kind": "old", "seconds": (tick - freeze) / match.tick_rate}
+                      for zone, ids in grouped.items() if len(ids) >= 2]
+            if legacy:
+                break
+
+        def describe(events):
+            return "、".join(f"{KIND[e['kind']]} · {label(e['zone'])} {seconds(e['seconds'])}（{people(e['people'])}）"
+                              for e in events)
+
+        old = describe(legacy) or ("稳守" if radar else "无法判定")
+        new = describe(new_events) if new_events and reason != "missing" else PUSH[reason]
+        if reason == "missing" and new_events:
+            new += "（已观察到" + describe(new_events) + "）"
+        if legacy:
+            examples["old"].append(code)
+            if reason != "team":
+                examples["changed"].append(code)
+        reasons = []
+        for e in legacy:
+            for sid in e["people"]:
+                _, _, pos, _ = frames[tick_at(e["seconds"])][sid]
+                result = check_point(raw_map, e["zone"], pos["area"], pos["z"])
+                if result != "符合":
+                    reasons.append(f"{people([sid])} {safe(pos['area'] or '—')}，Z {pos['z']:.2f}，{result}")
+        if reason == "missing":
+            reasons.append("通道、高度或位置资料不足")
+        if not legacy and reason == "solo":
+            reasons.append("原版忽略单人事件")
+        if reason == "team" and any(e["kind"] == "solo" for e in new_events):
+            reasons.append("新增独立单人区域")
+            examples["mixed"].append(code)
+        if len([e for e in new_events if e["kind"] == "team"]) > len(legacy):
+            reasons.append("保留各区首次团队事件")
+        why = "，".join(reasons) or ("同帧团队结论一致" if legacy else "两版均未发现前压")
+        comparison.append((code, old, new, why))
+        body.extend([f"原版投影结论为{old}。{why}。", ""])
+
+        focus = FOCUS.get((directory.name, rn)) if radar else None
+        observed = new_events + legacy
+        if focus:
+            tick, zone = focus
+            ids = [sid for sid, values in frames.get(tick, {}).items() if values[0] == zone]
+            observed.append({"zone": zone, "people": ids, "kind": "focus", "seconds": (tick - freeze) / match.tick_rate})
+        for e in observed:
+            tick = tick_at(e["seconds"])
+            marks = []
+            for i, sid in enumerate(e["people"], 1):
+                for when in (tick - step, tick, tick + step):
+                    if sid in frames.get(when, {}):
+                        _, _, pos, uv = frames[when][sid]
+                        if uv:
+                            marks.append((i, advanced["names"][sid], when, pos["area"], uv, pos["z"]))
+            samples.append(Sample(raw_map, directory.name, rn, tick, e["seconds"], e["zone"], e["kind"], marks))
+
+        def frame_table(ticks):
+            rows = [
+                "| 观察时刻 | tick | 存活 CT | 投影前压区 | 原始地点 | 楼层 | 世界 X, Y, Z | 雷达 U, V | 新版通道判定 |",
+                "|---|---|---|---|---|---|---|---|---|",
+            ]
             for tick in sorted(ticks):
-                if not freeze <= tick <= min(tick_at(20), r["end_tick"]):
+                if not freeze <= tick <= r["end_tick"]:
                     continue
                 sec = seconds((tick - freeze) / match.tick_rate)
-                if tick not in frames:
-                    body.append(f"| {sec} | {tick} | 无存活位置记录 | — | — | — | — | — |")
-                for sid, row in frames.get(tick, []):
-                    body.append(f"| {sec} | {tick} | {people([sid])} | {row} |")
-            body.append("")
+                if tick > until:
+                    sec += "（仅参照）"
+                if not frames.get(tick):
+                    rows.append(f"| {sec} | {tick} | 无存活位置记录 | — | — | — | — | — | — |")
+                for sid, (_, row, _, _) in frames.get(tick, {}).items():
+                    rows.append(f"| {sec} | {tick} | {people([sid])} | {row} |")
+            return rows + [""]
+
+        centers = {tick_at(e["seconds"]) for e in observed}
+        if conflict_tick:
+            centers.add(conflict_tick)
+        if not centers:
+            centers.add(until)
+        body.extend(frame_table({tick + offset for tick in centers for offset in (-step, 0, step)}))
+        if focus and radar:
+            tick, zone = focus
+            focus_rows.extend([
+                f"## [{safe(directory.name)} · {code}]({quote(out.name)}#{code.lower()})", "",
+                f"地图 {raw_map}，build {build}，{seconds((tick - freeze) / match.tick_rate)}，tick {tick}。"
+                f"[查看叠图](地图校准.html#{quote(samples[-1].anchor)})", "",
+                f"原版为{old}。本轮为{new}。{why}。", "",
+                f"本处检查 {label(zone)}（{zone}）。{limits(raw_map, zone)}。", "",
+                *frame_table({tick - step, tick, tick + step}),
+            ])
+        body.extend(["### 冻结结束 · 出生点参照", "",
+                     "| 阵营 | 选手 | 原始地点 | 楼层 | 世界坐标 | 雷达坐标 | 距本方参照点（雷达单位） |",
+                     "|---|---|---|---|---|---|---|", *reference, ""])
         snapshot("CT 第 20 秒", evidence["setup"]["CT"], ct["team"])
         snapshot("T 第 20 秒", evidence["setup"]["T"], t["team"])
 
-        outcome = ("胜" if winner == t["team"] else "负") if r["winner"] else "平局"
+        outcome = ("胜" if winner == t["team"] else "负") if r["winner"] else winner
         body.extend([
             "### T 首次进点", "",
             f"{route}。{ENTRY[entry['reason']]}，{seconds(entry['seconds'])}，{PACE[entry['pace']]}，"
@@ -243,7 +340,8 @@ def write_match(directory: Path, out: Path) -> dict[str, Any]:
                 floor = label(uv[2]) if uv else "—"
                 body.append(
                     f"- {people([sid])}　最后入口 {label(a['route'])}，{seconds(a['seconds'])}，"
-                    f"{label(a['area'])}，{floor}，{coords(xyz)}"
+                    f"tick {tick_at(a['seconds'])}，{safe(a['area'] or '—')}，{floor}，"
+                    f"{coords(xyz)}，雷达 {coords(uv[:2] if uv else None)}"
                 )
             body.append("")
             if entry["snapshot"]:
@@ -264,8 +362,8 @@ def write_match(directory: Path, out: Path) -> dict[str, Any]:
         code, sid, prev_tick, prev_row, tick, row = crossings[zone["id"]]
         index.extend([
             f"[{code}](#{code.lower()})　{people([sid])}", "",
-            "| tick | 前压区 | 地点 | 楼层 | 世界坐标 | 雷达坐标 |",
-            "|---|---|---|---|---|---|",
+            "| tick | 前压区 | 原始地点 | 楼层 | 世界坐标 | 雷达坐标 | 通道判定 |",
+            "|---|---|---|---|---|---|---|",
             f"| {prev_tick} | {prev_row} |",
             f"| {tick} | {row} |", "",
         ])
@@ -278,7 +376,7 @@ def write_match(directory: Path, out: Path) -> dict[str, Any]:
     return {
         "name": directory.name, "map": raw_map, "build": build, "path": quote(out.name),
         "tempo": tempo, "examples": examples, "changes": changes,
-        "samples": push_samples(match, advanced),
+        "samples": samples, "focus": focus_rows, "comparison": comparison,
     }
 
 
@@ -290,26 +388,49 @@ def generate(source: Path, destination: Path) -> Path:
     results = [write_match(d, destination / f"{d.name}.md") for d in directories]
     write_calibration(destination / "地图校准.html", [s for r in results for s in r["samples"]])
     totals = sum((r["tempo"] for r in results), Counter())
+    counts = Counter({key: sum(len(r["examples"][key]) for r in results) for key in (*PUSH, "old", "mixed")})
+    examples = [
+        "# 三处边界 · 新旧判定及相邻帧", "",
+        "原版依同层矩形投影，新版另核对原始通道与高度。第 20 秒计入，之后一帧仅供核对。"
+        "单人和团队按区域分别保留，整局有团队则归团队。下表保留同帧所有存活 CT，按原始精度判定。", "",
+        "本材料只展示计算依据。用户反馈由产品单独记录。", "",
+    ]
+    for result in results:
+        examples.extend(result["focus"])
+    (destination / "重点抽查.md").write_text("\n".join(examples), encoding="utf-8")
+    summary = (f"原版按矩形投影复算为团队 {counts['old']} 局、未触发团队 {totals.total() - counts['old']} 局。"
+               f"新版有团队 {counts['team']} 局，"
+               f"其中混合 {counts['mixed']} 局。仅单人 {counts['solo']} 局，无前压 {counts['none']} 局，"
+               f"无法判定 {counts['missing']} 局。")
+    changes = [
+        "# 逐局前压新旧对照", "", summary, "",
+        "旧版取首次有两名存活 CT 同帧落在同区矩形的时刻。新版在同一帧检查楼层、通道和高度，"
+        "同一地区首次满足团队时按团队记入，否则保留每人的首次单人事件。", "",
+        "| 场次与回合 | 原版矩形 | 新版判定 | 差异依据 |", "|---|---|---|---|",
+    ]
+    for result in results:
+        for code, old, new, why in result["comparison"]:
+            changes.append(f"| [{safe(result['name'])} {code}]({result['path']}#{code.lower()}) | {old} | {new} | {why} |")
+    (destination / "逐局前压对照.md").write_text("\n".join(changes) + "\n", encoding="utf-8")
     index = [
         "# 0.4.0 · 站位、前压与进攻路线核对表", "",
-        "[打开地图校准与前压证据](地图校准.html) · 在浏览器中展开回合，对照前一帧和首次触发位置。", "",
+        "[三处边界与相邻帧](重点抽查.md) · [逐局前压差异](逐局前压对照.md) · [六图校准和实测叠图](地图校准.html)", "",
         f"真实比赛 {len(results)} 场，覆盖 {len(set(r['map'] for r in results))} 张地图，共 {totals.total()} 局。"
-        "点比赛名可查看逐局记录，点回合号可直接查看该局证据。", "",
-        "本表由本地比赛明细生成。边界、路线归类与团队前压判定均待抽查。"
-        "下面的汇总按回合去重，同刻触发多个区域仍只算一局。", "",
-        "| 比赛 | 地图 | build | 回合 | 前压 | 防守未知 | 快攻 | 常规 | 慢打 | 未进点 | 进点未知 | 路线未识别 |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "点比赛名查看逐局记录，点回合号查看冻结结束、前压、站位及进点证据。", "",
+        summary, "",
+        "| 比赛 | 地图 | build | 回合 | 原版团队 | 新版有团队 | 其中混合 | 仅单人 | 无前压 | 防守未知 | 快攻 | 常规 | 慢打 | 未进点 | 进点未知 | 路线未识别 |",
+        "|" + "---|" * 16,
     ]
     ordered = ("fast", "normal", "slow", "no_entry", "missing")
     for r in results:
         c, examples = r["tempo"], r["examples"]
         index.append(
-            f"| [{safe(r['name'])}]({r['path']}) | {safe(r['map'])} | {r['build'] or '—'} | {c.total()} "
-            f"| {len(examples['push'])} | {len(examples['missing'])} | " +
-            " | ".join(str(c[key]) for key in ordered) + f" | {len(examples['unknown'])} |"
+            f"| [{safe(r['name'])}]({r['path']}) | {safe(r['map'])} | {r['build'] or '—'} | {c.total()} | "
+            + " | ".join(str(len(examples[key])) for key in ("old", "team", "mixed", "solo", "none", "missing"))
+            + " | " + " | ".join(str(c[key]) for key in ordered) + f" | {len(examples['unknown'])} |"
         )
     index.extend(["", "## 抽查入口", ""])
-    for key, title in {**PUSH, "unknown": "路线未识别", "entry_missing": "首次进点无法判定"}.items():
+    for key, title in {"changed": "原版有团队，本轮已调整", **PUSH, "mixed": "有团队且另有单人", "unknown": "路线未识别", "entry_missing": "首次进点无法判定"}.items():
         index.extend([f"### {title}", ""])
         rows = []
         for r in results:

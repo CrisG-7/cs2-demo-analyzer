@@ -55,6 +55,8 @@ export type WinReason =
   | 't_surrender'
   | 'ct_surrender'
   | 'round_draw'
+  | 'unknown'
+  | null
 
 export type RoundSummary = {
   round: number
@@ -109,18 +111,32 @@ export type RoundDetail = {
   round: number
   winner: Team | null
   win_reason: WinReason
-  end_seconds: number
+  score: Teams<number>
+  kills_recorded: boolean
+  kills_incomplete?: boolean
+  planted?: boolean
+  plant_recorded: boolean
+  plant_estimated: boolean | null
+  end_seconds: number | null
   bomb_site: 'A' | 'B' | null
   plant_seconds: number | null
-  teams: Teams<{ side: Side; buy: Buy; equipment_total: number; equipment: number | null; money: number | null }>
+  teams: Teams<{ side: Side; buy: Buy; equipment_total: number | null; equipment: number | null; money: number | null }>
   // attacker 和 weapon 只有 cause 是 kill 时才有
   kills: {
+    seq: number
+    order_unknown?: boolean // 同刻先后无法确认时，仅该组首行标记
     seconds: number
     cause: 'kill' | 'suicide' | 'c4'
     attacker: Player | null
-    victim: Player
+    victim: Player | null
     weapon: string | null
-    headshot: boolean
+    weapon_key: string | null
+    headshot: boolean | null
+    thrusmoke: boolean | null
+    airborne: boolean | null
+    noscope: boolean | null
+    penetrated: boolean | null
+    attackerblind: boolean | null
   }[]
 }
 
@@ -142,6 +158,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init)
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) throw new ApiError(errorCode(body))
+  // 静态资源缺失时，网站可能返回带 200 状态的 HTML 回退页。
+  if (body === null) throw new ApiError('request_failed')
   return body as T
 }
 

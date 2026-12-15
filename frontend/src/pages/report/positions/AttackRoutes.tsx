@@ -1,23 +1,21 @@
-import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import type { Radar } from '@/lib/advanced'
-import { exactClock, roundTag } from '@/lib/format'
 import { useReport } from '../ReportPage'
-import { RoundLinks } from '../RoundButton'
+import { RoundButton } from '../RoundButton'
+import { Distribution, useSelection } from './Distribution'
 import { MapPanel, useMap } from './MapPanel'
-import { type MapRound, destination, numbers, percent } from './model'
+import { type Group, type MapRound, destination, routeGroups } from './model'
 import { type Pin, Pins } from './Pins'
-import { Coverage, PacePanel, useLabel, useRouteName } from './shared'
+import { Coverage, EntryTime, PanelHeading, Ratio, useLabel, useRouteName } from './shared'
 
-type Route = Radar['routes'][number] & { rows: MapRound[] }
-type RouteProps = { routes: Route[]; selected?: Route; pick: (route: Route) => void }
+type Route = Radar['routes'][number] & Group
+type RouteProps = { routes: Route[]; selected?: string; pick: (group: Group) => void; floor?: string }
 
-function Arrows({ routes, selected, pick, floor }: RouteProps & { floor?: string }) {
+function Arrows({ routes, selected, pick, floor }: RouteProps) {
   const label = useLabel()
-  const fullName = useRouteName()
+  const name = useRouteName()
   const pins: Pin[] = []
   return (
     <>
@@ -29,29 +27,29 @@ function Arrows({ routes, selected, pick, floor }: RouteProps & { floor?: string
           const [x, y] = line[line.length - 1]
           const [prevX, prevY] = line[line.length - 2]
           const angle = Math.atan2(y - prevY, x - prevX) * 180 / Math.PI
-          const active = selected === route
+          const active = selected === route.key
           const muted = !!selected && !active
-          const width = active ? 11 : 7
+          const width = active ? 12 : 9
+          const color = active ? 'var(--text)' : 'var(--t)'
           const floors = route.segments.length > 1 ? route.segments.map((s) => label(s.floor)).join(' → ') : ''
-          const count = '×' + route.rows.length
+          const count = route.rows.length
           const action = () => pick(route)
           pins.push({
-            key: route.id, kind: 'route', point: line[0], action, selected: active, muted,
-            title: [fullName(route.rows[0].entry), count, floors].filter(Boolean).join(' · '),
+            key: route.key, kind: 'route', point: line[0], action, selected: active, muted,
+            title: [name(route.rows[0].entry), count, floors].filter(Boolean).join(' · '),
             text: <>
-              <span>{label(route.id)}</span>
-              <strong className="font-display text-name">{count}</strong>
+              <span>{label(route.id)}</span><strong className="font-mono">{count}</strong>
               {floors && <span className="w-full text-label-sm">{floors}</span>}
             </>,
           })
           return (
-            <g key={route.id} opacity={muted ? 0.38 : 1} onClick={action} className="cursor-pointer"
+            <g key={route.key} opacity={muted ? 0.42 : 1} onClick={action} className="cursor-pointer"
               strokeLinejoin="round" fill="none">
               <polyline points={line.join(' ')} stroke="var(--bg)" strokeWidth={width + 6} />
-              <polyline points={line.join(' ')} stroke="var(--t)" strokeWidth={width} />
-              <polyline points={line.join(' ')} stroke="transparent" vectorEffect="non-scaling-stroke" strokeWidth={18} />
-              <path data-landmark="" transform={`translate(${x}, ${y}) rotate(${angle})`} d="M4 0 L-26 -16 L-26 16 Z"
-                fill="var(--t)" stroke="var(--bg)" strokeWidth={2} />
+              <polyline points={line.join(' ')} stroke={color} strokeWidth={width} />
+              <polyline points={line.join(' ')} stroke="transparent" vectorEffect="non-scaling-stroke" strokeWidth={24} />
+              <path data-landmark="" transform={`translate(${x}, ${y}) rotate(${angle})`} d="M12 0 L-22 -18 L-22 18 Z"
+                fill={color} stroke="var(--bg)" strokeWidth={2} />
             </g>
           )
         })}
@@ -61,143 +59,87 @@ function Arrows({ routes, selected, pick, floor }: RouteProps & { floor?: string
   )
 }
 
-function Distribution({ routes, pick, rows }: RouteProps & { rows: MapRound[] }) {
+function AttackPace({ rows }: { rows: MapRound[] }) {
   const { t } = useTranslation()
-  const routeName = useRouteName()
-  const known = rows.filter((r) => r.entry.reason !== 'missing')
-  const entries = known.filter((r) => r.entry.seconds !== null)
-  const unknown = entries.filter((r) => !r.entry.route && r.entry.site)
-  const sites = ['toA', 'toB', 'no_entry', 'unknownSite'].map((key) => ({
-    key, members: rows.filter((r) => destination(r.entry) === key),
-  }))
+  const { openRound } = useReport()
+  const known = rows.filter((r) => r.entry.pace !== 'missing').length
   return (
-    <>
-      <div className="map-row">
-        <h2 className="map-title">{t('map.distribution')}</h2>
-        <span className="map-note">{t('map.entryRate')} {percent(entries.length, known.length)}</span>
-      </div>
-      <Coverage known={known.length} total={rows.length} />
-      <div className="map-row">
-        {sites.map(({ key, members }) => key === 'unknownSite' && !members.length ? null : (
-          <span key={key} className="text-text-2">
-            {t(`map.${key}`)} <strong className="map-count text-text">{known.length ? members.length : '—'}</strong>
-          </span>
-        ))}
-      </div>
-      <div aria-hidden="true" className="flex h-1 bg-border-strong">
-        {sites.slice(0, 2).map(({ key, members }, i) => (
-          <span className="map-bar" key={key} style={{
-            width: members.length * 100 / rows.length + '%', opacity: i ? 0.56 : 1,
-          }} />
-        ))}
-      </div>
-      {!!routes.length && (
-        <div className="flex flex-col gap-1">
-          {routes.map((route) => (
-            <button key={route.id} type="button" className="map-option grid-cols-[1fr_auto_1rem]" onClick={() => pick(route)}>
-              <span>{routeName(route.rows[0].entry)}</span>
-              <strong className="map-count map-ink">×{route.rows.length}</strong>
-              <span className="map-chevron" aria-hidden="true" />
-            </button>
-          ))}
-        </div>
-      )}
-      {!!unknown.length && (
-        <div className="flex flex-col gap-1">
-          <span>{t('map.unknownRoute')} ×{unknown.length}</span>
-          <RoundLinks rounds={numbers(unknown)} source="entry" />
-        </div>
-      )}
-      {!!sites[3].members.length && <RoundLinks rounds={numbers(sites[3].members)} source="entry" />}
-    </>
-  )
-}
-
-function RouteRounds({ route, clear }: { route: Route; clear: () => void }) {
-  const { t } = useTranslation()
-  const { focus, opponent, openRound } = useReport()
-  const routeName = useRouteName()
-  const wins = route.rows.filter((r) => r.winner === focus).length
-  const losses = route.rows.filter((r) => r.winner === opponent).length
-  const ties = route.rows.length - wins - losses
-  const [current, setCurrent] = useState<number>()
-  return (
-    <>
-      <div className="map-row">
-        <h2 className="map-title map-ink">{routeName(route.rows[0].entry)}</h2>
-        <Button variant="secondary" className="map-action" onClick={clear}>{t('map.routes')}</Button>
-      </div>
-      <div className="map-row border-b border-border pb-2 text-aux text-text-2">
-        <span>{t('map.rounds', { count: route.rows.length })}</span>
-        <span className="font-mono">
-          {t('map.record', { wins, losses })}
-          {!!ties && ' · ' + t('map.ties', { count: ties })}
-        </span>
-      </div>
-      <div className="flex flex-col gap-1">
-        <div className="map-run map-note border-l-2 border-transparent pb-1">
-          <span>{t('map.round')}</span><span>{t('map.time')}</span>
-          <span>{t('map.speed')}</span><span>{t('map.result')}</span>
-        </div>
-        {route.rows.map(({ round, winner, entry }) => (
-          <button type="button" className="map-option map-run text-aux" key={round}
-            aria-current={current === round} onClick={(event) => {
-              setCurrent(round)
-              openRound(round, event.currentTarget, 'entry')
-            }}>
-            <span className="font-mono">{roundTag(round)}</span>
-            <span className="font-mono">{entry.seconds === null ? '—' : exactClock(entry.seconds)}</span>
-            <span className="text-text-2">{t(`map.${entry.pace}`)}</span>
-            <span>{winner ? t(winner === focus ? 'map.win' : 'map.loss') : '—'}</span>
-            <span className="map-chevron" aria-hidden="true" />
-          </button>
-        ))}
-      </div>
-    </>
+    <Card className="map-card">
+      <PanelHeading title={t('map.pace')}>
+        <span className="map-stat">{t('map.rounds', { count: rows.length })}</span>
+      </PanelHeading>
+      <Coverage known={known} total={rows.length} />
+      {['fast', 'normal', 'slow', 'no_entry', 'missing'].map((key) => {
+        const members = rows.filter((r) => r.entry.pace === key)
+        if (key === 'missing' && !members.length) return null
+        return (
+          <div className="map-section map-group" key={key}>
+            <div className="map-row">
+              <h3 className="font-semibold">{t(`map.${key}`)}</h3>
+              {key !== 'missing' && <Ratio count={members.length} total={known} />}
+            </div>
+            {!!members.length && (
+              <div className="flex flex-wrap gap-2">
+                {members.map(({ round }) => (
+                  <RoundButton key={round} round={round} className="map-chip"
+                    onOpen={(n, opener) => openRound(n, opener, 'entry')} />
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </Card>
   )
 }
 
 export function AttackRoutes({ rows }: { rows: MapRound[] }) {
   const { t } = useTranslation()
+  const name = useRouteName()
   const map = useMap()
-  const [routeId, setRouteId] = useState<string>()
-  const panel = useRef<HTMLElement>(null)
-  const routes = (map.radar?.routes ?? []).map((route) => ({
-    ...route, rows: rows.filter((r) => r.entry.route === route.id && r.entry.site === route.site),
-  })).filter((r) => r.rows.length)
-  const selected = routes.find((r) => r.id === routeId)
-  const missing = rows.filter((r) => r.entry.reason === 'missing')
-  const known = rows.length - missing.length
-  const entries = rows.filter((r) => r.entry.seconds !== null).length
+  const selection = useSelection(map)
+  const groups = routeGroups(rows)
+  const routes: Route[] = []
+  for (const group of groups) {
+    const { entry } = group.rows[0]
+    if (!entry.site || !entry.route || entry.reason === 'missing' || entry.reason === 'no_entry') continue
+    const route = map.radar?.routes.find((r) => r.id === entry.route && r.site === entry.site)
+    if (route) routes.push({ ...route, ...group })
+  }
+  const known = rows.filter((r) => r.entry.reason !== 'missing')
+  const entered = known.filter((r) => r.entry.reason !== 'no_entry').length
 
-  function pick(route: Route) {
-    const next = route === selected ? undefined : route.id
-    setRouteId(next)
-    map.setHidden(false)
-    if (next && !route.segments.some((s) => s.floor === map.floor)) map.setFloor(route.segments[0].floor)
-    requestAnimationFrame(() => {
-      panel.current?.focus({ preventScroll: true })
-      if (window.matchMedia('(max-width: 1023.98px)').matches) panel.current?.scrollIntoView({ block: 'start' })
-    })
+  function choose({ key }: Group) {
+    const route = routes.find((r) => r.key === key)
+    selection.pick(key, route?.segments.map((s) => s.floor))
   }
 
   return (
     <>
-      <MapPanel map={map} heading={t('map.tRoutes')}
-        legend={routes.length ? <><span className="map-ink">→</span> {t('map.chooseRoute')}</>
-          : !known ? t('map.missing') : entries ? t('map.unknownRoute') : t('map.noEntries')}
-        meta={<>{t('map.entries')} {known ? entries + ' / ' + known : '—'}</>}>
-        <Arrows routes={routes} selected={selected} pick={pick} floor={map.floor} />
+      <MapPanel map={map} heading={
+        <>
+          <h2 className="map-title"><b className="map-ink">T</b>　{t('map.tRoutes')}</h2>
+          <span className="map-stat">{t('map.entries')} <Ratio count={entered} total={known.length} /></span>
+        </>
+      } legend={routes.length ? t('map.arrow') : !known.length ? t('map.missing')
+        : entered ? t('map.unknownRoute') : t('map.noEntries')}>
+        <Arrows routes={routes} selected={selection.selected} pick={choose} floor={map.floor} />
       </MapPanel>
       <aside className="flex min-w-0 flex-col gap-4">
-        <Card className="map-card scroll-mt-3" ref={panel} tabIndex={-1} aria-live="polite">
-          {selected ? <RouteRounds key={selected.id} route={selected} clear={() => pick(selected)} />
-            : <Distribution routes={routes} pick={pick} rows={rows} />}
-        </Card>
-        <PacePanel title={t('map.pace')} total={rows.length} missing={missing}
-          groups={['fast', 'normal', 'slow', 'no_entry'].map((pace) => ({
-            title: t(`map.${pace}`), rows: rows.filter((r) => r.entry.pace === pace),
-          }))} />
+        <Distribution selection={selection} groups={groups} total={rows.length} known={known.length}
+          title={t('map.distribution')} hint={t('map.firstEntry')}
+          measures={['toA', 'toB', 'no_entry'].map((key) => ({
+            title: t(`map.${key}`), count: known.filter((r) => destination(r.entry) === key).length,
+          }))}
+          name={(group) => name(group.rows[0].entry)} choose={choose} note={t('map.entryNote')}
+          details={({ entry }) => entry.seconds === null ? <strong>{name(entry)}</strong> : (
+            <span className="grid min-w-0 gap-1">
+              <strong className="min-w-0"><EntryTime entry={entry} /></strong>
+              <span className="map-note">{t(`map.${entry.pace}`)}</span>
+            </span>
+          )}
+        />
+        <AttackPace rows={rows} />
       </aside>
     </>
   )

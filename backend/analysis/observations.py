@@ -1,9 +1,12 @@
-"""从一个回合的原始 tick 取整帧站位、首次前压和首次进点。"""
+"""从一个回合的原始 tick 取整帧站位、逐区前压、常去点和首次进点。"""
 
 from collections import Counter, defaultdict
 from math import isfinite
 
 from analysis import rules
+from analysis.places import locate
+from analysis.passages import verdict
+from analysis.plant import plant_info
 from analysis.radar import Radar
 from analysis.utility import round_utility
 
@@ -21,6 +24,7 @@ class Observation:
         self.period = max(1, round(self.rate / meta["sample_rate_hz"]))
         self.twenty = self.start + round(20 * self.rate)
         self.radar = radar
+        self.name = meta.get("map")
         self.frames = defaultdict(dict)
         for p in positions:
             if self.start <= p["tick"] <= self.end:
@@ -38,21 +42,55 @@ class Observation:
                 present.update(sid for frame in self.frames.values() for sid in frame)
             self.members[side] = [sid for sid in roster if sid in present or len(roster) == team["player_count"]]
             self.total[side] = team["player_count"]
+        members = [sid for team in self.members.values() for sid in team]
         self.deaths = {}
-        self.opening = None
-        for k in sorted(kills, key=lambda k: k["tick"]):
-            if not self.start <= k["tick"] <= self.end:
-                continue
-            victim, killer = k["victim_steam_id"], k["attacker_steam_id"]
-            self.deaths.setdefault(victim, k)
-            if not self.opening and k["is_first_kill"] and any(
-                killer in self.members[a] and victim in self.members[b] for a, b in (("CT", "T"), ("T", "CT"))
-            ):
-                self.opening = {"killer": killer, "victim": victim}
+        # 只有受害者、回合和时刻都可靠的记录才可用于阵亡标记。
+        incomplete = []
+        for event in kills or ():
+            sid, tick = event["victim_steam_id"], event["tick"]
+            if sid is None or tick is None or event["round_num"] is None:
+                incomplete.append(event)
+            elif self.start <= tick <= self.end:
+                self.deaths.setdefault(sid, event)
+
+        self.possible_victims = {}
+        uncertain = set(members) if kills is None else set()
+        latest = self.last_alive() if incomplete or kills is None else None
+        if incomplete:
+            team_of = {p["steam_id"]: p["team"] for p in meta["players"]}
+            for event in incomplete:
+                tick, victim = event["tick"], event["victim_steam_id"]
+                # 不用缺失身份猜测落点。其他已确认阵亡者和事后仍存活者不受影响。
+                possible = {sid for sid in members if sid == victim or (
+                    victim is None and sid not in self.deaths and (tick is None or latest.get(sid, -1) <= tick)
+                )}
+                # 可核实为对敌首杀时，击杀者的队友不可能是这笔记录的受害者。
+                attacker = event["attacker_steam_id"]
+                if victim is None and event.get("is_first_kill") and attacker in team_of:
+                    possible = {sid for sid in possible if team_of[sid] != team_of[attacker]}
+                self.possible_victims[event["seq"]] = possible
+                if tick is None or self.start <= tick <= self.end:
+                    uncertain.update(possible)
         self.utility = round_utility(
-            (sid for team in self.members.values() for sid in team),
-            self.start, self.end, self.deaths, grenades, throws,
+            members, self.start, self.end, self.deaths, grenades, throws,
+            last_alive=latest, uncertain_deaths=uncertain,
         )
+
+    def last_alive(self):
+        """阵亡记录不完整时，只用本人独立的存活记录核对轨迹。"""
+        latest = {}
+        for tick in self.ticks:
+            for sid, pos in self.frames[tick].items():
+                if pos["is_alive"]:
+                    latest[sid] = tick
+        for sid, item in self.equipment.items():
+            tick = item["tick"]
+            if item["status"] == "recorded" and self.start <= tick <= self.end:
+                latest[sid] = max(latest.get(sid, self.start), tick)
+        planter, plant = self.round.get("planter_steam_id"), plant_info(self.round)
+        if planter and plant.tick is not None and not plant.estimated:
+            latest[planter] = max(latest.get(planter, self.start), plant.tick)
+        return latest
 
     def seconds(self, tick):
         return (tick - self.start) / self.rate
@@ -79,6 +117,7 @@ class Observation:
         xyz = coords(row, prefix)
         uv = self.radar.project(*xyz) if self.radar and xyz else None
         return {"id": sid, "xyz": xyz, "area": row.get(prefix + "area"),
+                "place": locate(self.name, uv, xyz[2], row.get(prefix + "area")) if uv else None,
                 "zone": self.radar.zone_at(*uv) if uv else None,
                 "floor": uv[2] if uv else None, "point": uv[:2] if uv else None}
 
@@ -131,43 +170,60 @@ class Observation:
                 return False
         return True
 
+    def visits(self):
+        places = defaultdict(set)
+        if self.radar:
+            for side in self.members:
+                for _, frame in self.frames_until(side, self.end):
+                    for sid, p in frame.items():
+                        uv = self.radar.project(p["x"], p["y"], p["z"])
+                        if place := locate(self.name, uv, p["z"], p["area"], side):
+                            places[sid].add(place)
+        return places
+
     def defense(self):
         end = min(self.twenty, self.end)
-        missing = {"reason": "missing", "events": []}
         if not self.radar:
-            return missing
-        first = {}
-        separate = staggered = None
-        complete = True
+            return {"reason": "missing", "events": []}
+        complete = self.covered("CT", end)
+        teams, solos, upper = {}, {}, {}
         for tick, frame in self.frames_until("CT", end):
             groups = defaultdict(list)
+            catwalk = []
             for sid, p in frame.items():
                 uv = self.radar.project(p["x"], p["y"], p["z"])
                 if not uv:
                     complete = False
-                elif zone := self.radar.push_at(*uv):
+                    continue
+                zone = self.radar.push_at(*uv)
+                if not zone:
+                    continue
+                valid = verdict(self.name, zone, p["area"], p["z"])
+                if valid is None:
+                    complete = False
+                elif valid:
                     groups[zone].append(sid)
-            events = [{"zone": z, "seconds": self.seconds(tick), "people": groups[z]}
-                      for z in self.radar.pushes if z in groups]
-            triggered = [e for e in events if len(e["people"]) >= 2]
-            if triggered:
-                return {"reason": "push", "events": triggered}
-            if len(events) > 1 and not separate:
-                separate = events
-            for e in events:
-                old = first.setdefault(e["zone"], e)
-                if not staggered and old["people"] != e["people"]:
-                    staggered = [old, e]
-        if not complete or not self.covered("CT", end):
-            return missing
-        if staggered:
-            return {"reason": "staggered", "events": staggered}
-        if separate:
-            return {"reason": "separate", "events": separate}
-        if not first:
-            return {"reason": "none", "events": []}
-        visitors = {sid for e in first.values() for sid in e["people"]}
-        return {"reason": "solo" if len(visitors) == 1 else "different", "events": list(first.values())}
+                elif zone == "Underpass" and p["area"] == "Catwalk":
+                    catwalk.append(sid)
+            if "Underpass" in groups:
+                upper.update(dict.fromkeys(catwalk))
+            for zone, people in groups.items():
+                if zone in teams:
+                    continue
+                event = {"zone": zone, "people": people, "seconds": self.seconds(tick)}
+                if len(people) >= 2:
+                    teams[zone] = {**event, "kind": "team"}
+                else:
+                    solos.setdefault((zone, people[0]), {**event, "kind": "solo"})
+
+        events = list(teams.values()) + [e for (zone, _), e in solos.items() if zone not in teams]
+        order = list(self.radar.pushes)
+        events.sort(key=lambda e: (e["seconds"], order.index(e["zone"])))
+        reason = "team" if teams else "missing" if not complete else "solo" if solos else "none"
+        result = {"reason": reason, "events": events}
+        if upper:
+            result.update(separated=True, upper=list(upper))
+        return result
 
     def approach(self, sid, site, tick):
         """倒查本次进点之前最后的有效入口。不可跨过另一个包点或死亡记录。"""
@@ -187,65 +243,75 @@ class Observation:
                 return {"id": sid, "route": route, "area": area, "seconds": self.seconds(t), "xyz": coords(p)}
         return None
 
-    def entered(self, tick, reason, site, people):
+    def entered(self, tick, reason, site, people, *, estimated=False):
         approaches = [a for sid in people if (a := self.approach(sid, site, tick))]
         votes = Counter(a["route"] for a in approaches)
         route = next((key for key, count in votes.items() if 2 * count > len(people)), None)
         seconds = self.seconds(tick)
         return {"reason": reason, "site": site, "people": people, "approaches": approaches, "route": route,
-                "seconds": seconds, "pace": rules.classify_tempo(seconds), "snapshot": self.snapshot("T", tick)}
+                "seconds": seconds, "estimated": estimated, "pace": rules.classify_tempo(seconds),
+                "snapshot": self.snapshot("T", tick)}
 
     def attack(self):
-        plant = self.round["plant_tick"]
-        if plant is not None and not self.start <= plant <= self.end:
-            plant = None
+        plant = plant_info(self.round)
 
-        def planted():
+        def planted(*, observed=False):
             sid = self.round.get("planter_steam_id")
-            site = self.round["bomb_site"]
-            return self.entered(plant, "plant", site if site in ("A", "B") else None,
-                                [sid] if sid in self.members["T"] else [])
+            return self.entered(plant.tick, "plant", plant.site, [sid] if sid in self.members["T"] else [],
+                                estimated=plant.estimated and not observed)
 
         possible_entry = False
         for tick, frame in self.frames_until("T", self.end):
-            if plant is not None and plant < tick:
+            if plant.tick is not None and plant.tick < tick:
                 return planted()
             sites = defaultdict(list)
             carriers = {}
             unknown = 0
+            unknown_carrier = False
             for sid, p in frame.items():
-                area = (p["area"] or "").strip()
+                area = (p.get("area") or "").strip()
+                if area and area not in rules.BOMBSITE_PLACES:
+                    continue
+                has_bomb = p.get("has_bomb")
+                if has_bomb is None:
+                    unknown_carrier = True
                 if not area:
                     unknown += 1
-                    if p["has_bomb"]:
+                    if has_bomb:
                         possible_entry = True
-                elif area in rules.BOMBSITE_PLACES:
+                else:
                     site = area[-1]
                     sites[site].append(sid)
-                    if p["has_bomb"]:
+                    if has_bomb:
                         carriers[sid] = site
             if carriers:
                 targets = set(carriers.values())
                 return self.entered(tick, "carrier", targets.pop() if len(targets) == 1 else None, list(carriers))
-            if plant == tick:
-                return planted()
             targets = [s for s in sites if len(sites[s]) >= rules.ENTRY_MIN_T_IN_SITE]
+            if plant.tick == tick:
+                # 同刻下包优先于人数触发。实测三人同点能独立证实时刻，不改变该局下包时间的来源。
+                return planted(observed=bool(targets))
             if targets:
                 return self.entered(tick, "group", targets[0] if len(targets) == 1 else None,
                                     [sid for s in targets for sid in sites[s]])
+            # 仅包点内或地点未知的存活 T 可能触发。若同帧已有明确持包者，其他人不可能携包。
+            if unknown_carrier and not any(p.get("has_bomb") for p in frame.values()):
+                possible_entry = True
             # 地点缺失只影响否定结论。仅当同帧未知人员可能补足同一包点的人数时才存疑。
             if unknown and unknown + max(map(len, sites.values()), default=0) >= rules.ENTRY_MIN_T_IN_SITE:
                 possible_entry = True
-        if plant is not None:
+        if plant.tick is not None:
             return planted()
-        reason = rules.NO_ENTRY if not possible_entry and self.covered("T", self.end) else "missing"
+        no_plant = plant.recorded and not plant.planted
+        reason = rules.NO_ENTRY if no_plant and not possible_entry and self.covered("T", self.end) else "missing"
         return {"reason": reason, "site": None, "people": [], "approaches": [], "route": None,
-                "seconds": None, "pace": reason, "snapshot": None}
+                "seconds": None, "estimated": False, "pace": reason, "snapshot": None}
 
     def evidence(self):
+        visits = self.visits()
         return {
-            "round": self.round["round_num"], "end": self.seconds(self.end), "opening": self.opening,
-            "players": {sid: {"equipment": self.gear(sid), **usage} for sid, usage in self.utility.items()},
+            "round": self.round["round_num"], "end": self.seconds(self.end), "opening": None,
+            "players": {sid: {"equipment": self.gear(sid), "visits": sorted(visits[sid]), **usage} for sid, usage in self.utility.items()},
             "setup": {side: self.snapshot(side, self.twenty) for side in self.members},
             "push": self.defense(), "entry": self.attack(),
         }

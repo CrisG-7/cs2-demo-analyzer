@@ -1,39 +1,5 @@
 /* 颜色令牌：取值以 docs/facts/design.md 第 2 节为准，页面里不直接写色值。 */
 :root {
-  /* 基础色 */
-  --bg: #09090b;
-  --bg-hero: #0b0b0e;
-  --panel: #0f0f12;
-  --raised: #18181b;
-  --border: #27272a;
-  --border-strong: #3f3f46;
-  --text: #fafafa;
-  --text-2: #a1a1aa;
-  --text-3: #8b8b94;
-  --text-dim: #71717a;
-
-  /* 主色 */
-  --accent: #cbbe8c;
-  --accent-hover: #e3d9ae;
-  --on-accent: #09090b;
-
-  /* 语义色 */
-  --ct: #5b9bf0;
-  --t: #f0913a;
-  --buy-full: #4ade80;
-  --buy-half: #f472b6;
-  --buy-force: #a78bfa;
-  --buy-eco: #a1a1aa;
-  --success: #4ade80;
-  --danger: #f87171;
-  --warning: #facc15;
-
-  /* 弹窗背后的遮罩：60% 黑色（第 5 节） */
-  --overlay: rgb(0 0 0 / 60%);
-}
-
-/* SPEC-005 只切换报告配色。弹窗挂在 body 下，复用同一组令牌。 */
-.report-theme {
   --bg: #090909;
   --bg-hero: #101010;
   --panel: #161616;
@@ -50,15 +16,23 @@
   --on-accent: #ffffff;
   --accent-text: #ff5550;
   --focus: #ffffff;
-  color: var(--text);
-}
+  /* 语义色 */
+  --ct: #5b9bf0;
+  --t: #f0913a;
+  --buy-full: #4ade80;
+  --buy-half: #f472b6;
+  --buy-force: #a78bfa;
+  --buy-eco: #a1a1aa;
+  --success: #4ade80;
+  --danger: #f87171;
+  --warning: #facc15;
 
-.report-theme :focus-visible {
-  outline-color: var(--focus);
+  /* 弹窗背后的遮罩：60% 黑色（第 5 节） */
+  --overlay: rgb(0 0 0 / 60%);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .report-theme * {
+  *, *::before, *::after {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;

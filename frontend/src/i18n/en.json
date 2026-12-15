@@ -36,7 +36,8 @@
     "target_saved": "Time ran out",
     "t_surrender": "Ts surrendered",
     "ct_surrender": "CTs surrendered",
-    "round_draw": "Draw"
+    "round_draw": "Draw",
+    "unknown": "Unknown"
   },
   "error": {
     "not_a_demo": "This is not a CS2 demo. Choose the .dem file you downloaded from the match platform.",
@@ -49,49 +50,100 @@
     "analysis_failed": "The analysis didn’t finish. Please try again later."
   },
   "home": {
-    "hero": {
-      "label": "[ CS2 OPPONENT SCOUTING ]",
-      "titleLine1": "Know them",
-      "titleLine2": "before round one",
-      "description": "Upload your opponent’s demo. See how they buy, where they hold and which way they push.",
-      "upload": "UPLOAD DEMO"
-    },
-    "summary": {
-      "label": "[ AI SUMMARY ]",
-      "title": "How to beat this team",
-      "point1": "Lost both pistol rounds and force-bought right after.",
-      "point2": "Hit B in 7 of 12 T rounds.",
-      "point3": "Left one player on A in 9 of 12 CT rounds."
-    },
-    "evidence": {
-      "title": "Every read comes with round numbers",
-      "note": "Check them in-game"
-    },
-    "positions": {
-      "label": "[ POSITIONS ]",
-      "title": "Where they hold, where they push",
-      "legendCt": "CT default positions",
-      "legendT": "T attack routes",
-      "legendCount": "×7 = seen 7 times",
-      "ctFinding": "One player on A ×9",
-      "tFinding": "B hits ×7"
+    "topLabel": "CS2 Demo Analyzer home",
+    "featuresLabel": "Features",
+    "kicker": "CS2 OPPONENT SCOUTING",
+    "subtitle": "Upload a demo to study their buys, routes and player stats.",
+    "upload": "Upload demo",
+    "explore": "View sample report",
+    "back": "Back to top",
+    "sample": "Sample · 21 rounds",
+    "plannedSample": "Preview · 21 rounds",
+    "buyLabel": "Buy decision",
+    "resultLabel": "Wins / Losses",
+    "scenarioLabel": "Choose a situation",
+    "sideLabel": "Select a side",
+    "athLabel": "Select a player",
+    "nameLabel": "Player",
+    "firstLabel": "FK / FD",
+    "sniperLabel": "Sniper kills",
+    "kdaLabel": "Kills / Deaths / Assists",
+    "openingRounds": "First kill",
+    "noAssist": "— Assists unavailable",
+    "line1": "KNOW THEM",
+    "line2": "BEFORE\nROUND ONE",
+    "brief": {
+      "label": "AI Brief",
+      "title": "HOW DO THEY PLAY?",
+      "intro": "AI brief in development. Select a finding to see its rounds."
     },
     "economy": {
-      "label": "[ ECONOMY ]",
-      "title": "When they force",
-      "column": "W / L",
-      "afterLostPistol": "After a lost pistol",
-      "losingStreak": "On a losing streak",
-      "againstEco": "Against an eco"
+      "label": "Economy",
+      "title": "WHEN DO THEY FORCE?",
+      "intro": "Compare buys and results in three situations."
     },
     "players": {
-      "label": "[ PLAYERS ]",
-      "title": "Who AWPs, who goes first",
-      "column": "First kills / deaths",
-      "k1": "AWPer · holds mid",
-      "m4": "Entry · holds B",
-      "r7": "Lurker · holds A"
-    }
+      "label": "Players",
+      "title": "WHO GETS FIRST BLOOD?",
+      "intro": "Select a player for their most visited locations and opening kills."
+    },
+    "positions": {
+      "label": "Positioning",
+      "title": "WHICH ROUTE DO THEY TAKE?",
+      "intro": "Pick a route to see the rounds they used it."
+    },
+    "defense": {
+      "title": "DO THEY PUSH TOGETHER?",
+      "intro": "Compare solo and team pushes in the first 20 seconds."
+    },
+    "insights": [
+      {
+        "title": "They forced after two straight losses",
+        "evidence": "They won just one of those three force buys, in R05."
+      },
+      {
+        "title": "T Ramp was their main way into A",
+        "evidence": "They went through T Ramp on 3 of 4 entries into A. The other came through connector."
+      },
+      {
+        "title": "Solo pushes were more common",
+        "evidence": "In 9 CT rounds, 4 had only solo pushes and 2 had team pushes."
+      }
+    ],
+    "buys": [
+      {
+        "name": "Lost pistol",
+        "type": "HALF BUY",
+        "note": "A half buy tied the score after the opening pistol loss."
+      },
+      {
+        "name": "Two losses",
+        "type": "FORCE BUY",
+        "note": "They forced each time a loss streak reached two."
+      },
+      {
+        "name": "Enemy eco",
+        "type": "FULL BUY",
+        "note": "They won the second pistol and converted the next round."
+      }
+    ],
+    "attack": "T attack",
+    "ct": "CT defense",
+    "spot": {
+      "CT": "CT · Usual spot",
+      "T": "T · Usual spot"
+    },
+    "defenses": [
+      "Solo only",
+      "Team push",
+      "No push"
+    ],
+    "attacks": [
+      "T Ramp → A",
+      "Connector → A",
+      "B Apartments → B",
+      "No entry"
+    ]
   },
   "upload": {
     "title": "Upload your opponent’s demo",
@@ -165,45 +217,33 @@
     "label_one": "[ OPPONENT REPORT · {{count}} ROUND · {{time}} ]",
     "label_other": "[ OPPONENT REPORT · {{count}} ROUNDS · {{time}} ]",
     "focus": "SCOUTING",
-    "switch": "SCOUT {{name}} INSTEAD",
+    "switch": "Switch to {{name}}",
     "sections": "Report sections",
     "overview": "OVERVIEW",
     "economy": "ECONOMY",
-    "won": "{{name}} won",
-    "lost": "{{name}} lost",
     "positions": "Positions",
-    "players": "Players"
+    "players": "Players",
+    "example_one": "[ Example · {{count}} round ]",
+    "example_other": "[ Example · {{count}} rounds ]"
   },
   "timeline": {
     "title": "[ ROUND TIMELINE ]",
-    "legend": "Filled = {{name}} won · Outline = lost · Red bar = pistol round",
-    "half1": "1ST HALF · {{name}} {{side}}",
-    "half2": "2ND HALF · {{name}} {{side}}",
     "overtime": "OT {{n}} · {{side}}",
-    "pistol": "{{round}}, pistol round",
-    "expand": "Expand",
-    "collapse": "Collapse"
+    "legend": "■ {{name}} won · □ Lost · Red bar = pistol round"
   },
   "overview": {
-    "title": "[ ROUND BY ROUND ]",
+    "title": "All rounds",
     "round": "ROUND",
     "winner": "WINNER",
     "end": "ROUND END",
-    "note": "Amounts are average equipment value per player after buying.",
+    "note": "Equipment value per player",
     "opponent": "Opponent"
   },
   "summary": {
-    "title": "[ MATCH SUMMARY ]",
-    "halves": "Score by half ({{a}} : {{b}})",
+    "title": "Summary",
     "half1": "1ST HALF · {{side}}",
     "half2": "2ND HALF · {{side}}",
-    "overtime": "Overtime",
-    "pistols": "Pistol rounds",
-    "won": "{{round}} · W",
-    "lost": "{{round}} · L",
-    "buys_one": "How {{name}} bought ({{count}} round)",
-    "buys_other": "How {{name}} bought ({{count}} rounds)",
-    "count": "{{rounds}} · {{wins}} W",
+    "stats": "Rounds / Wins",
     "link": "See key economy rounds →"
   },
   "economy": {
@@ -214,12 +254,10 @@
     "count_one": "{{count}} round",
     "count_other": "{{count}} rounds",
     "fullNote": "The round after a pistol win always counts as a full buy.",
-    "phoneNote": "Numbers are {{name}}’s wins / losses. The round after a pistol win always counts as a full buy.",
+    "phoneNote": "Numbers show wins / losses for {{name}}. The round after a pistol win always counts as a full buy.",
     "keyTitle": "Key economy rounds",
     "result": "RESULT",
     "why": "WHY",
-    "won": "Won",
-    "lost": "Lost",
     "keyNote": "Only ecos, half buys, force buys and upset full buys. Reasons are worked out from earlier rounds.",
     "none": "They bought normally all match. No key economy rounds.",
     "reason": {
@@ -236,84 +274,75 @@
       "last_round_of_half": "Last round of the half",
       "opponent_on_11": "Opponent on 11",
       "opponent_match_point": "Opponent on match point"
-    }
+    },
+    "buyType": "BUY"
   },
   "round": {
-    "buys": "[ BUYS ]",
+    "score": "Score",
     "teamValue": "Team equipment value",
-    "averageValue": "Avg. equipment value",
-    "moneyLeft": "Avg. money left",
-    "kills": "[ KILLS ]",
-    "killed": "killed",
+    "averageValue": "Avg. equipment",
+    "moneyLeft": "Avg. left",
+    "kills": "[ Kill feed ]",
+    "empty": "No eliminations this round",
+    "missing": "Kill records unavailable",
+    "partial": "Some kill records are incomplete",
+    "orderUnknown": "Order unknown for simultaneous events",
     "suicide": "Suicide / fall",
     "c4": "C4",
     "headshot": "Headshot",
-    "ending": "[ PLANT AND ROUND END ]",
+    "thrusmoke": "Through smoke",
+    "airborne": "Airborne",
+    "noscope": "No scope",
+    "penetrated": "Penetration",
+    "attackerblind": "Blinded",
     "site": "Plant site",
     "noPlant": "No plant",
-    "plantTime": "Plant time",
-    "end": "Round end",
+    "plantTime": "Plant start",
+    "estimated": "Estimated",
+    "result": "Result",
+    "winner": "{{team}} ({{side}}) won",
     "close": "Close"
   },
   "player": {
-    "title": "{{name}} players",
-    "total_one": "{{count}} player",
-    "total_other": "{{count}} players",
-    "legacy": "This earlier report has no equipment data at 10 seconds. Sniper counts are unavailable.",
-    "match": "This match",
-    "loadout": "Loadout & openers",
-    "ct": "CT at 20s",
-    "kills": "First kills",
-    "deaths": "First deaths",
-    "sniper": "Sniper at 10s",
-    "holds": "CT position",
+    "missing": "Player details not recorded.",
+    "visits": "CT / T locations are ranked by confirmed rounds visited.",
+    "noAssists": "A dash means assists were not recorded.",
+    "kills": "First kill",
+    "deaths": "First death",
+    "sniper": "Sniper kills",
     "utility": "Utility",
-    "byRound": "Rounds used",
-    "unused": "No utility used",
-    "role": {
-      "sniper": "Most rounds with a sniper at 10s",
-      "opener": "Most opening duels",
-      "other_one": "Opening duels · {{count}} round",
-      "other_other": "Opening duels · {{count}} rounds"
-    },
+    "used": "Rounds used",
     "types": {
       "smoke": "Smoke",
       "flash": "Flash",
       "fire": "Fire",
       "he": "HE grenade"
     },
-    "once": "Once per type per round",
-    "more": "Show remaining rounds (+{{count}})",
-    "noEquipment": "Not recorded at 10s",
-    "deadAt10": "Eliminated by 10s",
-    "endedAt10": "Round ended before 10s",
     "atLeast_one": "At least {{count}} use",
     "atLeast_other": "At least {{count}} uses",
-    "missingRounds_one": "Not recorded in {{count}} round",
-    "missingRounds_other": "Not recorded in {{count}} rounds"
+    "missingRounds_one": "Not recorded · {{count}} round",
+    "missingRounds_other": "Not recorded · {{count}} rounds"
   },
   "evidence": {
-    "opening": "Opening kill → First death",
-    "noOpener": "No opening duel",
-    "absent": "Not in this round",
-    "equipment": {
-      "sniper": "Sniper at 10s",
-      "other": "No sniper at 10s",
-      "missing": "Equipment at 10s not recorded",
-      "dead": "Eliminated by 10s",
-      "ended": "Round ended before 10s"
-    },
-    "hold": {
-      "none": "No one entered a push zone",
-      "solo": "Only one player entered",
-      "separate": "Different zones at the same time",
-      "staggered": "Same zone at different times",
-      "different": "Different zones at different times"
-    },
-    "trigger": {
-      "carrier": "Bomb carrier entered the site",
-      "plant": "Plant started",
-      "group": "At least three players on the same site at once"
-    }
+    "positions": "[ Positions at 00:20 ]",
+    "push": "CT push",
+    "route": "T route",
+    "solo": "Solo push",
+    "team": "Team push"
+  },
+  "outcome": {
+    "won": "Won",
+    "lost": "Lost",
+    "draw": "Draw",
+    "unknown": "Unknown"
+  },
+  "gear": {
+    "smokegrenade": "Smoke Grenade",
+    "flashbang": "Flashbang",
+    "molotov": "Molotov",
+    "incgrenade": "Incendiary Grenade",
+    "hegrenade": "HE Grenade",
+    "decoy": "Decoy Grenade",
+    "inferno": "Fire damage"
   }
 }
