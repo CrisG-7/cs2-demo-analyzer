@@ -648,7 +648,9 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             "z",
             "area",
             (pl.col("health").fill_null(0) > 0).alias("is_alive"),
-            pl.col("has_bomb").fill_null(False),
+            # 缺少携包记录时保留未知，交给进点判断结合同帧地点及其他持包者处理。
+            (pl.col("has_bomb").cast(pl.Boolean) if "has_bomb" in snaps.columns
+             else pl.lit(None, dtype=pl.Boolean).alias("has_bomb")),
             "bomb_zone",
         )
     )

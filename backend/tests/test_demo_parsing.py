@@ -501,3 +501,25 @@ def test_mirage_player_totals_and_close_events(measured, matches):
     assert row["teams"]["A"] == {"side": "T", "buy": "eco", "equipment_total": 4650, "equipment": 930, "money": 1360}
     assert details[15]["score"] == {"A": 8, "B": 7}
     assert [k["seconds"] for k in details[15]["kills"][3:5]] == [31.34, 31.38]
+
+
+@pytest.mark.parametrize("drop_column", [False, True])
+def test_parser_preserves_unknown_possession(demos, monkeypatch, drop_column):
+    """在内存中遮除持包者记录或整列，文件与其他采集字段不变。"""
+    from analysis import demo_parser
+
+    original = demo_parser._call
+
+    def masked(demo, method, **kwargs):
+        table = original(demo, method, **kwargs)
+        if method != "snapshots":
+            return table
+        if drop_column:
+            return table.drop("has_bomb")
+        return table.with_columns(has_bomb=pl.when(pl.col("has_bomb")).then(None).otherwise(False))
+
+    monkeypatch.setattr(demo_parser, "_call", masked)
+    tables, _, _ = demo_parser.build_match(min(demos, key=lambda p: p.stat().st_size))
+    flags = tables["positions"]["has_bomb"]
+    assert flags.dtype == pl.Boolean and flags.null_count() > 0 and not flags.any()
+    assert (flags.null_count() == len(flags)) == drop_column

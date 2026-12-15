@@ -211,13 +211,13 @@ class Observation:
                 "seconds": seconds, "pace": rules.classify_tempo(seconds), "snapshot": self.snapshot("T", tick)}
 
     def attack(self):
-        plant = self.round["plant_tick"]
+        plant = self.round.get("plant_tick")
         if plant is not None and not self.start <= plant <= self.end:
             plant = None
 
         def planted():
             sid = self.round.get("planter_steam_id")
-            site = self.round["bomb_site"]
+            site = self.round.get("bomb_site")
             return self.entered(plant, "plant", site if site in ("A", "B") else None,
                                 [sid] if sid in self.members["T"] else [])
 
@@ -228,16 +228,22 @@ class Observation:
             sites = defaultdict(list)
             carriers = {}
             unknown = 0
+            unknown_carrier = False
             for sid, p in frame.items():
-                area = (p["area"] or "").strip()
+                area = (p.get("area") or "").strip()
+                if area and area not in rules.BOMBSITE_PLACES:
+                    continue
+                has_bomb = p.get("has_bomb")
+                if has_bomb is None:
+                    unknown_carrier = True
                 if not area:
                     unknown += 1
-                    if p["has_bomb"]:
+                    if has_bomb:
                         possible_entry = True
-                elif area in rules.BOMBSITE_PLACES:
+                else:
                     site = area[-1]
                     sites[site].append(sid)
-                    if p["has_bomb"]:
+                    if has_bomb:
                         carriers[sid] = site
             if carriers:
                 targets = set(carriers.values())
@@ -248,12 +254,22 @@ class Observation:
             if targets:
                 return self.entered(tick, "group", targets[0] if len(targets) == 1 else None,
                                     [sid for s in targets for sid in sites[s]])
+            # 仅包点内或地点未知的存活 T 可能触发。若同帧已有明确持包者，其他人不可能携包。
+            if unknown_carrier and not any(p.get("has_bomb") for p in frame.values()):
+                possible_entry = True
             # 地点缺失只影响否定结论。仅当同帧未知人员可能补足同一包点的人数时才存疑。
             if unknown and unknown + max(map(len, sites.values()), default=0) >= rules.ENTRY_MIN_T_IN_SITE:
                 possible_entry = True
         if plant is not None:
             return planted()
-        reason = rules.NO_ENTRY if not possible_entry and self.covered("T", self.end) else "missing"
+        # 下包证据可排除「未进点」，不能凭最终包点、拆包或引爆推测首次进点时间。
+        no_plant = (
+            "plant_tick" in self.round and self.round["plant_tick"] is None
+            and "bomb_site" in self.round and self.round["bomb_site"] is None
+            and not self.round.get("planter_steam_id") and not self.round.get("plant_estimated")
+            and self.round.get("win_reason") not in ("bomb_defused", "target_bombed")
+        )
+        reason = rules.NO_ENTRY if no_plant and not possible_entry and self.covered("T", self.end) else "missing"
         return {"reason": reason, "site": None, "people": [], "approaches": [], "route": None,
                 "seconds": None, "pace": reason, "snapshot": None}
 

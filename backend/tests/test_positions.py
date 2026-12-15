@@ -44,7 +44,7 @@ def report(tmp_path, changes, *, deaths=(), end=21, plant=None, skip=(), build=1
             default = (302, 722, "CTSpawn") if sid in CT else (889, 375, "TSpawn")
             u, v, area, *bomb = changes.get((second, sid), default)
             pos.append(dict(tick=START + dt, round_num=1, seconds=second, steam_id=sid, area=area,
-                            x=u * 5 - 3230, y=1713 - v * 5, z=-48 if area == "Apartments" else -167, is_alive=True, has_bomb=bool(bomb)))
+                            x=u * 5 - 3230, y=1713 - v * 5, z=-48 if area == "Apartments" else -167, is_alive=True, has_bomb=bomb[0] if bomb else False))
     pl.DataFrame(pos).write_parquet(tmp_path / "positions.parquet")
     kills = [dict(tick=START + round(seconds * RATE), round_num=1, victim_steam_id=sid,
                   victim_area="Middle", victim_x=x, victim_y=-639, victim_z=-167,
@@ -230,3 +230,96 @@ def test_multilevel_passages_and_wrong_channel():
     assert verdict("de_nuke", "Lobby", "BombsiteA", -416) is False
     assert verdict("de_anubis", "Bridge", "Canal", -138) is False
     assert verdict("de_anubis", "Bridge", "Bridge", 0)
+
+
+@pytest.mark.parametrize("has_bomb,expected", [(True, "carrier"), (False, "no_entry"), (None, "missing")])
+def test_site_possession_for_five_frames(tmp_path, has_bomb, expected):
+    # Mirage R03 简化构造。只改变五帧携包状态，保持位置和存活完全相同。
+    changes = {(34.75 + i / 8, T[0]): (*SITE_A, has_bomb) for i in range(5)}
+    entry = report(tmp_path, changes, end=36)["entry"]
+    assert entry["reason"] == expected
+    if has_bomb:
+        assert (entry["seconds"], entry["site"], entry["pace"]) == (34.75, "A", "normal")
+    else:
+        assert entry["site"] is entry["seconds"] is entry["route"] is None
+        assert entry["pace"] == expected
+
+
+@pytest.mark.parametrize("changes,reason", [
+    ({(11, T[0]): (*MID, None)}, "no_entry"),
+    ({(11, T[0]): (*SITE_A[:2], None, None)}, "missing"),
+    ({(11, T[0]): (*SITE_A, None), (11, T[1]): (*MID, True)}, "no_entry"),
+    ({(11, T[0]): (*SITE_A, None), (11.125, T[1]): (*MID, True)}, "missing"),
+    ({(11, T[0]): (*SITE_A, None), (11, CT[0]): (*MID, True)}, "missing"),
+    ({(11, T[0]): (*SITE_A, None), (11, T[1]): SITE_A, (11, T[2]): SITE_A}, "group"),
+    ({(11, T[0]): (*SITE_A, None), (11, T[1]): (*SITE_B, True)}, "carrier"),
+])
+def test_possible_carrier_only_depends_on_live_teammates_in_same_frame(tmp_path, changes, reason):
+    assert report(tmp_path, changes)["entry"]["reason"] == reason
+
+
+def test_confirmed_death_takes_precedence_over_unknown_possession(tmp_path):
+    result = report(tmp_path, {(11, T[0]): (*SITE_A, None)}, deaths=[(11, T[0], -610)])
+    assert result["entry"]["reason"] == "no_entry"
+
+
+@pytest.mark.parametrize("changes,reason", [
+    ({}, "no_entry"),
+    ({(10, T[0]): SITE_B}, "missing"),
+    ({(10, sid): SITE_A for sid in T[:3]}, "group"),
+])
+def test_absent_possession_column_only_affects_possible_carrier_entry(tmp_path, changes, reason):
+    report(tmp_path, changes)
+    path = tmp_path / "positions.parquet"
+    pl.read_parquet(path).drop("has_bomb").write_parquet(path)
+    entry = build_advanced(tmp_path, "B")[1]["evidence"][1]["entry"]
+    assert entry["reason"] == reason
+
+
+@pytest.mark.parametrize("boundary,pace", [(30, "normal"), (70, "slow")])
+def test_later_confirmed_carrier_uses_actual_tick_after_uncertainty(tmp_path, boundary, pace):
+    changes = {(boundary, T[0]): (*SITE_A, None), (boundary + .125, T[1]): (*SITE_B, True)}
+    entry = report(tmp_path, changes, end=72)["entry"]
+    assert (entry["reason"], entry["site"], entry["seconds"], entry["pace"]) == ("carrier", "B", boundary + .125, pace)
+
+
+def test_independent_plant_after_unknown_possession_stays_valid(tmp_path):
+    entry = report(tmp_path, {(11, T[0]): (*SITE_A, None)}, plant=17)["entry"]
+    assert (entry["reason"], entry["site"], entry["seconds"]) == ("plant", "B", 17)
+
+
+@pytest.mark.parametrize("reason,site", [
+    ("bomb_defused", "B"), ("bomb_defused", None), ("target_bombed", None), ("terrorists_win", "A"),
+])
+def test_missing_plant_time_cannot_cancel_known_plant(tmp_path, reason, site):
+    report(tmp_path, {})
+    path = tmp_path / "rounds.parquet"
+    pl.read_parquet(path).with_columns(win_reason=pl.lit(reason), bomb_site=pl.lit(site)).write_parquet(path)
+    entry = build_advanced(tmp_path, "B")[1]["evidence"][1]["entry"]
+    assert entry["reason"] == entry["pace"] == "missing"
+    assert entry["site"] is entry["seconds"] is entry["route"] is None
+
+
+def test_missing_plant_time_preserves_other_entry_and_final_site(tmp_path):
+    from analysis.report import round_detail
+
+    report(tmp_path, {(10, T[0]): (*SITE_A, True)}, plant=18)
+    path = tmp_path / "rounds.parquet"
+    pl.read_parquet(path).with_columns(plant_tick=pl.lit(None), win_reason=pl.lit("bomb_defused")).write_parquet(path)
+    entry = build_advanced(tmp_path, "B")[1]["evidence"][1]["entry"]
+    assert (entry["reason"], entry["site"], entry["seconds"]) == ("carrier", "A", 10)
+    detail = round_detail(tmp_path, 1)
+    assert (detail["bomb_site"], detail["plant_seconds"], detail["win_reason"]) == ("B", None, "bomb_defused")
+
+
+@pytest.mark.parametrize("site", ["B", None])
+def test_valid_estimated_plant_start_is_independent_of_site_and_possession(tmp_path, site):
+    from analysis.report import round_detail
+
+    report(tmp_path, {(11, T[0]): (*SITE_A, None)}, plant=17)
+    path = tmp_path / "rounds.parquet"
+    pl.read_parquet(path).with_columns(plant_estimated=pl.lit(True), bomb_site=pl.lit(site)).write_parquet(path)
+    entry = build_advanced(tmp_path, "B")[1]["evidence"][1]["entry"]
+    assert (entry["reason"], entry["site"], entry["seconds"], entry["pace"]) == ("plant", site, 17, "fast")
+    detail = round_detail(tmp_path, 1)
+    assert detail["plant_estimated"] and detail["plant_seconds"] == 17
