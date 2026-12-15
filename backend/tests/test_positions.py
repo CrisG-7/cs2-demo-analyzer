@@ -44,7 +44,7 @@ def report(tmp_path, changes, *, deaths=(), end=21, plant=None, skip=(), build=1
             default = (302, 722, "CTSpawn") if sid in CT else (889, 375, "TSpawn")
             u, v, area, *bomb = changes.get((second, sid), default)
             pos.append(dict(tick=START + dt, round_num=1, seconds=second, steam_id=sid, area=area,
-                            x=u * 5 - 3230, y=1713 - v * 5, z=-167, is_alive=True, has_bomb=bool(bomb)))
+                            x=u * 5 - 3230, y=1713 - v * 5, z=-48 if area == "Apartments" else -167, is_alive=True, has_bomb=bool(bomb)))
     pl.DataFrame(pos).write_parquet(tmp_path / "positions.parquet")
     kills = [dict(tick=START + round(seconds * RATE), round_num=1, victim_steam_id=sid,
                   victim_area="Middle", victim_x=x, victim_y=-639, victim_z=-167,
@@ -59,9 +59,9 @@ def report(tmp_path, changes, *, deaths=(), end=21, plant=None, skip=(), build=1
 @pytest.mark.parametrize("changes,reason", [
     ({}, "none"),
     ({(12, CT[0]): MID, (13, CT[0]): MID}, "solo"),
-    ({(12, CT[0]): MID, (12.125, CT[1]): MID}, "staggered"),
-    ({(12, CT[0]): MID, (12, CT[1]): APTS}, "separate"),
-    ({(12, CT[0]): MID, (13, CT[1]): APTS}, "different"),
+    ({(12, CT[0]): MID, (12.125, CT[1]): MID}, "solo"),
+    ({(12, CT[0]): MID, (12, CT[1]): APTS}, "solo"),
+    ({(12, CT[0]): MID, (13, CT[1]): APTS}, "solo"),
     ({(20.125, CT[0]): MID, (20.125, CT[1]): MID}, "none"),
 ])
 def test_no_joint_push(tmp_path, changes, reason):
@@ -72,9 +72,9 @@ def test_first_push_can_have_multiple_regions_and_survives_a_later_death(tmp_pat
     changes = {(13.375, CT[0]): MID, (20, CT[0]): MID, (20, CT[1]): MID}
     changes.update({(13.5, sid): MID if sid in CT[:3] else APTS for sid in CT})
     r = report(tmp_path, changes, deaths=[(17, CT[2], -704)])
-    assert r["push"] == {"reason": "push", "events": [
-        {"seconds": 13.5, "zone": "Middle", "people": CT[:3]},
-        {"seconds": 13.5, "zone": "Apartments", "people": CT[3:]},
+    assert r["push"] == {"reason": "team", "events": [
+        {"kind": "team", "seconds": 13.5, "zone": "Middle", "people": CT[:3]},
+        {"kind": "team", "seconds": 13.5, "zone": "Apartments", "people": CT[3:]},
     ]}
     ct = r["setup"]["CT"]
     assert len(ct["alive"]) == 4 and ct["dead"][0]["seconds"] == 17
@@ -196,3 +196,37 @@ def test_radar_refs_floors_and_edges():
     assert nuke.project(0, 0, -496)[-1] == "lower"
     assert nuke.zone_at(587, 521, "lower") != nuke.zone_at(587, 521, "upper")
     assert nuke.push_at(484, 590, "lower") is None
+
+
+def test_only_first_per_person_until_team_and_independent_second_zone(tmp_path):
+    changes = {(5, CT[0]): MID, (6, CT[1]): MID, (7, CT[0]): MID, (10, CT[0]): RAMP}
+    first = report(tmp_path, changes)["push"]
+    assert first["reason"] == "solo"
+    assert [e["seconds"] for e in first["events"]] == [5, 6, 10]
+    changes.update({(11, CT[2]): MID, (11, CT[1]): MID, (15, CT[0]): MID, (15, CT[1]): MID})
+    both = report(tmp_path, changes, skip=[12])["push"]
+    assert both == {"reason": "team", "events": [
+        {"zone": "TRamp", "people": CT[:1], "seconds": 10, "kind": "solo"},
+        {"zone": "Middle", "people": CT[1:3], "seconds": 11, "kind": "team"},
+    ]}
+
+
+def test_indeterminate_passage_keeps_known_evidence(tmp_path):
+    changes = {(4, CT[0]): MID, (4, CT[1]): (510, 470, None)}
+    result = report(tmp_path, changes)["push"]
+    assert result["reason"] == "missing"
+    assert [e["people"] for e in result["events"]] == [CT[:1]]
+
+
+def test_multilevel_passages_and_wrong_channel():
+    from analysis.passages import PASSAGES, verdict
+
+    for name, radar in MAPS.items():
+        assert PASSAGES[name].keys() == radar.pushes.keys()
+    assert verdict("de_mirage", "Underpass", "Underpass", -368)
+    assert verdict("de_mirage", "Underpass", "Catwalk", -172) is False
+    assert verdict("de_mirage", "Underpass", "Catwalk", -368) is None
+    assert verdict("de_mirage", "Underpass", "Underpass", -205) is None
+    assert verdict("de_nuke", "Lobby", "BombsiteA", -416) is False
+    assert verdict("de_anubis", "Bridge", "Canal", -138) is False
+    assert verdict("de_anubis", "Bridge", "Bridge", 0)

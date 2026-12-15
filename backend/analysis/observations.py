@@ -1,9 +1,11 @@
-"""从一个回合的原始 tick 取整帧站位、首次前压和首次进点。"""
+"""从一个回合的原始 tick 取整帧站位、逐区前压、常去点和首次进点。"""
 
 from collections import Counter, defaultdict
 from math import isfinite
 
 from analysis import rules
+from analysis.places import locate
+from analysis.passages import verdict
 from analysis.radar import Radar
 from analysis.utility import round_utility
 
@@ -21,6 +23,7 @@ class Observation:
         self.period = max(1, round(self.rate / meta["sample_rate_hz"]))
         self.twenty = self.start + round(20 * self.rate)
         self.radar = radar
+        self.name = meta.get("map")
         self.frames = defaultdict(dict)
         for p in positions:
             if self.start <= p["tick"] <= self.end:
@@ -39,16 +42,10 @@ class Observation:
             self.members[side] = [sid for sid in roster if sid in present or len(roster) == team["player_count"]]
             self.total[side] = team["player_count"]
         self.deaths = {}
-        self.opening = None
-        for k in sorted(kills, key=lambda k: k["tick"]):
-            if not self.start <= k["tick"] <= self.end:
-                continue
-            victim, killer = k["victim_steam_id"], k["attacker_steam_id"]
-            self.deaths.setdefault(victim, k)
-            if not self.opening and k["is_first_kill"] and any(
-                killer in self.members[a] and victim in self.members[b] for a, b in (("CT", "T"), ("T", "CT"))
-            ):
-                self.opening = {"killer": killer, "victim": victim}
+        # 仅截止到结束时刻的阵亡能影响站位。全场首杀由有效事件流统一计算。
+        for event in kills:
+            if self.start <= event["tick"] <= self.end:
+                self.deaths.setdefault(event["victim_steam_id"], event)
         self.utility = round_utility(
             (sid for team in self.members.values() for sid in team),
             self.start, self.end, self.deaths, grenades, throws,
@@ -79,6 +76,7 @@ class Observation:
         xyz = coords(row, prefix)
         uv = self.radar.project(*xyz) if self.radar and xyz else None
         return {"id": sid, "xyz": xyz, "area": row.get(prefix + "area"),
+                "place": locate(self.name, uv, xyz[2], row.get(prefix + "area")) if uv else None,
                 "zone": self.radar.zone_at(*uv) if uv else None,
                 "floor": uv[2] if uv else None, "point": uv[:2] if uv else None}
 
@@ -131,43 +129,60 @@ class Observation:
                 return False
         return True
 
+    def visits(self):
+        places = defaultdict(set)
+        if self.radar:
+            for side in self.members:
+                for _, frame in self.frames_until(side, self.end):
+                    for sid, p in frame.items():
+                        uv = self.radar.project(p["x"], p["y"], p["z"])
+                        if place := locate(self.name, uv, p["z"], p["area"], side):
+                            places[sid].add(place)
+        return places
+
     def defense(self):
         end = min(self.twenty, self.end)
-        missing = {"reason": "missing", "events": []}
         if not self.radar:
-            return missing
-        first = {}
-        separate = staggered = None
-        complete = True
+            return {"reason": "missing", "events": []}
+        complete = self.covered("CT", end)
+        teams, solos, upper = {}, {}, {}
         for tick, frame in self.frames_until("CT", end):
             groups = defaultdict(list)
+            catwalk = []
             for sid, p in frame.items():
                 uv = self.radar.project(p["x"], p["y"], p["z"])
                 if not uv:
                     complete = False
-                elif zone := self.radar.push_at(*uv):
+                    continue
+                zone = self.radar.push_at(*uv)
+                if not zone:
+                    continue
+                valid = verdict(self.name, zone, p["area"], p["z"])
+                if valid is None:
+                    complete = False
+                elif valid:
                     groups[zone].append(sid)
-            events = [{"zone": z, "seconds": self.seconds(tick), "people": groups[z]}
-                      for z in self.radar.pushes if z in groups]
-            triggered = [e for e in events if len(e["people"]) >= 2]
-            if triggered:
-                return {"reason": "push", "events": triggered}
-            if len(events) > 1 and not separate:
-                separate = events
-            for e in events:
-                old = first.setdefault(e["zone"], e)
-                if not staggered and old["people"] != e["people"]:
-                    staggered = [old, e]
-        if not complete or not self.covered("CT", end):
-            return missing
-        if staggered:
-            return {"reason": "staggered", "events": staggered}
-        if separate:
-            return {"reason": "separate", "events": separate}
-        if not first:
-            return {"reason": "none", "events": []}
-        visitors = {sid for e in first.values() for sid in e["people"]}
-        return {"reason": "solo" if len(visitors) == 1 else "different", "events": list(first.values())}
+                elif zone == "Underpass" and p["area"] == "Catwalk":
+                    catwalk.append(sid)
+            if "Underpass" in groups:
+                upper.update(dict.fromkeys(catwalk))
+            for zone, people in groups.items():
+                if zone in teams:
+                    continue
+                event = {"zone": zone, "people": people, "seconds": self.seconds(tick)}
+                if len(people) >= 2:
+                    teams[zone] = {**event, "kind": "team"}
+                else:
+                    solos.setdefault((zone, people[0]), {**event, "kind": "solo"})
+
+        events = list(teams.values()) + [e for (zone, _), e in solos.items() if zone not in teams]
+        order = list(self.radar.pushes)
+        events.sort(key=lambda e: (e["seconds"], order.index(e["zone"])))
+        reason = "team" if teams else "missing" if not complete else "solo" if solos else "none"
+        result = {"reason": reason, "events": events}
+        if upper:
+            result.update(separated=True, upper=list(upper))
+        return result
 
     def approach(self, sid, site, tick):
         """倒查本次进点之前最后的有效入口。不可跨过另一个包点或死亡记录。"""
@@ -243,9 +258,10 @@ class Observation:
                 "seconds": None, "pace": reason, "snapshot": None}
 
     def evidence(self):
+        visits = self.visits()
         return {
-            "round": self.round["round_num"], "end": self.seconds(self.end), "opening": self.opening,
-            "players": {sid: {"equipment": self.gear(sid), **usage} for sid, usage in self.utility.items()},
+            "round": self.round["round_num"], "end": self.seconds(self.end), "opening": None,
+            "players": {sid: {"equipment": self.gear(sid), "visits": sorted(visits[sid]), **usage} for sid, usage in self.utility.items()},
             "setup": {side: self.snapshot(side, self.twenty) for side in self.members},
             "push": self.defense(), "entry": self.attack(),
         }
