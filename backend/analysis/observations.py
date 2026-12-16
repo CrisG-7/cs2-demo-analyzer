@@ -172,14 +172,15 @@ class Observation:
         return True
 
     def visits(self):
-        places = defaultdict(set)
+        places = defaultdict(lambda: defaultdict(set))
         if self.radar:
             for side in self.members:
                 for _, frame in self.frames_until(side, self.end):
                     for sid, p in frame.items():
                         uv = self.radar.project(p["x"], p["y"], p["z"])
                         if place := locate(self.name, uv, p["z"], p["area"], side):
-                            places[sid].add(place)
+                            floor = uv[2] if self.radar.split is not None else None
+                            places[sid][place].add((floor, p["area"]))
         return places
 
     def defense(self):
@@ -327,7 +328,8 @@ class Observation:
         visits = self.visits()
         return {
             "round": self.round["round_num"], "end": self.seconds(self.end), "opening": None,
-            "players": {sid: {"equipment": self.gear(sid), "visits": sorted(visits[sid]), **usage} for sid, usage in self.utility.items()},
+            "players": {sid: {"equipment": self.gear(sid), "visits": dict(sorted(visits[sid].items())), **usage}
+                        for sid, usage in self.utility.items()},
             "setup": {side: self.snapshot(side, self.twenty) for side in self.members},
             "push": self.defense(), "entry": self.attack(),
         }

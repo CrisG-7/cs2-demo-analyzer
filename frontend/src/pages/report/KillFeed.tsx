@@ -52,7 +52,7 @@ function Kill({ event }: { event: Event }) {
       {event.order_unknown && (
         <p role="note" className="col-span-full text-label text-text-2 sm:text-aux">{t('round.orderUnknown')}</p>
       )}
-      <span className="font-mono text-label-sm text-text-3 sm:text-label">{eventClock(event.seconds)}</span>
+      <span className="font-mono text-label-sm whitespace-nowrap text-text-3 sm:text-label">{eventClock(event.seconds)}</span>
       {attacker ? (
         <span className={cn(playerClass, sideClass[attacker.side], 'text-right')} title={attacker.name}>
           {attacker.name}

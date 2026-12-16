@@ -146,3 +146,23 @@ def test_compiler_never_translates_by_approximate_link_or_other_version(relation
     }
     with pytest.raises(ValueError, match="缺少双语名称"):
         point_names(m, {**display, "toEn": {}})
+
+
+def test_tied_visits_keep_observed_context_without_changing_rounds():
+    from analysis.advanced import qualify_visits
+
+    # 同一选手、同一阵营的同名点位独立保留。跨多个大区的点位不任选一个补名。
+    visits = [{"place": p, "rounds": [2, 3]} for p in ("high", "low", "other")]
+    evidence = {
+        rn: {"players": {"p": {"visits": {"high": {("upper", "One")}, "low": {("lower", area)},
+                                          "other": {("upper", "One")}}}}}
+        for rn, area in [(2, "One"), (3, "Two")]
+    }
+    names = {"high": {"zh": "甲", "en": "Vent"}, "low": {"zh": "乙", "en": "Vent"},
+             "other": {"zh": "丙", "en": "Hall"}, **labels("de_nuke"), "One": {}, "Two": {}}
+    qualify_visits({"id": "p", "visits": {"CT": visits, "T": []}}, evidence, names)
+    assert visits == [
+        {"place": "high", "rounds": [2, 3], "floor": "upper", "area": "One"},
+        {"place": "low", "rounds": [2, 3], "floor": "lower"},
+        {"place": "other", "rounds": [2, 3]},
+    ]

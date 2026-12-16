@@ -87,9 +87,36 @@ export function comparePositions(rows: MapRound[]) {
   return complete ? 'same' : null
 }
 
+export type Place = Partial<Pick<Location, 'place' | 'area' | 'floor' | 'xyz'>>
+
 // 同一张图中，点位无法显示时仍可退到已核实的大区。仅用于取名，不能更改到访与阵型。
-export function locationKey({ place, area }: Location, labels: Advanced['labels'], language: 'zh' | 'en') {
+export function locationKey({ place, area }: Place, labels: Advanced['labels'], language: 'zh' | 'en') {
   return place && labels[place]?.[language] ? place : area || place
+}
+
+// 只在当前语言、同一可见组中比较不同点位。地图与回合详情原有的楼层保留一次。
+export function placeName(item: Place, group: Place[], labels: Advanced['labels'], language: 'zh' | 'en',
+  fallback: string, showFloor = false) {
+  const read = (id?: string | null) => id ? labels[id]?.[language] : undefined
+  const key = locationKey(item, labels, language)
+  const name = read(key)
+  const peers = group.filter((other) => {
+    const id = locationKey(other, labels, language)
+    return name && id !== key && read(id) === name
+  })
+  const floor = read(item.floor)
+  const byFloor = showFloor || peers.some((p) => read(p.floor) !== floor)
+  // 同一地点可能在一组站位里出现多次。大区证据相互冲突时不拿它区分点位。
+  const stableArea = (p: Place) => {
+    const area = read(p.area)
+    if (area && group.every((q) => q.place !== p.place || read(q.area) === area)) return area
+  }
+  const area = stableArea(item)
+  const byArea = area && area !== name && peers.some((p) => {
+    const other = stableArea(p)
+    return (!byFloor || read(p.floor) === floor) && other && other !== area
+  })
+  return [name || fallback, byFloor && floor, byArea && area].filter(Boolean).join(' · ')
 }
 
 export function destination(entry: Entry) {

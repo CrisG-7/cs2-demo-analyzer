@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import report from '../public/example/B.json' with { type: 'json' }
 import {
-  attackGroups, comparePositions, formations, locationKey, percent, pushGroups, restoreFilters, routeGroups, sample,
+  attackGroups, comparePositions, formations, locationKey, percent, placeName, pushGroups, restoreFilters, routeGroups, sample,
 } from '../src/pages/report/positions/model.ts'
 
 const { radar, evidence } = report.advanced
@@ -140,4 +140,45 @@ test('未收录点位退到当前语言的已知大区，完全未知与原本�
   assert.equal(locationKey({ place: null, area: 'BombsiteA' }, labels, 'en'), 'BombsiteA')
   assert.equal(locationKey({ place: 'other', area: null }, labels, 'en'), 'other')
   assert.equal(locationKey({ place: null, area: null }, labels, 'en'), null)
+})
+
+const names = {
+  upper: { zh: '上层', en: 'Upper' }, lower: { zh: '下层', en: 'Lower' },
+  stair: { zh: 'K1', en: 'Secret' }, tunnel: { zh: 'K1', en: 'Tunnels' },
+  vent1: { zh: '管道', en: 'Vent' }, vent2: { zh: '管道', en: 'Vent' },
+  door1: { zh: 'A门', en: 'Long Doors' }, door2: { zh: 'A门', en: 'Long Doors' },
+  areaA: { zh: 'A点', en: 'A site' }, areaB: { zh: 'B点', en: 'B site' },
+  otherA: { zh: 'A点', en: 'A site' },
+}
+const display = (group, language, layered = false) =>
+  group.map((p) => placeName(p, group, names, language, '—', layered))
+
+test('同侧并列地点只为当前语言的重名项加层，不改变四个点位及对应回合', () => {
+  const visits = [
+    { place: 'stair', floor: 'upper', area: 'areaA', rounds: [2] },
+    { place: 'tunnel', floor: 'lower', area: 'areaB', rounds: [2] },
+    { place: 'vent2', floor: 'lower', rounds: [2] },
+    { place: 'vent1', floor: 'upper', rounds: [2] },
+  ]
+  const before = structuredClone(visits)
+  assert.deepEqual(display(visits, 'zh'), ['K1 · 上层', 'K1 · 下层', '管道 · 下层', '管道 · 上层'])
+  assert.deepEqual(display(visits, 'en'), ['Secret', 'Tunnels', 'Vent · Lower', 'Vent · Upper'])
+  assert.deepEqual(display(visits.slice(0, 1), 'zh'), ['K1'])
+  assert.deepEqual(display(visits.slice(1, 2), 'zh'), ['K1'])
+  assert.deepEqual(display(visits, 'en', true), ['Secret · Upper', 'Tunnels · Lower', 'Vent · Lower', 'Vent · Upper'])
+  assert.deepEqual(visits, before)
+})
+
+test('同名同层有可核实且不同的大区才加区名，无可靠依据不加编号、不合并', () => {
+  const first = { place: 'door1', area: 'areaA', floor: 'upper' }
+  const second = { place: 'door2', area: 'areaB', floor: 'upper' }
+  assert.deepEqual(display([first, second], 'zh'), ['A门 · A点', 'A门 · B点'])
+  assert.deepEqual(display([first, second], 'en', true), ['Long Doors · Upper · A site', 'Long Doors · Upper · B site'])
+  for (const area of ['areaA', 'otherA', 'unknown', null]) {
+    assert.deepEqual(display([first, { ...second, area }], 'zh'), ['A门', 'A门'])
+  }
+  const repeated = { ...first, area: 'areaB' }
+  assert.deepEqual(display([first, repeated], 'zh'), ['A门', 'A门'])
+  assert.deepEqual(display([first, repeated, second], 'zh'), ['A门', 'A门', 'A门'])
+  assert.deepEqual(display([{ place: 'door1' }, { place: 'door2' }], 'zh'), ['A门', 'A门'])
 })

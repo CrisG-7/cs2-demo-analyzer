@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 
 import { Panel, PanelTitle } from './Panel'
 import { emptyVisits, utilityCountLabel, utilityRows } from './playerRows'
-import { useLabel } from './positions/shared'
+import { usePlaceName } from './positions/shared'
 import { useReport } from './ReportPage'
 import { RoundLinks } from './RoundButton'
 
@@ -78,7 +78,7 @@ export function PlayersTab() {
 
 function PlayerSummary({ player }: { player: PlayerCard }) {
   const { t } = useTranslation()
-  const label = useLabel()
+  const placeName = usePlaceName()
   const { report } = useReport()
   const habit = report.advanced.habits[player.id]
   const stats = [
@@ -111,7 +111,7 @@ function PlayerSummary({ player }: { player: PlayerCard }) {
         return (
           <span key={side} className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-1.5 text-aux">
             <strong className={cn('font-display text-lead leading-tight', side === 'CT' ? 'text-side-ct' : 'text-side-t')}>{side}</strong>
-            <span>{places.length ? places.map((p) => label(p.place)).join(' / ') : empty === '—' ? empty : t(empty)}</span>
+            <span>{places.length ? places.map((p) => placeName(p, places)).join(' / ') : empty === '—' ? empty : t(empty)}</span>
           </span>
         )
       })}

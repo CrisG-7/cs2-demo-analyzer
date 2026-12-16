@@ -79,6 +79,24 @@ def frequent_places(sid, habit, evidence):
     }
 
 
+def qualify_visits(card, evidence, names):
+    """只给并列重名的地点附加可靠上下文，不用译名合并点位或回合。"""
+    for visits in card["visits"].values():
+        for item in visits:
+            key = item["place"]
+            if key not in names or not any(
+                other["place"] != key and names.get(other["place"], {}).get(lang) == names[key][lang]
+                for other in visits for lang in ("zh", "en")
+            ):
+                continue
+            observed = set()
+            for rn in item["rounds"]:
+                observed.update(evidence[rn]["players"][card["id"]]["visits"][key])
+            for field, values in (("floor", {f for f, _ in observed}), ("area", {a for _, a in observed})):
+                if len(values) == 1 and (value := values.pop()) in names:
+                    item[field] = value
+
+
 def opening_pair(enemies, uncertain, missing):
     """只在仍可能最先发生的对敌事件中，分别核实两侧身份。"""
     known = [(e, {e["attacker_steam_id"]}, {e["victim_steam_id"]}) for e in enemies]
@@ -282,7 +300,9 @@ def build_advanced(match_dir, focus, sources=None):
     habits = {p["steam_id"]: habit_for(p["steam_id"], evidence, ct, zones)
               for p in meta["players"] if p["team"] == focus}
     cards = player_cards(habits, names, legacy, totals, evidence)
+    places = route_labels(name, labels(name), public)
     for card in cards:
+        qualify_visits(card, evidence, places)
         for field, affected in missing.items():
             if card["id"] in affected:
                 card[field] = None
@@ -292,7 +312,7 @@ def build_advanced(match_dir, focus, sources=None):
         for player in row["players"].values():
             player.pop("visits", None)
     return cards, {
-        "legacy": legacy, "habits": habits, "names": names, "labels": route_labels(name, labels(name), public),
+        "legacy": legacy, "habits": habits, "names": names, "labels": places,
         "radar": public, "evidence": evidence,
     }
 

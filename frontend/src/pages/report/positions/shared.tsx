@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { Entry, Location } from '@/lib/advanced'
+import type { Entry, Location, Snapshot } from '@/lib/advanced'
 import { useReport } from '../ReportPage'
 import { entryLabels } from '../timing'
-import { locationKey, percent, routePath } from './model'
+import { type Place, percent, placeName, routePath } from './model'
 
 export function useLabel() {
   const { report } = useReport()
@@ -13,21 +13,28 @@ export function useLabel() {
   return (id: string) => report.advanced.labels[id]?.[language] || t('map.unknownLocation')
 }
 
-// 点位优先，未定位时只展示已核实的游戏大区。站位阵型分区不是个人地点。
-export function useLocationName() {
+export function usePlaceName() {
   const { report } = useReport()
   const { t, i18n } = useTranslation()
-  const label = useLabel()
-  const layered = (report.advanced.radar?.floors.length ?? 0) > 1
-  return (person: Location) => {
-    const { floor, xyz } = person
-    const id = locationKey(person, report.advanced.labels, i18n.language === 'zh' ? 'zh' : 'en')
-    return [
-      id ? label(id) : t(xyz ? 'map.unknownLocation' : 'map.missing'),
-      layered && floor && label(floor),
-      !xyz && t('map.noPoint'),
-    ].filter(Boolean).join(' · ')
+  const language = i18n.language === 'zh' ? 'zh' : 'en'
+  return (item: Place, group: Place[], showFloor = false) => {
+    const missing = !item.xyz && !item.place && !item.area
+    return placeName(item, group, report.advanced.labels, language,
+      t(missing ? 'map.missing' : 'map.unknownLocation'), showFloor)
   }
+}
+
+// 仅比较本局同一阵营的实际展示人员，阵亡与存活使用同一地点口径。
+export function useLocationName(frame: Snapshot | null) {
+  const { report } = useReport()
+  const { t } = useTranslation()
+  const format = usePlaceName()
+  const layered = (report.advanced.radar?.floors.length ?? 0) > 1
+  const group = frame ? [...(frame.status === 'ended' ? [] : frame.alive), ...frame.dead] : []
+  return (person: Location) => [
+    format(person, group, layered),
+    !person.xyz && t('map.noPoint'),
+  ].filter(Boolean).join(' · ')
 }
 
 export function useRouteName() {

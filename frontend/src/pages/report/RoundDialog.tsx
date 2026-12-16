@@ -42,7 +42,7 @@ export function RoundDialog({ round, opener, source, onClose, ...context }: Roun
       >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2.5 border-b border-border-strong bg-panel px-3 py-2 sm:gap-4 sm:px-5">
           <DialogTitle className="flex min-w-0 grow items-center gap-2.5 sm:gap-4">
-            <span className="font-display text-score-sm leading-none font-semibold">{roundTag(round)}</span>
+            <span className="shrink-0 font-display text-score-sm leading-none font-semibold whitespace-nowrap">{roundTag(round)}</span>
             <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <strong className={cn(
                 'px-2 py-1 font-display text-point leading-tight font-semibold wrap-anywhere sm:text-name',
@@ -129,7 +129,7 @@ function Plant({ detail }: { detail: RoundDetail }) {
       <span>{t('round.site')} · {site}</span>
       {time !== null && (
         <span>
-          {t('round.plantTime')} · <span className="font-mono">{time}</span>
+          {t('round.plantTime')} · <span className="font-mono whitespace-nowrap">{time}</span>
           {marker && ` · ${marker}`}
         </span>
       )}
@@ -154,7 +154,7 @@ function Result({ detail, focus, focusName, opponentName }: DetailProps) {
         </strong>
         <span className="text-text-2">{t(`reason.${win_reason ?? 'unknown'}`)}</span>
       </div>
-      <span className="shrink-0 font-mono text-label text-text-2">
+      <span className="shrink-0 font-mono text-label whitespace-nowrap text-text-2">
         {end_seconds == null ? t('map.missing') : eventClock(end_seconds)}
       </span>
     </section>

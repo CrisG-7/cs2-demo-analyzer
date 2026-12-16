@@ -10,7 +10,7 @@ export type PlayerCard = {
   d: number | null
   a: number | null
   sniper_kills: number | null
-  visits: Record<Side, { place: string; rounds: number[] }[]>
+  visits: Record<Side, { place: string; rounds: number[]; floor?: 'lower' | 'upper'; area?: string }[]>
   recorded: Record<Utility, number>
 }
 export type Utility = 'smoke' | 'flash' | 'fire' | 'he'

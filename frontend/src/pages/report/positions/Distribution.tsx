@@ -67,7 +67,7 @@ export function RoundRows({ group, details }: { group: Group; details: Props['de
             setCurrent(row.round)
             openRound(row.round, e.currentTarget, side === 'CT' ? 'ct' : 'entry')
           }}>
-          <b className="map-ink font-mono">{roundTag(row.round)}</b>
+          <b className="map-ink shrink-0 font-mono whitespace-nowrap">{roundTag(row.round)}</b>
           <span className="grid min-w-0 flex-1 gap-2">{details(row)}</span>
           <span>{t(`outcome.${outcome(row, focus)}`)}</span>
           <span className="map-chevron" aria-hidden="true">↗</span>

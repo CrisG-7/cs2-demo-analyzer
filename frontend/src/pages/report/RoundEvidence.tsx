@@ -36,7 +36,7 @@ export function RoundEvidence({ round }: { round: number }) {
           {push.events.map(({ seconds, kind, zone, people }, index) => (
             <p key={index}>
               {place(zone)} · {t(`evidence.${kind}`)} · {people.map((id) => names[id] ?? t('map.missing')).join(' + ')}
-              {' · '}<span className="font-mono">{exactClock(seconds)}</span>
+              {' · '}<span className="font-mono whitespace-nowrap">{exactClock(seconds)}</span>
             </p>
           ))}
           {push.reason === 'missing' && <p>{t('map.missing')}</p>}
@@ -59,27 +59,27 @@ export function RoundEvidence({ round }: { round: number }) {
 
 function Roster({ frame, side, end }: { frame: Snapshot; side: Side; end: number }) {
   const { t } = useTranslation()
+  const locationName = useLocationName(frame)
   const missing = frame.status === 'missing' || frame.status === 'incomplete'
   const ended = frame.status === 'ended'
   return (
     <div className="min-w-0 text-aux">
       <span className="sr-only">{side}</span>
       {frame.sampled != null && frame.sampled !== frame.target && (
-        <p className="text-text-2">{t('map.sampled')} {exactClock(frame.sampled)}</p>
+        <p className="text-text-2">{t('map.sampled')} <span className="whitespace-nowrap">{exactClock(frame.sampled)}</span></p>
       )}
-      {ended && <p>{t('map.ended')} · {exactClock(end)}</p>}
+      {ended && <p>{t('map.ended')} · <span className="whitespace-nowrap">{exactClock(end)}</span></p>}
       {missing && <p>{t('map.unplaced')}</p>}
       <ul className="divide-y divide-border">
-        {!ended && frame.alive.map((person) => <Mate key={person.id} side={side} person={person} />)}
-        {frame.dead.map((person) => <Mate key={person.id} side={side} person={person} death={person.seconds} />)}
+        {!ended && frame.alive.map((person) => <Mate key={person.id} side={side} person={person} location={locationName(person)} />)}
+        {frame.dead.map((person) => <Mate key={person.id} side={side} person={person} location={locationName(person)} death={person.seconds} />)}
       </ul>
     </div>
   )
 }
 
-function Mate({ side, person, death }: { side: Side; person: Location; death?: number }) {
+function Mate({ side, person, location, death }: { side: Side; person: Location; location: string; death?: number }) {
   const { report } = useReport()
-  const locationName = useLocationName()
   const { t } = useTranslation()
   const { names } = report.advanced
   const dead = death != null
@@ -95,8 +95,8 @@ function Mate({ side, person, death }: { side: Side; person: Location; death?: n
         </strong>
       </span>
       <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-label text-text-2 max-sm:pl-4 sm:justify-end sm:text-right sm:text-aux">
-        {dead && <span className="font-mono text-label-sm text-text-3">{exactClock(death)}</span>}
-        {locationName(person)}
+        {dead && <span className="font-mono text-label-sm whitespace-nowrap text-text-3">{exactClock(death)}</span>}
+        {location}
       </span>
     </li>
   )
