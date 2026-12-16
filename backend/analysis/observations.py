@@ -1,6 +1,6 @@
 """从一个回合的原始 tick 取整帧站位、逐区前压、常去点和首次进点。"""
 
-from collections import Counter, defaultdict
+from collections import defaultdict
 from math import isfinite
 
 from analysis import rules
@@ -8,6 +8,7 @@ from analysis.places import locate
 from analysis.passages import verdict
 from analysis.plant import plant_info
 from analysis.radar import Radar
+from analysis.route_paths import Sample, majority, trace
 from analysis.utility import round_utility
 
 
@@ -226,29 +227,44 @@ class Observation:
         return result
 
     def approach(self, sid, site, tick):
-        """倒查本次进点之前最后的有效入口。不可跨过另一个包点或死亡记录。"""
+        """跳过本次连续的点内停留，再倒查本人最后入口。前一次进点或缺帧即截止。"""
         if not self.radar or not site:
             return None
+        recent, history, gate = tick, [], None
+        outside = False
         for t in reversed(self.ticks):
             if t >= tick:
                 continue
             p = self.frames[t].get(sid)
-            if not p or not p["is_alive"] or self.died(sid, t):
+            if t < recent - self.period or not p or not p["is_alive"] or self.died(sid, t):
                 break
-            area = p["area"]
-            if area in rules.BOMBSITE_PLACES and area[-1] != site:
-                break
+            recent = t
+            area = (p.get("area") or "").strip()
+            if area in rules.BOMBSITE_PLACES:
+                if outside or area[-1] != site:
+                    break
+                continue
             uv = self.radar.project(p["x"], p["y"], p["z"])
-            if uv and (route := self.radar.entrance(site, area, *uv)):
-                return {"id": sid, "route": route, "area": area, "seconds": self.seconds(t), "xyz": coords(p)}
-        return None
+            if not area or not uv:
+                break
+            outside = True
+            if gate is None:
+                if not (route := self.radar.entrance(site, area, *uv)):
+                    # 地下通道或控制室紧接入 B 时，不能回捞曾探过的观测室。
+                    if self.name == "de_nuke" and site == "B":
+                        break
+                    continue
+                gate = {"id": sid, "route": route, "area": area, "seconds": self.seconds(t), "xyz": coords(p)}
+            history.append(Sample(area, *uv, p["z"]))
+        if gate:
+            gate["steps"] = trace(self.name, gate["route"], reversed(history))
+        return gate
 
     def entered(self, tick, reason, site, people, *, estimated=False):
         approaches = [a for sid in people if (a := self.approach(sid, site, tick))]
-        votes = Counter(a["route"] for a in approaches)
-        route = next((key for key, count in votes.items() if 2 * count > len(people)), None)
+        route, path = majority(approaches, len(people))
         seconds = self.seconds(tick)
-        return {"reason": reason, "site": site, "people": people, "approaches": approaches, "route": route,
+        return {"reason": reason, "site": site, "people": people, "approaches": approaches, "route": route, "path": path,
                 "seconds": seconds, "estimated": estimated, "pace": rules.classify_tempo(seconds),
                 "snapshot": self.snapshot("T", tick)}
 
@@ -304,7 +320,7 @@ class Observation:
             return planted()
         no_plant = plant.recorded and not plant.planted
         reason = rules.NO_ENTRY if no_plant and not possible_entry and self.covered("T", self.end) else "missing"
-        return {"reason": reason, "site": None, "people": [], "approaches": [], "route": None,
+        return {"reason": reason, "site": None, "people": [], "approaches": [], "route": None, "path": None,
                 "seconds": None, "estimated": False, "pace": reason, "snapshot": None}
 
     def evidence(self):

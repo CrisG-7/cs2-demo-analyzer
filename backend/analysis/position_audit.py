@@ -59,7 +59,7 @@ def coords(values) -> str:
 def route_label(entry, label) -> str:
     if entry["reason"] in ("missing", "no_entry"):
         return ENTRY[entry["reason"]]
-    route = label(entry["route"]) if entry["route"] else "路线未识别"
+    route = " → ".join(map(label, entry["path"]["steps"])) if entry.get("path") else "路线未识别"
     return f"{route} → {entry['site'] or '包点未确定'}"
 
 
@@ -339,7 +339,7 @@ def write_match(directory: Path, out: Path) -> dict[str, Any]:
                 uv = radar.project(*xyz) if radar and xyz and None not in xyz else None
                 floor = label(uv[2]) if uv else "—"
                 body.append(
-                    f"- {people([sid])}　最后入口 {label(a['route'])}，{seconds(a['seconds'])}，"
+                    f"- {people([sid])}　最后入口 {label('via:' + a['route'])}，{seconds(a['seconds'])}，"
                     f"tick {tick_at(a['seconds'])}，{safe(a['area'] or '—')}，{floor}，"
                     f"{coords(xyz)}，雷达 {coords(uv[:2] if uv else None)}"
                 )

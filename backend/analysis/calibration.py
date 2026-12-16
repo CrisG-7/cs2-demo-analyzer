@@ -8,6 +8,7 @@ from pathlib import Path
 from analysis.passages import PASSAGES, verdict
 from analysis.places import CHANNELS, POINTS, labels
 from analysis.radar import MAPS, UP
+from analysis.route_paths import route_labels
 
 # SPEC-006 M13 原版三个待抽查样本。只定位待检查的原始帧，不指定新判定。
 FOCUS = {
@@ -131,7 +132,7 @@ def point_table(name):
 def overview(name):
     radar = MAPS[name]
     public = radar.public(name)
-    places = labels(name)
+    places = route_labels(name, labels(name), public)
 
     def local(key):
         return " / ".join(dict.fromkeys(places[key].values())) if key in places else key
@@ -140,7 +141,7 @@ def overview(name):
     out = [f'<h2 id="map-{name}">{title}</h2>',
            f'<p>原点 {radar.origin}，比例 {radar.scale:g}。CT、T 出生区参照 {radar.spawns}，A、B 包点参照 {radar.sites}。</p>']
     if radar.split is not None:
-        out.append(f"<p>世界 Z &lt; {radar.split} 时使用下层，站位归 B 点。等于分界值使用上层。跨层箭头在斜坡衔接。</p>")
+        out.append(f"<p>世界 Z &lt; {radar.split} 时使用下层，站位归 B 点。等于分界值使用上层。跨层箭头在斜坡与 K1 楼梯衔接。</p>")
     for floor in public["floors"]:
         layer = floor["id"]
         elements = ""
@@ -169,7 +170,14 @@ def overview(name):
             point_table(name),
             "<h3>入口与目标 · 右图橙色箭头</h3>",
             table(["编号", "入口", "目标", "允许的原始地点", "入口矩形"],
-                  [(i, local(g.name), g.site, g.areas, g.rect) for i, g in enumerate(radar.gates, 1)])]
+                  [(i, local("via:" + g.name), g.site, g.areas, g.rect) for i, g in enumerate(radar.gates, 1)]
+                  + ([(len(radar.gates) + 1, local("via:Secret"), "B", "Outside → Secret → Tunnels", "按出口复核")]
+                     if name == "de_nuke" else []))]
+    if public["branches"]:
+        out += ["<h3>可核实的来路与出口 · 仅供校准</h3>",
+                table(["通道", "入口前路径或跨层出口"], [
+                    (local(b["group"]), " → ".join(local(k) for k in b["steps"]))
+                    for b in public["branches"]])]
     return "".join(out)
 
 

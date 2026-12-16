@@ -26,11 +26,17 @@
 
 ## 报点和复算
 
-运行时只加载六张已校准地图。[callouts.json](callouts.json) 从项目的 `docs/facts/callout/callout.json` 提取稳定 ID、原始中文轮廓和优先版本中标为 `same` 的英文名称。无对应英文时保留原名。Mirage 的两个 Window 分别注明 Mid 和 Market。
+[callouts.json](callouts.json) 保留六张已校准地图的稳定 ID、原始轮廓和双语名称。[display_names.json](display_names.json) 收录 12 图不同版本的点位对照和六图游戏大区。两份文件一起由项目的 `docs/facts/callout/callout.json` 和同目录的 `display.json` 生成。点位按地图和原始 ID 查找，译名不参与判定。
 
 在 backend 目录运行 `uv run python -m analysis.compile_callouts "$ROOT/docs/facts/callout/callout.json"` 可重新提取。新增或改变的轮廓还需逐项复核 [channels.json](channels.json) 中的原始游戏地点、层高和两队出生点。这里的 min 和 max 都包含端点，空 areas 不纳入到访。用于常去点的范围和用于前压的范围独立。
 
 以 1024 像素雷达投影匹配原始多边形。按 32 像素网格查找候选，只用未取整的坐标做水平射线判定，纵向包含上端、排除下端。排除本方出生区，核实当时楼层、通道和高度后，取面积最小的命中轮廓。面积相同时按来源先后。逐人按阵营和原始回合号去重。
+
+## 主路线和展示
+
+[observations.py](observations.py) 在首次触发时逐人跳过本次连续的点内帧，再按最后入口向前回溯。遇到此前入点、死亡、时间缺口或缺失记录就停止。[route_paths.py](route_paths.py) 按通道的先后、同层投影及高度核实来路。Nuke 下 K1 要看到上层外场进入楼梯、相邻帧向东下跨分层线、下层进入地下通道以及最终出口。回到上层后须再次证实下行。多人以全部触发者为分母，先核对整条走法，再核对最后入口。
+
+`entry.route` 是最后入口。`entry.path.group` 和 `entry.path.steps` 用 `via:` 独立标识通道及具体走法，目标仍取 `entry.site`。[route_lines.py](route_lines.py) 按雷达坐标标定一级线与扩展段，一级不展示分支。跨层只在匹配楼层画相应段。示意线只用于展示，不参与推断。旧缓存无可用轨迹时只能保留可核实的入口，明细恢复后再重算。
 
 ## 只读示例
 
