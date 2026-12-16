@@ -1,4 +1,4 @@
-import type { Entry, Evidence, PushEvent } from '@/lib/advanced'
+import type { Advanced, Entry, Evidence, Location, PushEvent } from '@/lib/advanced'
 import type { Report, RoundSummary, Side, Team } from '@/lib/api'
 import { entryInRound } from '../timing.ts'
 
@@ -87,6 +87,38 @@ export function comparePositions(rows: MapRound[]) {
   return complete ? 'same' : null
 }
 
+export type Place = Partial<Pick<Location, 'place' | 'area' | 'floor' | 'xyz'>>
+
+// 同一张图中，点位无法显示时仍可退到已核实的大区。仅用于取名，不能更改到访与阵型。
+export function locationKey({ place, area }: Place, labels: Advanced['labels'], language: 'zh' | 'en') {
+  return place && labels[place]?.[language] ? place : area || place
+}
+
+// 只在当前语言、同一可见组中比较不同点位。地图与回合详情原有的楼层保留一次。
+export function placeName(item: Place, group: Place[], labels: Advanced['labels'], language: 'zh' | 'en',
+  fallback: string, showFloor = false) {
+  const read = (id?: string | null) => id ? labels[id]?.[language] : undefined
+  const key = locationKey(item, labels, language)
+  const name = read(key)
+  const peers = group.filter((other) => {
+    const id = locationKey(other, labels, language)
+    return name && id !== key && read(id) === name
+  })
+  const floor = read(item.floor)
+  const byFloor = showFloor || peers.some((p) => read(p.floor) !== floor)
+  // 同一地点可能在一组站位里出现多次。大区证据相互冲突时不拿它区分点位。
+  const stableArea = (p: Place) => {
+    const area = read(p.area)
+    if (area && group.every((q) => q.place !== p.place || read(q.area) === area)) return area
+  }
+  const area = stableArea(item)
+  const byArea = area && area !== name && peers.some((p) => {
+    const other = stableArea(p)
+    return (!byFloor || read(p.floor) === floor) && other && other !== area
+  })
+  return [name || fallback, byFloor && floor, byArea && area].filter(Boolean).join(' · ')
+}
+
 export function destination(entry: Entry) {
   if (entry.reason === 'no_entry' || entry.reason === 'missing') return entry.reason
   return entry.site ? ('to' + entry.site) : 'unknownSite'
@@ -98,17 +130,41 @@ export function attackGroups(rows: MapRound[]) {
   })).filter((g) => g.rows.length)
 }
 
-export function routeGroups(rows: MapRound[]) {
+// 早期明细可能仅有最后入口。不能用入口推断此前经过的通道。
+export function routePath(entry: Entry) {
+  if (!entry.site || entry.reason === 'missing' || entry.reason === 'no_entry') return null
+  if (entry.path === undefined && entry.route) return { group: entry.route, steps: [entry.route] }
+  return entry.path?.steps.length ? entry.path : null
+}
+
+export type RouteGroup = Group & { variants: Group[] }
+
+function grouped(rows: MapRound[], keyOf: (entry: Entry) => string): Group[] {
   const groups = new Map<string, Group>()
   for (const row of rows) {
-    const { entry } = row
-    const site = destination(entry)
-    const key = (site === 'toA' || site === 'toB') ? site + '/' + (entry.route ?? '') : site
+    const key = keyOf(row.entry)
     const group = groups.get(key) ?? { key, rows: [] }
     group.rows.push(row)
     groups.set(key, group)
   }
-  return [...groups.values()].sort(byCount)
+  for (const group of groups.values()) group.rows.sort((a, b) => a.round - b.round)
+  return [...groups.values()].sort((a, b) => byCount(a, b) || a.rows[0].round - b.rows[0].round)
+}
+
+export function routeGroups(rows: MapRound[]): RouteGroup[] {
+  const groups = grouped(rows, (entry) => {
+    const site = destination(entry)
+    return site === 'toA' || site === 'toB' ? site + '/' + (routePath(entry)?.group ?? '') : site
+  })
+  return groups.map((group) => {
+    // 仅同名无细分的路线直达局号。筛选后仅一局也可能有多段证据。
+    const expanded = group.rows.some(({ entry }) => {
+      const path = routePath(entry)
+      return path && (path.steps.length !== 1 || path.steps[0] !== path.group)
+    })
+    const variants = expanded ? grouped(group.rows, (entry) => JSON.stringify(routePath(entry)!.steps)) : []
+    return { ...group, variants }
+  })
 }
 
 export function pushEvents(row: MapRound, mode: Mode) {

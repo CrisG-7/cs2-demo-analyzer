@@ -240,11 +240,13 @@ def report(public_id: str, team: Literal["A", "B"]) -> dict[str, Any]:
     directory = data_dir() / match.parquet_dir if match.parquet_dir else None
     revision = detail_revision(directory)
     cached = base.pop("_details", None)
+    base.pop("_v9", None)
     if revision is not None and cached == revision and "players" in base and analysis.advanced_json:
         advanced = json.loads(analysis.advanced_json)
     else:
         # 两队各自核对明细，失效后同步重建选手卡和逐回合依据。文件状态只存本地。
-        base["players"], advanced = restore_advanced(directory, team)
+        sources = tasks.legacy_routes(match.id, overview)
+        base["players"], advanced = restore_advanced(directory, team, sources)
         if advanced.get("unavailable") or revision is None or revision != detail_revision(directory):
             return {**summary, "focus": team, **overview, **base, "advanced": advanced}
         with transaction(write=True) as connection:
@@ -252,7 +254,7 @@ def report(public_id: str, team: Literal["A", "B"]) -> dict[str, Any]:
                 text("""UPDATE analyses SET report_json=:base, advanced_json=:advanced
                         WHERE id=:id AND status='ready' AND report_json=:previous"""),
                 {"id": analysis.id, "previous": analysis.report_json,
-                 "base": json.dumps({**base, "_details": revision}, ensure_ascii=False),
+                 "base": json.dumps({**base, **sources.cache(), "_details": revision}, ensure_ascii=False),
                  "advanced": json.dumps(advanced, ensure_ascii=False)},
             )
     return {**summary, "focus": team, **overview, **base, "advanced": advanced}

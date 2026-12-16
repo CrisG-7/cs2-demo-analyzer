@@ -63,3 +63,35 @@ test('21 局示例的记分、时刻、事件及道具都可回查', () => {
   assert.ok(times.indexOf(31.34) >= 0 && times.indexOf(31.34) < times.indexOf(31.38))
   for (const n of [11, 15]) assert.equal(b.advanced.evidence[n].players.p01.utility.flash, 2)
 })
+
+test('首页与示例共用双语报点，站位、阵亡、前压和路线都能按本图标识查名', () => {
+  const { radar, evidence, labels } = b.advanced
+  const ids = new Set([
+    ...radar.floors.map((f) => f.id),
+    ...radar.spawns.map((s) => s.side + 'Spawn'),
+    ...radar.pushes.map((p) => p.id),
+    ...radar.routes.map((r) => r.id),
+  ])
+  for (const { setup, entry, push } of Object.values(evidence)) {
+    for (const frame of [setup.T, setup.CT, entry.snapshot]) {
+      if (!frame) continue
+      for (const { place, area, floor } of [...frame.alive, ...frame.dead]) {
+        for (const key of [place, area, floor]) if (key) ids.add(key)
+      }
+    }
+    for (const { zone } of push.events) ids.add(zone)
+    if (entry.path) {
+      ids.add(entry.path.group)
+      for (const step of entry.path.steps) ids.add(step)
+    }
+  }
+  for (const locale of ['zh', 'en']) {
+    for (const id of ids) assert.ok(labels[id]?.[locale]?.trim(), id + ' · ' + locale)
+    const { home } = JSON.parse(readFileSync(new URL(`../src/i18n/${locale}.json`, import.meta.url), 'utf8'))
+    for (const [i, round] of [1, 3, 9].entries()) {
+      const { path, site } = evidence[round].entry
+      assert.equal(home.attacks[i], [...path.steps.map((key) => labels[key][locale]), site].join(' → '))
+    }
+  }
+  assert.equal(labels.Jungle.zh, '丛林')
+})

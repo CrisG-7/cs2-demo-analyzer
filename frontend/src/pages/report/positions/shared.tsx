@@ -1,25 +1,53 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { Entry } from '@/lib/advanced'
+import type { Entry, Location, Snapshot } from '@/lib/advanced'
 import { useReport } from '../ReportPage'
 import { entryLabels } from '../timing'
-import { percent } from './model'
+import { type Place, percent, placeName, routePath } from './model'
 
 export function useLabel() {
   const { report } = useReport()
-  const { i18n } = useTranslation()
-  return (id: string) => report.advanced.labels[id]?.[i18n.language === 'zh' ? 'zh' : 'en'] ?? id
+  const { i18n, t } = useTranslation()
+  const language = i18n.language === 'zh' ? 'zh' : 'en'
+  return (id: string) => report.advanced.labels[id]?.[language] || t('map.unknownLocation')
+}
+
+export function usePlaceName() {
+  const { report } = useReport()
+  const { t, i18n } = useTranslation()
+  const language = i18n.language === 'zh' ? 'zh' : 'en'
+  return (item: Place, group: Place[], showFloor = false) => {
+    const missing = !item.xyz && !item.place && !item.area
+    return placeName(item, group, report.advanced.labels, language,
+      t(missing ? 'map.missing' : 'map.unknownLocation'), showFloor)
+  }
+}
+
+// 仅比较本局同一阵营的实际展示人员，阵亡与存活使用同一地点口径。
+export function useLocationName(frame: Snapshot | null) {
+  const { report } = useReport()
+  const { t } = useTranslation()
+  const format = usePlaceName()
+  const layered = (report.advanced.radar?.floors.length ?? 0) > 1
+  const group = frame ? [...(frame.status === 'ended' ? [] : frame.alive), ...frame.dead] : []
+  return (person: Location) => [
+    format(person, group, layered),
+    !person.xyz && t('map.noPoint'),
+  ].filter(Boolean).join(' · ')
 }
 
 export function useRouteName() {
   const label = useLabel()
   const { t } = useTranslation()
-  return (entry: Entry, short = false) => {
+  return (entry: Entry, level: 'group' | 'variant' | 'full' = 'full') => {
     if (entry.reason === 'no_entry' || entry.reason === 'missing') return t(`map.${entry.reason}`)
     if (!entry.site) return t('map.unknownSite')
-    const route = entry.route ? label(entry.route) : t('map.unknownRoute')
-    return short ? route : route + ' → ' + t(`map.site${entry.site}`)
+    const path = routePath(entry)
+    const steps = path && (level === 'group' ? [path.group] : path.steps)
+    const name = (steps ? steps.map(label).join(' → ') : t('map.unknownRoute')) + ' → ' + entry.site
+    return level === 'variant' && path?.steps.length === 1 && path.steps[0] === path.group
+      ? t('map.entryOnly') + ' · ' + name : name
   }
 }
 

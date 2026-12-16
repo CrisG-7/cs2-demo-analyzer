@@ -1,0 +1,4136 @@
+{
+  "commonAreas": {
+    "BombsiteA": {
+      "zh": "A点",
+      "en": "A site"
+    },
+    "BombsiteB": {
+      "zh": "B点",
+      "en": "B site"
+    },
+    "CTSpawn": {
+      "zh": "警家",
+      "en": "CT Spawn"
+    },
+    "TSpawn": {
+      "zh": "匪家",
+      "en": "T Spawn"
+    }
+  },
+  "maps": {
+    "de_dust2": {
+      "areas": {
+        "ARamp": {
+          "zh": "A斜坡",
+          "en": "Ramp"
+        },
+        "BDoors": {
+          "zh": "B门",
+          "en": "B Doors"
+        },
+        "Catwalk": {
+          "zh": "A小",
+          "en": "Short A"
+        },
+        "ExtendedA": {
+          "zh": "A小",
+          "en": "Short A"
+        },
+        "Hole": {
+          "zh": "狗洞",
+          "en": "Window"
+        },
+        "LongA": {
+          "zh": "A大",
+          "en": "Long A"
+        },
+        "LongDoors": {
+          "zh": "A门",
+          "en": "Long Doors"
+        },
+        "LowerTunnel": {
+          "zh": "B1",
+          "en": "Lower B (Tunnels)"
+        },
+        "MidDoors": {
+          "zh": "中门",
+          "en": "Mid Doors"
+        },
+        "Middle": {
+          "zh": "中路",
+          "en": "Mid"
+        },
+        "OutsideLong": {
+          "zh": "A门外",
+          "en": "Outside Long"
+        },
+        "OutsideTunnel": {
+          "zh": "后花园",
+          "en": "Outside Tunnels"
+        },
+        "Pit": {
+          "zh": "A大坑",
+          "en": "Pit"
+        },
+        "ShortStairs": {
+          "zh": "A小楼梯",
+          "en": "Stairs"
+        },
+        "Side": {
+          "zh": "侧道",
+          "en": "Side"
+        },
+        "TopofMid": {
+          "zh": "中远",
+          "en": "Top Mid"
+        },
+        "TunnelStairs": {
+          "zh": "旋转楼梯",
+          "en": "Spiral Stairs"
+        },
+        "UnderA": {
+          "zh": "A平台下",
+          "en": "Below A Platform"
+        },
+        "UpperTunnel": {
+          "zh": "B通/B2",
+          "en": "Upper B (Tunnels)"
+        }
+      },
+      "points": {
+        "dust2-001": {
+          "zh": "狙位",
+          "en": "Back Plat"
+        },
+        "dust2-002": {
+          "zh": "B平台",
+          "en": "B Plat"
+        },
+        "dust2-003": {
+          "zh": "B包点",
+          "en": "B"
+        },
+        "dust2-004": {
+          "zh": "矮箱",
+          "en": "Back Site"
+        },
+        "dust2-005": {
+          "zh": "狗洞",
+          "en": "Window"
+        },
+        "dust2-006": {
+          "zh": "脚手架",
+          "en": "Scaffold"
+        },
+        "dust2-007": {
+          "zh": "B默认包位",
+          "en": "Default"
+        },
+        "dust2-008": {
+          "zh": "高箱",
+          "en": "Double Stack"
+        },
+        "dust2-009": {
+          "zh": "大箱",
+          "en": "Big Box"
+        },
+        "dust2-010": {
+          "zh": "B门",
+          "en": "B Doors"
+        },
+        "dust2-011": {
+          "zh": "B点箱堆",
+          "en": "B Boxes"
+        },
+        "dust2-012": {
+          "zh": "围栏",
+          "en": "Fence"
+        },
+        "dust2-013": {
+          "zh": "狗位",
+          "en": "Dog"
+        },
+        "dust2-014": {
+          "zh": "白车死点",
+          "en": "Closet"
+        },
+        "dust2-015": {
+          "zh": "白车",
+          "en": "Car"
+        },
+        "dust2-016": {
+          "zh": "B通/B2",
+          "en": "Upper B (Tunnels)"
+        },
+        "dust2-017": {
+          "zh": "B1",
+          "en": "Lower B (Tunnels)"
+        },
+        "dust2-018": {
+          "zh": "后花园",
+          "en": "Outside Tunnels"
+        },
+        "dust2-019": {
+          "zh": "后花园平台",
+          "en": "T Plat"
+        },
+        "dust2-020": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "dust2-021": {
+          "zh": "沙地",
+          "en": "CT Mid"
+        },
+        "dust2-022": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "dust2-023": {
+          "zh": "中门",
+          "en": "Mid Doors"
+        },
+        "dust2-024": {
+          "zh": "叉箱",
+          "en": "Xbox"
+        },
+        "dust2-025": {
+          "zh": "中路",
+          "en": "Mid"
+        },
+        "dust2-026": {
+          "zh": "中路栈道",
+          "en": "Catwalk"
+        },
+        "dust2-027": {
+          "zh": "A小拐角",
+          "en": "Cat"
+        },
+        "dust2-028": {
+          "zh": "A小双架位",
+          "en": "Cat Boost"
+        },
+        "dust2-029": {
+          "zh": "A小楼梯",
+          "en": "Stairs"
+        },
+        "dust2-030": {
+          "zh": "A小",
+          "en": "Short A"
+        },
+        "dust2-031": {
+          "zh": "棕榈树",
+          "en": "Palm"
+        },
+        "dust2-032": {
+          "zh": "绿箱",
+          "en": "Green"
+        },
+        "dust2-033": {
+          "zh": "中远",
+          "en": "Top Mid"
+        },
+        "dust2-034": {
+          "zh": "暗道",
+          "en": "Suicide"
+        },
+        "dust2-035": {
+          "zh": "忍者位",
+          "en": "Ninja"
+        },
+        "dust2-036": {
+          "zh": "披萨位",
+          "en": "Pizza"
+        },
+        "dust2-037": {
+          "zh": "狙位",
+          "en": "Goose"
+        },
+        "dust2-038": {
+          "zh": "沙袋",
+          "en": "Barrels"
+        },
+        "dust2-039": {
+          "zh": "A平台",
+          "en": "A Plat"
+        },
+        "dust2-040": {
+          "zh": "A斜坡",
+          "en": "Ramp"
+        },
+        "dust2-041": {
+          "zh": "安全包位",
+          "en": "Safe"
+        },
+        "dust2-042": {
+          "zh": "A包点",
+          "en": "A"
+        },
+        "dust2-043": {
+          "zh": "A默认包位",
+          "en": "Default"
+        },
+        "dust2-044": {
+          "zh": "四箱",
+          "en": "Quad"
+        },
+        "dust2-045": {
+          "zh": "电梯位",
+          "en": "Elevator"
+        },
+        "dust2-046": {
+          "zh": "A小快上位",
+          "en": "Fast Cat"
+        },
+        "dust2-047": {
+          "zh": "警家斜坡",
+          "en": "CT Ramp"
+        },
+        "dust2-048": {
+          "zh": "A大过点",
+          "en": "Cross"
+        },
+        "dust2-049": {
+          "zh": "蓝车",
+          "en": "Car"
+        },
+        "dust2-050": {
+          "zh": "A大",
+          "en": "Long A"
+        },
+        "dust2-051": {
+          "zh": "蓝箱",
+          "en": "Blue"
+        },
+        "dust2-052": {
+          "zh": "A坑平台",
+          "en": "Pit Plat"
+        },
+        "dust2-053": {
+          "zh": "A大坑",
+          "en": "Pit"
+        },
+        "dust2-054": {
+          "zh": "A大坑侧",
+          "en": "Side Pit"
+        },
+        "dust2-055": {
+          "zh": "A门",
+          "en": "Long Doors"
+        },
+        "dust2-056": {
+          "zh": "A门外",
+          "en": "Outside Long"
+        }
+      }
+    },
+    "de_mirage": {
+      "areas": {
+        "Apartments": {
+          "zh": "B二楼",
+          "en": "B Apartments"
+        },
+        "BackAlley": {
+          "zh": "后巷",
+          "en": "Back Alley"
+        },
+        "Catwalk": {
+          "zh": "B小",
+          "en": "Cat"
+        },
+        "Connector": {
+          "zh": "拱门",
+          "en": "Connector"
+        },
+        "House": {
+          "zh": "房内",
+          "en": "House"
+        },
+        "Jungle": {
+          "zh": "丛林",
+          "en": "Jungle"
+        },
+        "Ladder": {
+          "zh": "小黑屋",
+          "en": "Ladder Room"
+        },
+        "Middle": {
+          "zh": "中路",
+          "en": "Middle"
+        },
+        "PalaceAlley": {
+          "zh": "A二楼外巷",
+          "en": "Palace Alley"
+        },
+        "PalaceInterior": {
+          "zh": "A二楼",
+          "en": "Palace"
+        },
+        "Scaffolding": {
+          "zh": "脚手架",
+          "en": "Scaffolding"
+        },
+        "Shop": {
+          "zh": "超市",
+          "en": "Market"
+        },
+        "SideAlley": {
+          "zh": "侧巷",
+          "en": "Side Alley"
+        },
+        "SnipersNest": {
+          "zh": "VIP",
+          "en": "Mid Window"
+        },
+        "Stairs": {
+          "zh": "跳台楼梯",
+          "en": "Stairs"
+        },
+        "TRamp": {
+          "zh": "A1",
+          "en": "T Ramp"
+        },
+        "TopofMid": {
+          "zh": "中远匪口",
+          "en": "Top Mid"
+        },
+        "Truck": {
+          "zh": "白车",
+          "en": "Van"
+        },
+        "Underpass": {
+          "zh": "下水道",
+          "en": "Underpass"
+        }
+      },
+      "points": {
+        "mirage-001": {
+          "zh": "白车",
+          "en": "Van"
+        },
+        "mirage-002": {
+          "zh": "沙发",
+          "en": "Bench"
+        },
+        "mirage-003": {
+          "zh": "二楼包位",
+          "en": "Default"
+        },
+        "mirage-004": {
+          "zh": "B二楼",
+          "en": "B Apartments"
+        },
+        "mirage-005": {
+          "zh": "B包点",
+          "en": "B"
+        },
+        "mirage-006": {
+          "zh": "B点空位",
+          "en": "Empty"
+        },
+        "mirage-007": {
+          "zh": "狗头位",
+          "en": "Get Right"
+        },
+        "mirage-008": {
+          "zh": "B点电箱",
+          "en": "E Box"
+        },
+        "mirage-009": {
+          "zh": "B小",
+          "en": "Cat"
+        },
+        "mirage-010": {
+          "zh": "超市大门",
+          "en": "Door"
+        },
+        "mirage-011": {
+          "zh": "窗户",
+          "en": "Market Window"
+        },
+        "mirage-012": {
+          "zh": "超市",
+          "en": "Market"
+        },
+        "mirage-013": {
+          "zh": "厨房",
+          "en": "Kitchen"
+        },
+        "mirage-014": {
+          "zh": "匪二楼通道",
+          "en": "T Apts"
+        },
+        "mirage-015": {
+          "zh": "下水道楼梯",
+          "en": "Stairs"
+        },
+        "mirage-016": {
+          "zh": "小黑屋",
+          "en": "Ladder Room"
+        },
+        "mirage-017": {
+          "zh": "下水道",
+          "en": "Underpass"
+        },
+        "mirage-018": {
+          "zh": "VIP",
+          "en": "Mid Window"
+        },
+        "mirage-019": {
+          "zh": "中路双架位",
+          "en": "Boost"
+        },
+        "mirage-020": {
+          "zh": "狗洞",
+          "en": "Rat Hole"
+        },
+        "mirage-021": {
+          "zh": "中路栈道",
+          "en": "Catwalk"
+        },
+        "mirage-022": {
+          "zh": "中路",
+          "en": "Middle"
+        },
+        "mirage-023": {
+          "zh": "中远匪口",
+          "en": "Top Mid"
+        },
+        "mirage-024": {
+          "zh": "中远草车",
+          "en": "Cart"
+        },
+        "mirage-025": {
+          "zh": "椅子位",
+          "en": "Chair"
+        },
+        "mirage-026": {
+          "zh": "拱门",
+          "en": "Connector"
+        },
+        "mirage-027": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "mirage-028": {
+          "zh": "丛林",
+          "en": "Jungle"
+        },
+        "mirage-029": {
+          "zh": "跳台楼梯",
+          "en": "Stairs"
+        },
+        "mirage-030": {
+          "zh": "三明治",
+          "en": "Sandwich"
+        },
+        "mirage-031": {
+          "zh": "匪跳上/下",
+          "en": "Tetris"
+        },
+        "mirage-032": {
+          "zh": "A1",
+          "en": "T Ramp"
+        },
+        "mirage-033": {
+          "zh": "屋檐",
+          "en": "T Roof"
+        },
+        "mirage-034": {
+          "zh": "阿佩克斯位",
+          "en": "Apex"
+        },
+        "mirage-035": {
+          "zh": "A二楼阳台",
+          "en": "Balcony"
+        },
+        "mirage-036": {
+          "zh": "A二楼柱子",
+          "en": "Pillars"
+        },
+        "mirage-037": {
+          "zh": "A二楼",
+          "en": "Palace"
+        },
+        "mirage-038": {
+          "zh": "长箱",
+          "en": "Triple"
+        },
+        "mirage-039": {
+          "zh": "短箱",
+          "en": "Default"
+        },
+        "mirage-040": {
+          "zh": "A包点",
+          "en": "A"
+        },
+        "mirage-041": {
+          "zh": "死点",
+          "en": "Fire Box"
+        },
+        "mirage-042": {
+          "zh": "售票亭",
+          "en": "Ticket"
+        },
+        "mirage-043": {
+          "zh": "垃圾桶",
+          "en": "Trash"
+        },
+        "mirage-044": {
+          "zh": "棕榈树",
+          "en": "Palm"
+        },
+        "mirage-045": {
+          "zh": "叠箱",
+          "en": "Stack"
+        },
+        "mirage-046": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "mirage-047": {
+          "zh": "警家楼梯",
+          "en": "CT Stairs"
+        }
+      }
+    },
+    "de_inferno": {
+      "areas": {
+        "Apartments": {
+          "zh": "A二楼",
+          "en": "Apartment"
+        },
+        "Arch": {
+          "zh": "拱门",
+          "en": "Arch"
+        },
+        "BackAlley": {
+          "zh": "后巷",
+          "en": "Back Alley"
+        },
+        "Balcony": {
+          "zh": "阳台",
+          "en": "Balc"
+        },
+        "Banana": {
+          "zh": "香蕉道",
+          "en": "Banana"
+        },
+        "Bridge": {
+          "zh": "桥",
+          "en": "Bridge"
+        },
+        "Deck": {
+          "zh": "平台",
+          "en": "Deck"
+        },
+        "Kitchen": {
+          "zh": "厨房",
+          "en": "Kitchen"
+        },
+        "Library": {
+          "zh": "书房",
+          "en": "Library"
+        },
+        "LowerMid": {
+          "zh": "中路下段",
+          "en": "Lower Mid"
+        },
+        "Middle": {
+          "zh": "中路",
+          "en": "Middle"
+        },
+        "Pit": {
+          "zh": "大坑",
+          "en": "Pit"
+        },
+        "Quad": {
+          "zh": "四箱",
+          "en": "Quad"
+        },
+        "Ruins": {
+          "zh": "教堂",
+          "en": "Church"
+        },
+        "SecondMid": {
+          "zh": "侧道",
+          "en": "Alt Mid"
+        },
+        "TRamp": {
+          "zh": "匪口",
+          "en": "T Ramp"
+        },
+        "TopofMid": {
+          "zh": "中路上段",
+          "en": "Top Mid"
+        },
+        "Underpass": {
+          "zh": "下水道",
+          "en": "Mexico"
+        },
+        "Upstairs": {
+          "zh": "楼上",
+          "en": "Upstairs"
+        }
+      },
+      "points": {
+        "inferno-001": {
+          "zh": "棺材",
+          "en": "Coffins"
+        },
+        "inferno-002": {
+          "zh": "废墟",
+          "en": "Ruins"
+        },
+        "inferno-003": {
+          "zh": "工地",
+          "en": "Construction"
+        },
+        "inferno-004": {
+          "zh": "死点",
+          "en": "Dark"
+        },
+        "inferno-005": {
+          "zh": "喷泉",
+          "en": "Fountain"
+        },
+        "inferno-006": {
+          "zh": "B包点",
+          "en": "B"
+        },
+        "inferno-007": {
+          "zh": "新箱",
+          "en": "New Box"
+        },
+        "inferno-008": {
+          "zh": "橙箱",
+          "en": "Oranges"
+        },
+        "inferno-009": {
+          "zh": "警家树位",
+          "en": "Tree"
+        },
+        "inferno-010": {
+          "zh": "卡车",
+          "en": "Truck"
+        },
+        "inferno-011": {
+          "zh": "水井",
+          "en": "Well"
+        },
+        "inferno-012": {
+          "zh": "露台",
+          "en": "Terrace"
+        },
+        "inferno-013": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "inferno-014": {
+          "zh": "警家长廊",
+          "en": "Speedway"
+        },
+        "inferno-015": {
+          "zh": "木板/车位",
+          "en": "Car"
+        },
+        "inferno-016": {
+          "zh": "沙袋",
+          "en": "Sandbags"
+        },
+        "inferno-017": {
+          "zh": "香蕉道",
+          "en": "Banana"
+        },
+        "inferno-018": {
+          "zh": "木堆",
+          "en": "Logs"
+        },
+        "inferno-019": {
+          "zh": "扫帚位",
+          "en": "Broom"
+        },
+        "inferno-020": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "inferno-021": {
+          "zh": "匪口",
+          "en": "T Ramp"
+        },
+        "inferno-022": {
+          "zh": "楼梯间",
+          "en": "T Apartments"
+        },
+        "inferno-023": {
+          "zh": "匪二楼阳台",
+          "en": "T Balc"
+        },
+        "inferno-024": {
+          "zh": "桥",
+          "en": "Bridge"
+        },
+        "inferno-025": {
+          "zh": "响门",
+          "en": "Squeaky"
+        },
+        "inferno-026": {
+          "zh": "侧道",
+          "en": "Alt Mid"
+        },
+        "inferno-027": {
+          "zh": "下水道",
+          "en": "Mexico"
+        },
+        "inferno-028": {
+          "zh": "长椅",
+          "en": "Bench"
+        },
+        "inferno-029": {
+          "zh": "中路",
+          "en": "Middle"
+        },
+        "inferno-030": {
+          "zh": "侧道楼梯",
+          "en": "Stairs"
+        },
+        "inferno-031": {
+          "zh": "VIP",
+          "en": "Window"
+        },
+        "inferno-032": {
+          "zh": "A二楼暗梯",
+          "en": "Dark Stairs"
+        },
+        "inferno-033": {
+          "zh": "A二楼",
+          "en": "Apartment"
+        },
+        "inferno-034": {
+          "zh": "A二楼长廊",
+          "en": "Long Hall"
+        },
+        "inferno-035": {
+          "zh": "阳台",
+          "en": "Balc"
+        },
+        "inferno-036": {
+          "zh": "门廊",
+          "en": "Porch"
+        },
+        "inferno-037": {
+          "zh": "锅炉房",
+          "en": "Boiler"
+        },
+        "inferno-038": {
+          "zh": "中路近点叉口",
+          "en": "Brackets"
+        },
+        "inferno-039": {
+          "zh": "中路近角",
+          "en": "Close"
+        },
+        "inferno-040": {
+          "zh": "凹槽",
+          "en": "Cubby"
+        },
+        "inferno-041": {
+          "zh": "拱门侧",
+          "en": "Arch Side"
+        },
+        "inferno-042": {
+          "zh": "拱门",
+          "en": "Arch"
+        },
+        "inferno-043": {
+          "zh": "厨房",
+          "en": "Kitchen"
+        },
+        "inferno-044": {
+          "zh": "书房",
+          "en": "Library"
+        },
+        "inferno-045": {
+          "zh": "凹槽",
+          "en": "Moto"
+        },
+        "inferno-046": {
+          "zh": "A包点",
+          "en": "A"
+        },
+        "inferno-047": {
+          "zh": "科尔德位",
+          "en": "Cold"
+        },
+        "inferno-048": {
+          "zh": "草车侧",
+          "en": "Truck Side"
+        },
+        "inferno-049": {
+          "zh": "墓地",
+          "en": "Graveyard"
+        },
+        "inferno-050": {
+          "zh": "大坑",
+          "en": "Pit"
+        }
+      }
+    },
+    "de_nuke": {
+      "areas": {
+        "Admin": {
+          "zh": "办公室",
+          "en": "Admin"
+        },
+        "Catwalk": {
+          "zh": "二层",
+          "en": "Catwalk"
+        },
+        "Control": {
+          "zh": "连接",
+          "en": "Control"
+        },
+        "Crane": {
+          "zh": "吊车",
+          "en": "Crane"
+        },
+        "Decon": {
+          "zh": "单开门",
+          "en": "Decon"
+        },
+        "Garage": {
+          "zh": "红房/大仓",
+          "en": "Garage"
+        },
+        "Heaven": {
+          "zh": "三楼",
+          "en": "Heaven"
+        },
+        "Hell": {
+          "zh": "三楼下",
+          "en": "Hell"
+        },
+        "Hut": {
+          "zh": "黄房",
+          "en": "Hut"
+        },
+        "HutRoof": {
+          "zh": "黄房顶",
+          "en": "Hut Roof"
+        },
+        "Lobby": {
+          "zh": "匪厅",
+          "en": "Lobby"
+        },
+        "LockerRoom": {
+          "zh": "更衣室",
+          "en": "Lockers"
+        },
+        "Mini": {
+          "zh": "正门",
+          "en": "Main"
+        },
+        "Observation": {
+          "zh": "观测室",
+          "en": "Window"
+        },
+        "Outside": {
+          "zh": "外场",
+          "en": "Outside"
+        },
+        "Rafters": {
+          "zh": "屋檐",
+          "en": "Rafters"
+        },
+        "Ramp": {
+          "zh": "斜坡",
+          "en": "Ramp"
+        },
+        "Roof": {
+          "zh": "匪厅屋顶",
+          "en": "T Roof"
+        },
+        "Secret": {
+          "zh": "K1",
+          "en": "Secret"
+        },
+        "Silo": {
+          "zh": "水塔",
+          "en": "Silo"
+        },
+        "Squeaky": {
+          "zh": "铁门",
+          "en": "Squeaky"
+        },
+        "Trophy": {
+          "zh": "陈列室",
+          "en": "Trophy"
+        },
+        "Tunnels": {
+          "zh": "地下通道",
+          "en": "Tunnels"
+        },
+        "Vending": {
+          "zh": "贩卖机",
+          "en": "Radio"
+        },
+        "Vents": {
+          "zh": "管道",
+          "en": "Vent"
+        }
+      },
+      "points": {
+        "nuke-2025-001": {
+          "zh": "B斜坡",
+          "en": "Bottom Ramp"
+        },
+        "nuke-2025-002": {
+          "zh": "忍者位",
+          "en": "Dark"
+        },
+        "nuke-2025-003": {
+          "zh": "观测室",
+          "en": "Window"
+        },
+        "nuke-2025-004": {
+          "zh": "B包点",
+          "en": "B Site"
+        },
+        "nuke-2025-005": {
+          "zh": "双开门/活门",
+          "en": "Doors"
+        },
+        "nuke-2025-006": {
+          "zh": "单开门",
+          "en": "Decon"
+        },
+        "nuke-2025-007": {
+          "zh": "管道",
+          "en": "Vent"
+        },
+        "nuke-2025-008": {
+          "zh": "管道外",
+          "en": "Back Vents"
+        },
+        "nuke-2025-009": {
+          "zh": "K1",
+          "en": "Tunnels"
+        },
+        "nuke-2025-010": {
+          "zh": "狙位",
+          "en": "Headshot"
+        },
+        "nuke-2025-011": {
+          "zh": "铁板斜坡",
+          "en": "Ramp"
+        },
+        "nuke-2025-012": {
+          "zh": "铁板大箱",
+          "en": "Big Box"
+        },
+        "nuke-2025-013": {
+          "zh": "连接",
+          "en": "Control"
+        },
+        "nuke-2025-014": {
+          "zh": "陈列室",
+          "en": "Trophy"
+        },
+        "nuke-2025-015": {
+          "zh": "贩卖机",
+          "en": "Radio"
+        },
+        "nuke-2025-016": {
+          "zh": "匪厅",
+          "en": "Lobby"
+        },
+        "nuke-2025-017": {
+          "zh": "铁门",
+          "en": "Squeaky"
+        },
+        "nuke-2025-018": {
+          "zh": "黄房",
+          "en": "Hut"
+        },
+        "nuke-2025-019": {
+          "zh": "三箱",
+          "en": "Tetris"
+        },
+        "nuke-2025-020": {
+          "zh": "管道",
+          "en": "Vent"
+        },
+        "nuke-2025-021": {
+          "zh": "A包点",
+          "en": "A Site"
+        },
+        "nuke-2025-022": {
+          "zh": "屋檐",
+          "en": "Rafters"
+        },
+        "nuke-2025-023": {
+          "zh": "三楼",
+          "en": "Heaven"
+        },
+        "nuke-2025-024": {
+          "zh": "三楼下",
+          "en": "Hell"
+        },
+        "nuke-2025-025": {
+          "zh": "更衣室",
+          "en": "Lockers"
+        },
+        "nuke-2025-026": {
+          "zh": "正门",
+          "en": "Main"
+        },
+        "nuke-2025-027": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "nuke-2025-028": {
+          "zh": "匪厅屋顶",
+          "en": "T Roof"
+        },
+        "nuke-2025-029": {
+          "zh": "水塔",
+          "en": "Silo"
+        },
+        "nuke-2025-030": {
+          "zh": "外场",
+          "en": "Outside"
+        },
+        "nuke-2025-031": {
+          "zh": "红箱",
+          "en": "T Red"
+        },
+        "nuke-2025-032": {
+          "zh": "警家红箱",
+          "en": "CT Red"
+        },
+        "nuke-2025-033": {
+          "zh": "红房/大仓",
+          "en": "Garage"
+        },
+        "nuke-2025-034": {
+          "zh": "K1",
+          "en": "Secret"
+        },
+        "nuke-2025-035": {
+          "zh": "CT箱",
+          "en": "CT Box"
+        },
+        "nuke-2025-036": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "nuke-legacy-001": {
+          "zh": "B斜坡",
+          "en": "Ramp"
+        },
+        "nuke-legacy-002": {
+          "zh": "毒桶房",
+          "en": "Toxic"
+        },
+        "nuke-legacy-003": {
+          "zh": "忍者位",
+          "en": "Dark"
+        },
+        "nuke-legacy-004": {
+          "zh": "观测室",
+          "en": "Obs"
+        },
+        "nuke-legacy-005": {
+          "zh": "下层",
+          "en": "Lower"
+        },
+        "nuke-legacy-006": {
+          "zh": "B包点",
+          "en": "B"
+        },
+        "nuke-legacy-007": {
+          "zh": "双开门/活门",
+          "en": "Doors"
+        },
+        "nuke-legacy-008": {
+          "zh": "消毒间",
+          "en": "De Con"
+        },
+        "nuke-legacy-009": {
+          "zh": "下层管道",
+          "en": "Vents"
+        },
+        "nuke-legacy-010": {
+          "zh": "地下后廊",
+          "en": "Back Halls"
+        },
+        "nuke-legacy-011": {
+          "zh": "地下通道",
+          "en": "Tunnels"
+        },
+        "nuke-legacy-012": {
+          "zh": "K1地下入口",
+          "en": "Secret"
+        },
+        "nuke-legacy-013": {
+          "zh": "观察窗",
+          "en": "Window"
+        },
+        "nuke-legacy-014": {
+          "zh": "管道外",
+          "en": "Back Vents"
+        },
+        "nuke-legacy-015": {
+          "zh": "铁板狙位",
+          "en": "Headshot"
+        },
+        "nuke-legacy-016": {
+          "zh": "铁板斜坡",
+          "en": "Ramp"
+        },
+        "nuke-legacy-017": {
+          "zh": "铁板大箱",
+          "en": "Big box"
+        },
+        "nuke-legacy-018": {
+          "zh": "连接",
+          "en": "Control"
+        },
+        "nuke-legacy-019": {
+          "zh": "铁板房",
+          "en": "Ramp Room"
+        },
+        "nuke-legacy-020": {
+          "zh": "铁板入口",
+          "en": "Access"
+        },
+        "nuke-legacy-021": {
+          "zh": "叠箱",
+          "en": "Stack"
+        },
+        "nuke-legacy-022": {
+          "zh": "办公室",
+          "en": "Admin"
+        },
+        "nuke-legacy-023": {
+          "zh": "闸机口",
+          "en": "Turn Pike"
+        },
+        "nuke-legacy-024": {
+          "zh": "双架位",
+          "en": "Boost"
+        },
+        "nuke-legacy-025": {
+          "zh": "陈列室",
+          "en": "Trophy"
+        },
+        "nuke-legacy-026": {
+          "zh": "贩卖机",
+          "en": "Vending"
+        },
+        "nuke-legacy-027": {
+          "zh": "岔路口",
+          "en": "Fork"
+        },
+        "nuke-legacy-028": {
+          "zh": "铁门",
+          "en": "Squeaky"
+        },
+        "nuke-legacy-029": {
+          "zh": "黄房",
+          "en": "Hut"
+        },
+        "nuke-legacy-030": {
+          "zh": "三箱",
+          "en": "Tetris"
+        },
+        "nuke-legacy-031": {
+          "zh": "上层管道",
+          "en": "Vent"
+        },
+        "nuke-legacy-032": {
+          "zh": "A包点",
+          "en": "A"
+        },
+        "nuke-legacy-033": {
+          "zh": "屋檐",
+          "en": "Rafters"
+        },
+        "nuke-legacy-034": {
+          "zh": "三楼",
+          "en": "Heaven"
+        },
+        "nuke-legacy-035": {
+          "zh": "三楼下",
+          "en": "Hell"
+        },
+        "nuke-legacy-036": {
+          "zh": "更衣室",
+          "en": "Locker"
+        },
+        "nuke-legacy-037": {
+          "zh": "小房",
+          "en": "Mini"
+        },
+        "nuke-legacy-038": {
+          "zh": "二层走道",
+          "en": "Catwalk"
+        },
+        "nuke-legacy-039": {
+          "zh": "上层",
+          "en": "Upper"
+        },
+        "nuke-legacy-040": {
+          "zh": "正门",
+          "en": "Main"
+        },
+        "nuke-legacy-041": {
+          "zh": "沙袋",
+          "en": "Sandbags"
+        },
+        "nuke-legacy-042": {
+          "zh": "天桥",
+          "en": "Bridge"
+        },
+        "nuke-legacy-043": {
+          "zh": "匪厅",
+          "en": "Lobby"
+        },
+        "nuke-legacy-044": {
+          "zh": "匪家",
+          "en": "T"
+        },
+        "nuke-legacy-045": {
+          "zh": "匪厅屋顶",
+          "en": "Roof"
+        },
+        "nuke-legacy-046": {
+          "zh": "水塔",
+          "en": "Silo"
+        },
+        "nuke-legacy-047": {
+          "zh": "外场",
+          "en": "Outside"
+        },
+        "nuke-legacy-048": {
+          "zh": "匪侧红箱",
+          "en": "T Red"
+        },
+        "nuke-legacy-049": {
+          "zh": "警家红箱",
+          "en": "CT Red"
+        },
+        "nuke-legacy-050": {
+          "zh": "红房/大仓",
+          "en": "Garage"
+        },
+        "nuke-legacy-051": {
+          "zh": "K1外场入口",
+          "en": "Secret"
+        },
+        "nuke-legacy-052": {
+          "zh": "警家",
+          "en": "CT"
+        }
+      }
+    },
+    "de_ancient": {
+      "areas": {},
+      "points": {
+        "ancient-1746776189206": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "ancient-1746776213112": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "ancient-1747107849050": {
+          "zh": "A包点",
+          "en": "A"
+        },
+        "ancient-1746776255322": {
+          "zh": "A平台",
+          "en": "A Plat"
+        },
+        "ancient-1746776269443": {
+          "zh": "一箱",
+          "en": "Box 1"
+        },
+        "ancient-1746776279221": {
+          "zh": "二箱",
+          "en": "Big Box"
+        },
+        "ancient-1746776297161": {
+          "zh": "三箱",
+          "en": "Triple Box"
+        },
+        "ancient-1746776317178": {
+          "zh": "双架位",
+          "en": "Boost Spot"
+        },
+        "ancient-1746776347040": {
+          "zh": "A厅",
+          "en": "A Halls"
+        },
+        "ancient-1746776374628": {
+          "zh": "A大",
+          "en": "A Main"
+        },
+        "ancient-1746776424286": {
+          "zh": "A大",
+          "en": "A Main"
+        },
+        "ancient-1746776447901": {
+          "zh": "甜甜圈",
+          "en": "Donut/Cube"
+        },
+        "ancient-1746776465275": {
+          "zh": "A小",
+          "en": "Short"
+        },
+        "ancient-1746776532289": {
+          "zh": "VIP/中厅",
+          "en": "Snipers Nest"
+        },
+        "ancient-1746776542874": {
+          "zh": "中门",
+          "en": "Mid Doors"
+        },
+        "ancient-1746776576452": {
+          "zh": "中路",
+          "en": "Middle"
+        },
+        "ancient-1746776679635": {
+          "zh": "凹槽",
+          "en": "Cubby"
+        },
+        "ancient-1746776693940": {
+          "zh": "匪口",
+          "en": "T Exit"
+        },
+        "ancient-1746776716415": {
+          "zh": "A外/花园",
+          "en": "Split"
+        },
+        "ancient-1746776728303": {
+          "zh": "A外/花园",
+          "en": "Split"
+        },
+        "ancient-1746776740401": {
+          "zh": "跳台下",
+          "en": "Under Boost"
+        },
+        "ancient-1746776763455": {
+          "zh": "跳台",
+          "en": "Boost Ledge"
+        },
+        "ancient-1746776774739": {
+          "zh": "小黑屋",
+          "en": "Dark Room"
+        },
+        "ancient-1746776787703": {
+          "zh": "小黑屋",
+          "en": "Dark Room"
+        },
+        "ancient-1747108393001": {
+          "zh": "B包点",
+          "en": "B"
+        },
+        "ancient-1746776817461": {
+          "zh": "柱子",
+          "en": "Pillar"
+        },
+        "ancient-1746776828548": {
+          "zh": "台阶",
+          "en": "Steps"
+        },
+        "ancient-1746776843374": {
+          "zh": "底线",
+          "en": "Back Line"
+        },
+        "ancient-1746776855718": {
+          "zh": "一道",
+          "en": "Lane 1"
+        },
+        "ancient-1746776865313": {
+          "zh": "二道",
+          "en": "Lane 2"
+        },
+        "ancient-1746776886083": {
+          "zh": "B斜坡",
+          "en": "Ramp"
+        },
+        "ancient-1746776922124": {
+          "zh": "忍者位",
+          "en": "Ninja"
+        },
+        "ancient-1746776935744": {
+          "zh": "凹槽",
+          "en": "Cubby"
+        },
+        "ancient-1746776946539": {
+          "zh": "B门",
+          "en": "B Doors"
+        },
+        "ancient-1746776956734": {
+          "zh": "B门外",
+          "en": "Outside B Doors"
+        },
+        "ancient-1746776970370": {
+          "zh": "B小/连接",
+          "en": "B Short / Connector"
+        },
+        "ancient-1746777218880": {
+          "zh": "双架位",
+          "en": "Boost Spot"
+        },
+        "ancient-1746777289224": {
+          "zh": "遗迹",
+          "en": "Temple"
+        },
+        "ancient-001": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "ancient-002": {
+          "zh": "遗迹",
+          "en": "Temple"
+        },
+        "ancient-003": {
+          "zh": "A拐角",
+          "en": "Elbow"
+        },
+        "ancient-004": {
+          "zh": "A包点后方",
+          "en": "Back Site"
+        },
+        "ancient-005": {
+          "zh": "三箱",
+          "en": "Triple Box"
+        },
+        "ancient-006": {
+          "zh": "A包点",
+          "en": "A"
+        },
+        "ancient-007": {
+          "zh": "二箱",
+          "en": "Big Box"
+        },
+        "ancient-008": {
+          "zh": "A树位",
+          "en": "Tree"
+        },
+        "ancient-009": {
+          "zh": "A大",
+          "en": "A Main"
+        },
+        "ancient-010": {
+          "zh": "A长廊",
+          "en": "Hall"
+        },
+        "ancient-011": {
+          "zh": "A小",
+          "en": "Short"
+        },
+        "ancient-012": {
+          "zh": "甜甜圈",
+          "en": "Tomb"
+        },
+        "ancient-013": {
+          "zh": "甜甜圈",
+          "en": "Donut/Cube"
+        },
+        "ancient-014": {
+          "zh": "A凹槽",
+          "en": "Cubby"
+        },
+        "ancient-015": {
+          "zh": "A外/花园",
+          "en": "Split"
+        },
+        "ancient-016": {
+          "zh": "中路小屋",
+          "en": "House"
+        },
+        "ancient-017": {
+          "zh": "中路门口",
+          "en": "Mid Doors"
+        },
+        "ancient-018": {
+          "zh": "VIP/中厅",
+          "en": "Snipers Nest"
+        },
+        "ancient-019": {
+          "zh": "中路上段",
+          "en": "Top Mid"
+        },
+        "ancient-020": {
+          "zh": "阳光房",
+          "en": "Sunroom"
+        },
+        "ancient-021": {
+          "zh": "丛林",
+          "en": "Jungle"
+        },
+        "ancient-022": {
+          "zh": "中路",
+          "en": "Middle"
+        },
+        "ancient-023": {
+          "zh": "中路箱堆",
+          "en": "Boxes"
+        },
+        "ancient-024": {
+          "zh": "中路栈道",
+          "en": "Cat"
+        },
+        "ancient-025": {
+          "zh": "挖掘区",
+          "en": "Dig"
+        },
+        "ancient-026": {
+          "zh": "通风口",
+          "en": "Vent"
+        },
+        "ancient-027": {
+          "zh": "B废墟",
+          "en": "Ruins"
+        },
+        "ancient-028": {
+          "zh": "B内巷",
+          "en": "Alley"
+        },
+        "ancient-029": {
+          "zh": "B外巷",
+          "en": "Back Alley"
+        },
+        "ancient-030": {
+          "zh": "B包点",
+          "en": "B"
+        },
+        "ancient-031": {
+          "zh": "伊沃位",
+          "en": "Evo"
+        },
+        "ancient-032": {
+          "zh": "B斜坡",
+          "en": "Ramp"
+        },
+        "ancient-033": {
+          "zh": "B长道下段",
+          "en": "Lower B Long"
+        },
+        "ancient-034": {
+          "zh": "B长道上段",
+          "en": "Upper B Long"
+        },
+        "ancient-035": {
+          "zh": "B门",
+          "en": "B Doors"
+        },
+        "ancient-036": {
+          "zh": "水道",
+          "en": "Water"
+        },
+        "ancient-037": {
+          "zh": "隧道",
+          "en": "Tunnel"
+        },
+        "ancient-038": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        }
+      }
+    },
+    "de_train": {
+      "areas": {},
+      "points": {
+        "train-a-site": {
+          "zh": "A包点",
+          "en": "A-Site"
+        },
+        "train-b-site": {
+          "zh": "B包点",
+          "en": "B-Site"
+        },
+        "train-1746892715223": {
+          "zh": "匪家",
+          "en": "T-Spawn"
+        },
+        "train-1746892740855": {
+          "zh": "匪凹槽",
+          "en": "T Cubby"
+        },
+        "train-1746892753475": {
+          "zh": "侧道监视位",
+          "en": "Alley Lookout"
+        },
+        "train-1746892872143": {
+          "zh": "鸽子位",
+          "en": "Pigeon"
+        },
+        "train-1746892891533": {
+          "zh": "绿通",
+          "en": "Ivy"
+        },
+        "train-1746892909735": {
+          "zh": "绿通",
+          "en": "Ivy"
+        },
+        "train-1746892929755": {
+          "zh": "凹槽",
+          "en": "Cubby"
+        },
+        "train-1746892944307": {
+          "zh": "六道尾",
+          "en": "Back of Track 6"
+        },
+        "train-1746892964341": {
+          "zh": "底线",
+          "en": "Back Lane"
+        },
+        "train-1746892993395": {
+          "zh": "底线一道/四道位",
+          "en": "A1"
+        },
+        "train-1746893019702": {
+          "zh": "底线",
+          "en": "Back Lane"
+        },
+        "train-1746893031272": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "train-1746893053312": {
+          "zh": "云梯",
+          "en": "High Ladder"
+        },
+        "train-1746893067621": {
+          "zh": "一道尾",
+          "en": "Back of Track 1"
+        },
+        "train-1746893114269": {
+          "zh": "二道尾",
+          "en": "Back of Track 2"
+        },
+        "train-1746893129216": {
+          "zh": "三道尾",
+          "en": "Back of Track 3"
+        },
+        "train-1746893149752": {
+          "zh": "连接",
+          "en": "Connector"
+        },
+        "train-1746893159712": {
+          "zh": "台下",
+          "en": "Under Platform"
+        },
+        "train-1746893184435": {
+          "zh": "警连接",
+          "en": "CT Connector"
+        },
+        "train-1746893205144": {
+          "zh": "警狙位",
+          "en": "Catwalk"
+        },
+        "train-1746893219775": {
+          "zh": "油罐车",
+          "en": "Orange"
+        },
+        "train-1746893242912": {
+          "zh": "一道",
+          "en": "Track 1"
+        },
+        "train-1746893251962": {
+          "zh": "二道",
+          "en": "Track 2"
+        },
+        "train-1746893259364": {
+          "zh": "三道",
+          "en": "Track 3"
+        },
+        "train-1746893268549": {
+          "zh": "三道中",
+          "en": "Mid Track 3"
+        },
+        "train-1746893285518": {
+          "zh": "警中",
+          "en": "Connector"
+        },
+        "train-1746893345195": {
+          "zh": "警中",
+          "en": "Connector"
+        },
+        "train-1746893360181": {
+          "zh": "大箱",
+          "en": "Big Box"
+        },
+        "train-1746893373434": {
+          "zh": "二楼下",
+          "en": "Old Heaven"
+        },
+        "train-1746893391724": {
+          "zh": "六道黄皮",
+          "en": "Yellow"
+        },
+        "train-1746893456592": {
+          "zh": "五道红皮",
+          "en": "A Red"
+        },
+        "train-1746893474901": {
+          "zh": "五道",
+          "en": "Track 5"
+        },
+        "train-1746893488322": {
+          "zh": "六道",
+          "en": "Track 6"
+        },
+        "train-1746893503525": {
+          "zh": "匪口",
+          "en": "T Exit"
+        },
+        "train-1746893514663": {
+          "zh": "白箱",
+          "en": "White Box"
+        },
+        "train-1746893531575": {
+          "zh": "六道凹槽/三楼下",
+          "en": "Hell"
+        },
+        "train-1746893571152": {
+          "zh": "休息室",
+          "en": "Kitchen"
+        },
+        "train-1746893613905": {
+          "zh": "大垃圾箱",
+          "en": "Dumpster"
+        },
+        "train-1746893632308": {
+          "zh": "白车",
+          "en": "White Van"
+        },
+        "train-1746893649063": {
+          "zh": "侧道",
+          "en": "Side Alley"
+        },
+        "train-1746893657971": {
+          "zh": "黄箱",
+          "en": "Yellow Box"
+        },
+        "train-1746893676235": {
+          "zh": "侧道",
+          "en": "Side Alley"
+        },
+        "train-1746893681890": {
+          "zh": "垃圾桶",
+          "en": "Trash Can"
+        },
+        "train-1746893709067": {
+          "zh": "侧道/后巷/匪长廊",
+          "en": "Alley"
+        },
+        "train-1746893753959": {
+          "zh": "奥拉夫位",
+          "en": "Olof"
+        },
+        "train-1746893786185": {
+          "zh": "电脑间",
+          "en": "Computer Room"
+        },
+        "train-1746893847550": {
+          "zh": "匪二",
+          "en": "Showers"
+        },
+        "train-1746893855852": {
+          "zh": "电箱",
+          "en": "Electrical Box"
+        },
+        "train-1746893876460": {
+          "zh": "B旋梯",
+          "en": "B Spiral Stairs"
+        },
+        "train-1746894100639": {
+          "zh": "B斜坡/低坡",
+          "en": "B Ramp"
+        },
+        "train-1746894165496": {
+          "zh": "匪跳",
+          "en": "T Jump"
+        },
+        "train-1746894189386": {
+          "zh": "A旋梯",
+          "en": "A Spiral Stairs"
+        },
+        "train-1746894214827": {
+          "zh": "匪楼梯",
+          "en": "T Stairs"
+        },
+        "train-1746894268647": {
+          "zh": "匪二梯",
+          "en": "Upper T Stairs"
+        },
+        "train-1746894309756": {
+          "zh": "红楼梯",
+          "en": "Red Stairs"
+        },
+        "train-1746894333858": {
+          "zh": "四道",
+          "en": "Track 4"
+        },
+        "train-1746894567198": {
+          "zh": "底线",
+          "en": "Back Lane"
+        },
+        "train-1746894579708": {
+          "zh": "连接",
+          "en": "Connector"
+        },
+        "train-1746894598056": {
+          "zh": "A外场",
+          "en": "A Yard"
+        },
+        "train-1746894627989": {
+          "zh": "B2高台",
+          "en": "Upper B High Platform"
+        },
+        "train-1746894659870": {
+          "zh": "B2狙位",
+          "en": "Upper B Sniper Spot"
+        },
+        "train-1746894683960": {
+          "zh": "B2台上",
+          "en": "Upper B Platform"
+        },
+        "train-1746894743559": {
+          "zh": "B二楼",
+          "en": "B Halls"
+        },
+        "train-1746894874099": {
+          "zh": "电箱",
+          "en": "E-Box"
+        },
+        "train-1746894910173": {
+          "zh": "B内场",
+          "en": "B Yard"
+        },
+        "train-1746895043334": {
+          "zh": "包车尾",
+          "en": "Back of Bomb Train"
+        },
+        "train-1746895252294": {
+          "zh": "侧道凹槽",
+          "en": "Alley Cubby"
+        },
+        "train-1746895415197": {
+          "zh": "低台",
+          "en": "Low Platform"
+        },
+        "train-2025-001": {
+          "zh": "匪家",
+          "en": "T-Spawn"
+        },
+        "train-2025-002": {
+          "zh": "大垃圾箱",
+          "en": "Dumpster"
+        },
+        "train-2025-003": {
+          "zh": "侧道/后巷/匪长廊",
+          "en": "Alley"
+        },
+        "train-2025-004": {
+          "zh": "鸽子位",
+          "en": "Pigeon"
+        },
+        "train-2025-005": {
+          "zh": "绿通",
+          "en": "Ivy"
+        },
+        "train-2025-006": {
+          "zh": "匪楼梯",
+          "en": "T Stairs"
+        },
+        "train-2025-007": {
+          "zh": "休息室",
+          "en": "Kitchen"
+        },
+        "train-2025-008": {
+          "zh": "匪二",
+          "en": "Showers"
+        },
+        "train-2025-009": {
+          "zh": "下穿通道",
+          "en": "Underpass"
+        },
+        "train-2025-010": {
+          "zh": "A主通道",
+          "en": "A Main"
+        },
+        "train-2025-011": {
+          "zh": "奥拉夫位",
+          "en": "Olof"
+        },
+        "train-2025-012": {
+          "zh": "六道凹槽/三楼下",
+          "en": "Hell"
+        },
+        "train-2025-013": {
+          "zh": "六道黄皮",
+          "en": "Yellow"
+        },
+        "train-2025-014": {
+          "zh": "五道红皮",
+          "en": "A Red"
+        },
+        "train-2025-015": {
+          "zh": "电箱",
+          "en": "E-Box"
+        },
+        "train-2025-016": {
+          "zh": "A包点",
+          "en": "A-Site"
+        },
+        "train-2025-017": {
+          "zh": "A门",
+          "en": "A Doors"
+        },
+        "train-2025-018": {
+          "zh": "二楼下",
+          "en": "Old Heaven"
+        },
+        "train-2025-019": {
+          "zh": "底线一道/四道位",
+          "en": "A1"
+        },
+        "train-2025-020": {
+          "zh": "底线二道",
+          "en": "A2"
+        },
+        "train-2025-021": {
+          "zh": "警家通道",
+          "en": "CT Tunnel"
+        },
+        "train-2025-022": {
+          "zh": "警家楼梯",
+          "en": "CT Stairs"
+        },
+        "train-2025-023": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "train-2025-024": {
+          "zh": "警中",
+          "en": "Connector"
+        },
+        "train-2025-025": {
+          "zh": "B二楼",
+          "en": "B Halls"
+        },
+        "train-2025-026": {
+          "zh": "B斜坡/低坡",
+          "en": "B Ramp"
+        },
+        "train-2025-027": {
+          "zh": "B二楼出口",
+          "en": "Upper B"
+        },
+        "train-2025-028": {
+          "zh": "B梯",
+          "en": "B Ladder"
+        },
+        "train-2025-029": {
+          "zh": "B蓝皮车",
+          "en": "Blue"
+        },
+        "train-2025-030": {
+          "zh": "B红皮车",
+          "en": "B Red"
+        },
+        "train-2025-031": {
+          "zh": "B包点",
+          "en": "B-Site"
+        },
+        "train-2025-032": {
+          "zh": "B包点后方",
+          "en": "Back Site"
+        },
+        "train-2025-033": {
+          "zh": "油罐车",
+          "en": "Orange"
+        },
+        "train-2025-034": {
+          "zh": "警狙位",
+          "en": "Catwalk"
+        },
+        "train-2025-035": {
+          "zh": "B爆头位",
+          "en": "Headshot"
+        },
+        "train-legacy-001": {
+          "zh": "匪家",
+          "en": "T"
+        },
+        "train-legacy-002": {
+          "zh": "大垃圾箱",
+          "en": "Dumpster"
+        },
+        "train-legacy-003": {
+          "zh": "侧道",
+          "en": "Alley"
+        },
+        "train-legacy-004": {
+          "zh": "鸽子位",
+          "en": "Pigeon"
+        },
+        "train-legacy-005": {
+          "zh": "绿通",
+          "en": "Ivy"
+        },
+        "train-legacy-006": {
+          "zh": "匪楼梯",
+          "en": "T Stairs"
+        },
+        "train-legacy-007": {
+          "zh": "休息室",
+          "en": "Kitchen"
+        },
+        "train-legacy-008": {
+          "zh": "匪二",
+          "en": "Showers"
+        },
+        "train-legacy-009": {
+          "zh": "棕色长廊",
+          "en": "Brown Halls"
+        },
+        "train-legacy-010": {
+          "zh": "红楼梯",
+          "en": "Pop Dog"
+        },
+        "train-legacy-011": {
+          "zh": "A主通道",
+          "en": "A Main"
+        },
+        "train-legacy-012": {
+          "zh": "奥拉夫位",
+          "en": "Olof"
+        },
+        "train-legacy-013": {
+          "zh": "三楼下",
+          "en": "Hell"
+        },
+        "train-legacy-014": {
+          "zh": "A蓝皮车",
+          "en": "Blue"
+        },
+        "train-legacy-015": {
+          "zh": "绿皮车",
+          "en": "Green"
+        },
+        "train-legacy-016": {
+          "zh": "夹缝",
+          "en": "Sandwich"
+        },
+        "train-legacy-017": {
+          "zh": "A红皮车",
+          "en": "Red"
+        },
+        "train-legacy-018": {
+          "zh": "电箱",
+          "en": "EBox"
+        },
+        "train-legacy-019": {
+          "zh": "A包点",
+          "en": "A"
+        },
+        "train-legacy-020": {
+          "zh": "摄像头",
+          "en": "Camera"
+        },
+        "train-legacy-021": {
+          "zh": "旧包点",
+          "en": "Old Bomb"
+        },
+        "train-legacy-022": {
+          "zh": "底线一道",
+          "en": "A1"
+        },
+        "train-legacy-023": {
+          "zh": "底线二道",
+          "en": "A2"
+        },
+        "train-legacy-024": {
+          "zh": "底线三道",
+          "en": "A3"
+        },
+        "train-legacy-025": {
+          "zh": "凹槽",
+          "en": "Cubby"
+        },
+        "train-legacy-026": {
+          "zh": "三楼",
+          "en": "Heaven"
+        },
+        "train-legacy-027": {
+          "zh": "萨米特位",
+          "en": "Summit"
+        },
+        "train-legacy-028": {
+          "zh": "警家通道",
+          "en": "CT Tunnel"
+        },
+        "train-legacy-029": {
+          "zh": "警家楼梯",
+          "en": "CT Stairs"
+        },
+        "train-legacy-030": {
+          "zh": "警家",
+          "en": "CT"
+        },
+        "train-legacy-031": {
+          "zh": "警中",
+          "en": "Z Connector"
+        },
+        "train-legacy-032": {
+          "zh": "B二楼",
+          "en": "B Halls"
+        },
+        "train-legacy-033": {
+          "zh": "B斜坡",
+          "en": "B Ramp"
+        },
+        "train-legacy-034": {
+          "zh": "侧边走道",
+          "en": "Sidewalk"
+        },
+        "train-legacy-035": {
+          "zh": "B二楼出口",
+          "en": "Upper B"
+        },
+        "train-legacy-036": {
+          "zh": "梯子",
+          "en": "Ladder"
+        },
+        "train-legacy-037": {
+          "zh": "线轴",
+          "en": "Spools"
+        },
+        "train-legacy-038": {
+          "zh": "白皮车",
+          "en": "White"
+        },
+        "train-legacy-039": {
+          "zh": "B红皮车",
+          "en": "Red"
+        },
+        "train-legacy-040": {
+          "zh": "B包点",
+          "en": "B"
+        },
+        "train-legacy-041": {
+          "zh": "黄皮车",
+          "en": "Yellow"
+        },
+        "train-legacy-042": {
+          "zh": "B包点后方",
+          "en": "Back Site"
+        },
+        "train-legacy-043": {
+          "zh": "油罐车",
+          "en": "Oil"
+        },
+        "train-legacy-044": {
+          "zh": "高架走道",
+          "en": "Catwalk"
+        },
+        "train-legacy-045": {
+          "zh": "B爆头位",
+          "en": "Headshot"
+        }
+      }
+    },
+    "de_cache": {
+      "areas": {
+        "ABoost": {
+          "zh": "A双架位",
+          "en": "A Boost"
+        },
+        "AHalls": {
+          "zh": "A走廊",
+          "en": "A Halls"
+        },
+        "AMain": {
+          "zh": "A厅",
+          "en": "A Main"
+        },
+        "AStairs": {
+          "zh": "A楼梯",
+          "en": "A Stairs"
+        },
+        "BHalls": {
+          "zh": "B厅",
+          "en": "B Halls"
+        },
+        "BMain": {
+          "zh": "B门",
+          "en": "B Doors"
+        },
+        "BackHall": {
+          "zh": "后廊",
+          "en": "Back Hall"
+        },
+        "Bear": {
+          "zh": "熊位",
+          "en": "Bear"
+        },
+        "Boost": {
+          "zh": "山上",
+          "en": "Boost"
+        },
+        "BusStop": {
+          "zh": "公交站",
+          "en": "Bus Stop"
+        },
+        "CTLane": {
+          "zh": "警家通道",
+          "en": "CT Lane"
+        },
+        "Catwalk": {
+          "zh": "栈道",
+          "en": "Catwalk"
+        },
+        "Checkers": {
+          "zh": "管房",
+          "en": "Checkers"
+        },
+        "Connector": {
+          "zh": "警中/VIP",
+          "en": "CT Connector"
+        },
+        "Corner": {
+          "zh": "拐角",
+          "en": "Corner"
+        },
+        "Cubby": {
+          "zh": "凹槽",
+          "en": "Cubby"
+        },
+        "ElectricalBox": {
+          "zh": "电箱",
+          "en": "Electrical Box"
+        },
+        "ForkLift": {
+          "zh": "叉车",
+          "en": "Forklift"
+        },
+        "Garage": {
+          "zh": "匪中厅",
+          "en": "Garage"
+        },
+        "Headshot": {
+          "zh": "爆头位",
+          "en": "Headshot"
+        },
+        "Heaven": {
+          "zh": "B二楼",
+          "en": "Heaven"
+        },
+        "Highway": {
+          "zh": "A小",
+          "en": "Highway"
+        },
+        "Ladder": {
+          "zh": "梯子",
+          "en": "Ladder"
+        },
+        "Lockers": {
+          "zh": "更衣室",
+          "en": "Lockers"
+        },
+        "LongA": {
+          "zh": "A大",
+          "en": "A Long"
+        },
+        "Mid": {
+          "zh": "中路",
+          "en": "Mid"
+        },
+        "MidRoof": {
+          "zh": "中路屋顶",
+          "en": "Mid Roof"
+        },
+        "Middle": {
+          "zh": "中路",
+          "en": "Mid"
+        },
+        "OutsideA": {
+          "zh": "A外",
+          "en": "Outside A"
+        },
+        "OutsideB": {
+          "zh": "B外",
+          "en": "Outside B"
+        },
+        "Quad": {
+          "zh": "A死点",
+          "en": "Quad"
+        },
+        "Rafters": {
+          "zh": "横梁",
+          "en": "Rafters"
+        },
+        "Red": {
+          "zh": "红箱",
+          "en": "Red Box"
+        },
+        "Sandbags": {
+          "zh": "沙袋",
+          "en": "Sand Bags"
+        },
+        "Squeaky": {
+          "zh": "蓝门",
+          "en": "Squeaky"
+        },
+        "SunRoom": {
+          "zh": "阳光房",
+          "en": "Sun Room"
+        },
+        "TTruck": {
+          "zh": "卡车",
+          "en": "T Truck"
+        },
+        "TYard": {
+          "zh": "匪家外场",
+          "en": "T Yard"
+        },
+        "Toxic": {
+          "zh": "毒桶",
+          "en": "Toxic"
+        },
+        "TreeRoom": {
+          "zh": "B1",
+          "en": "B1"
+        },
+        "Truck": {
+          "zh": "绿车",
+          "en": "Truck"
+        },
+        "Useless": {
+          "zh": "无用区",
+          "en": "Useless"
+        },
+        "Vents": {
+          "zh": "管道",
+          "en": "Vents"
+        }
+      },
+      "points": {
+        "cache-2026-001": {
+          "zh": "A死点",
+          "en": "Quad"
+        },
+        "cache-2026-002": {
+          "zh": "NBK",
+          "en": "NBK"
+        },
+        "cache-2026-003": {
+          "zh": "蓝门",
+          "en": "Squeaky"
+        },
+        "cache-2026-004": {
+          "zh": "A包点",
+          "en": "A Site"
+        },
+        "cache-2026-005": {
+          "zh": "A默认包箱",
+          "en": "Default Box"
+        },
+        "cache-2026-006": {
+          "zh": "双架位",
+          "en": "Shroud"
+        },
+        "cache-2026-007": {
+          "zh": "叉车",
+          "en": "Forklift"
+        },
+        "cache-2026-008": {
+          "zh": "A二楼",
+          "en": "Balcony"
+        },
+        "cache-2026-009": {
+          "zh": "A厅",
+          "en": "A Main"
+        },
+        "cache-2026-010": {
+          "zh": "A大",
+          "en": "A Long"
+        },
+        "cache-2026-011": {
+          "zh": "A配电区",
+          "en": "Elektro"
+        },
+        "cache-2026-012": {
+          "zh": "绿车",
+          "en": "Truck"
+        },
+        "cache-2026-013": {
+          "zh": "A小",
+          "en": "Highway"
+        },
+        "cache-2026-014": {
+          "zh": "凹槽",
+          "en": "Cubby"
+        },
+        "cache-2026-015": {
+          "zh": "山上",
+          "en": "Boost"
+        },
+        "cache-2026-016": {
+          "zh": "大箱",
+          "en": "White Box"
+        },
+        "cache-2026-017": {
+          "zh": "警中/VIP",
+          "en": "CT Connector"
+        },
+        "cache-2026-018": {
+          "zh": "中路",
+          "en": "Mid"
+        },
+        "cache-2026-019": {
+          "zh": "匪红箱",
+          "en": "T Red"
+        },
+        "cache-2026-020": {
+          "zh": "沙袋",
+          "en": "Sand Bags"
+        },
+        "cache-2026-021": {
+          "zh": "中路屋顶",
+          "en": "Mid Roof"
+        },
+        "cache-2026-022": {
+          "zh": "匪中厅",
+          "en": "Garage"
+        },
+        "cache-2026-023": {
+          "zh": "管道",
+          "en": "Vents"
+        },
+        "cache-2026-024": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "cache-2026-025": {
+          "zh": "警家走廊",
+          "en": "CT Halls"
+        },
+        "cache-2026-026": {
+          "zh": "卡车",
+          "en": "T Truck"
+        },
+        "cache-2026-027": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "cache-2026-028": {
+          "zh": "链接",
+          "en": "Dumpster"
+        },
+        "cache-2026-029": {
+          "zh": "后花园",
+          "en": "T Boxes"
+        },
+        "cache-2026-030": {
+          "zh": "管房",
+          "en": "Checkers"
+        },
+        "cache-2026-031": {
+          "zh": "管房后点",
+          "en": "Back Checkers"
+        },
+        "cache-2026-032": {
+          "zh": "树房",
+          "en": "Tree"
+        },
+        "cache-2026-033": {
+          "zh": "B二楼",
+          "en": "Heaven"
+        },
+        "cache-2026-034": {
+          "zh": "B包点",
+          "en": "B Site"
+        },
+        "cache-2026-035": {
+          "zh": "B坑",
+          "en": "Pit"
+        },
+        "cache-2026-036": {
+          "zh": "爆头位",
+          "en": "Headshot"
+        },
+        "cache-2026-037": {
+          "zh": "B默认包位",
+          "en": "B Default"
+        },
+        "cache-2026-038": {
+          "zh": "死点",
+          "en": "Back Site"
+        },
+        "cache-2026-039": {
+          "zh": "B主通道",
+          "en": "B Main"
+        },
+        "cache-2026-040": {
+          "zh": "B厅",
+          "en": "B Halls"
+        },
+        "cache-2026-041": {
+          "zh": "毒桶",
+          "en": "Toxic"
+        },
+        "cache-2026-042": {
+          "zh": "阳光房",
+          "en": "Sun Room"
+        },
+        "cache-legacy-001": {
+          "zh": "A死点",
+          "en": "Quad"
+        },
+        "cache-legacy-002": {
+          "zh": "蓝门",
+          "en": "Squeaky"
+        },
+        "cache-legacy-003": {
+          "zh": "A默认包位",
+          "en": "Default"
+        },
+        "cache-legacy-004": {
+          "zh": "A包点",
+          "en": "A"
+        },
+        "cache-legacy-005": {
+          "zh": "双架位",
+          "en": "Shroud"
+        },
+        "cache-legacy-006": {
+          "zh": "A厅",
+          "en": "A Main"
+        },
+        "cache-legacy-007": {
+          "zh": "A大",
+          "en": "A Long"
+        },
+        "cache-legacy-008": {
+          "zh": "新箱",
+          "en": "New Box"
+        },
+        "cache-legacy-009": {
+          "zh": "绿车",
+          "en": "Truck"
+        },
+        "cache-legacy-010": {
+          "zh": "梯子",
+          "en": "Ladder"
+        },
+        "cache-legacy-011": {
+          "zh": "叉车",
+          "en": "Forklift"
+        },
+        "cache-legacy-012": {
+          "zh": "A二楼平台",
+          "en": "Balcony"
+        },
+        "cache-legacy-013": {
+          "zh": "仓库",
+          "en": "Warehouse"
+        },
+        "cache-legacy-014": {
+          "zh": "衣柜",
+          "en": "Locker"
+        },
+        "cache-legacy-015": {
+          "zh": "A外",
+          "en": "Outside A"
+        },
+        "cache-legacy-016": {
+          "zh": "NBK位",
+          "en": "NBK"
+        },
+        "cache-legacy-017": {
+          "zh": "A小",
+          "en": "Highway"
+        },
+        "cache-legacy-018": {
+          "zh": "凹槽",
+          "en": "Cubby"
+        },
+        "cache-legacy-019": {
+          "zh": "山上",
+          "en": "Boost"
+        },
+        "cache-legacy-020": {
+          "zh": "白箱",
+          "en": "White"
+        },
+        "cache-legacy-021": {
+          "zh": "窗口",
+          "en": "Window"
+        },
+        "cache-legacy-022": {
+          "zh": "警中连接",
+          "en": "Z"
+        },
+        "cache-legacy-023": {
+          "zh": "中路",
+          "en": "Mid"
+        },
+        "cache-legacy-024": {
+          "zh": "沙袋",
+          "en": "Sand Bags"
+        },
+        "cache-legacy-025": {
+          "zh": "中路屋顶",
+          "en": "Mid Roof"
+        },
+        "cache-legacy-026": {
+          "zh": "管道",
+          "en": "Vent"
+        },
+        "cache-legacy-027": {
+          "zh": "红箱",
+          "en": "Red"
+        },
+        "cache-legacy-028": {
+          "zh": "匪中厅",
+          "en": "Garage"
+        },
+        "cache-legacy-029": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "cache-legacy-030": {
+          "zh": "警家走廊",
+          "en": "CT Halls"
+        },
+        "cache-legacy-031": {
+          "zh": "匪家卡车",
+          "en": "T Truck"
+        },
+        "cache-legacy-032": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "cache-legacy-033": {
+          "zh": "垃圾箱",
+          "en": "Dumpster"
+        },
+        "cache-legacy-034": {
+          "zh": "匪家箱堆",
+          "en": "T Boxes"
+        },
+        "cache-legacy-035": {
+          "zh": "管房",
+          "en": "Checkers"
+        },
+        "cache-legacy-036": {
+          "zh": "树房",
+          "en": "Tree"
+        },
+        "cache-legacy-037": {
+          "zh": "B二楼",
+          "en": "Heaven"
+        },
+        "cache-legacy-038": {
+          "zh": "B横梁",
+          "en": "Rafters"
+        },
+        "cache-legacy-039": {
+          "zh": "B包点",
+          "en": "B"
+        },
+        "cache-legacy-040": {
+          "zh": "发电机",
+          "en": "Generator"
+        },
+        "cache-legacy-041": {
+          "zh": "B坑",
+          "en": "Pit"
+        },
+        "cache-legacy-042": {
+          "zh": "B默认包位",
+          "en": "Default"
+        },
+        "cache-legacy-043": {
+          "zh": "B后点",
+          "en": "Back Site"
+        },
+        "cache-legacy-044": {
+          "zh": "B主通道",
+          "en": "B Main"
+        },
+        "cache-legacy-045": {
+          "zh": "B厅",
+          "en": "B Halls"
+        },
+        "cache-legacy-046": {
+          "zh": "阳光房",
+          "en": "Sun Room"
+        },
+        "cache-legacy-047": {
+          "zh": "B二楼平台",
+          "en": "Balcony"
+        },
+        "cache-legacy-048": {
+          "zh": "B二楼下",
+          "en": "Hell"
+        },
+        "cache-legacy-049": {
+          "zh": "爆头位",
+          "en": "Headshot"
+        },
+        "cache-legacy-050": {
+          "zh": "灯位",
+          "en": "Light"
+        }
+      }
+    },
+    "de_anubis": {
+      "areas": {
+        "Alley": {
+          "zh": "后巷",
+          "en": "Alley"
+        },
+        "BackofB": {
+          "zh": "B后点",
+          "en": "Back of B"
+        },
+        "Bricks": {
+          "zh": "砖墙",
+          "en": "Bricks"
+        },
+        "Bridge": {
+          "zh": "桥上",
+          "en": "Bridge"
+        },
+        "CTSideUpper": {
+          "zh": "警家上层",
+          "en": "CT Side Upper"
+        },
+        "Canal": {
+          "zh": "水下",
+          "en": "Canal"
+        },
+        "Connector": {
+          "zh": "黑屋",
+          "en": "Dark"
+        },
+        "Fountain": {
+          "zh": "喷泉/圆柱",
+          "en": "Fountain"
+        },
+        "Heaven": {
+          "zh": "天堂",
+          "en": "Heaven"
+        },
+        "LowerTunnel": {
+          "zh": "下层隧道",
+          "en": "Lower Tunnel"
+        },
+        "Main": {
+          "zh": "A通",
+          "en": "Main"
+        },
+        "MidDoors": {
+          "zh": "中门",
+          "en": "Middle Doors"
+        },
+        "Middle": {
+          "zh": "警中",
+          "en": "Middle"
+        },
+        "OutsideLong": {
+          "zh": "B通",
+          "en": "B Main"
+        },
+        "PalaceInterior": {
+          "zh": "B连接",
+          "en": "Palace"
+        },
+        "Ruins": {
+          "zh": "废墟",
+          "en": "Ruins"
+        },
+        "SnipersNest": {
+          "zh": "狙位",
+          "en": "Sniper"
+        },
+        "Street": {
+          "zh": "街道",
+          "en": "Street"
+        },
+        "TSideUpper": {
+          "zh": "匪二楼",
+          "en": "T Side Upper"
+        },
+        "TStairs": {
+          "zh": "匪梯",
+          "en": "Stairs"
+        },
+        "Tunnel": {
+          "zh": "隧道",
+          "en": "Tunnel"
+        },
+        "TunnelStairs": {
+          "zh": "隧道楼梯",
+          "en": "Tunnel Stairs"
+        },
+        "Walkway": {
+          "zh": "A小/连接",
+          "en": "A Short / Connector"
+        },
+        "Water": {
+          "zh": "水域",
+          "en": "Water"
+        }
+      },
+      "points": {
+        "anubis-001": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "anubis-002": {
+          "zh": "警家上层",
+          "en": "CT Side Upper"
+        },
+        "anubis-003": {
+          "zh": "狙位",
+          "en": "Sniper"
+        },
+        "anubis-004": {
+          "zh": "B下层隧道",
+          "en": "Lower Tunnel"
+        },
+        "anubis-005": {
+          "zh": "警家后巷",
+          "en": "Alley"
+        },
+        "anubis-006": {
+          "zh": "中路北隧道",
+          "en": "Tunnel"
+        },
+        "anubis-007": {
+          "zh": "B连接",
+          "en": "Palace"
+        },
+        "anubis-008": {
+          "zh": "B长道外",
+          "en": "Outside Long"
+        },
+        "anubis-009": {
+          "zh": "B包点",
+          "en": "B Site"
+        },
+        "anubis-010": {
+          "zh": "B平台",
+          "en": "Backsite"
+        },
+        "anubis-011": {
+          "zh": "水下连接B点",
+          "en": "Connector"
+        },
+        "anubis-012": {
+          "zh": "废墟",
+          "en": "Ruins"
+        },
+        "anubis-013": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "anubis-014": {
+          "zh": "警中",
+          "en": "Middle"
+        },
+        "anubis-015": {
+          "zh": "中门",
+          "en": "Middle Doors"
+        },
+        "anubis-016": {
+          "zh": "桥上",
+          "en": "Bridge"
+        },
+        "anubis-017": {
+          "zh": "水下",
+          "en": "Canal"
+        },
+        "anubis-018": {
+          "zh": "匪梯",
+          "en": "Stairs"
+        },
+        "anubis-019": {
+          "zh": "匪中街道",
+          "en": "Street"
+        },
+        "anubis-020": {
+          "zh": "匪二楼",
+          "en": "T Side Upper"
+        },
+        "anubis-021": {
+          "zh": "A外",
+          "en": "Boat"
+        },
+        "anubis-022": {
+          "zh": "A通",
+          "en": "Main"
+        },
+        "anubis-023": {
+          "zh": "喷泉/圆柱",
+          "en": "Fountain"
+        },
+        "anubis-024": {
+          "zh": "A包点",
+          "en": "A Site"
+        },
+        "anubis-025": {
+          "zh": "天堂",
+          "en": "Heaven"
+        },
+        "anubis-026": {
+          "zh": "中路通A走廊",
+          "en": "Walkway"
+        }
+      }
+    },
+    "de_overpass": {
+      "areas": {},
+      "points": {
+        "overpass-1746883557630": {
+          "zh": "银行",
+          "en": "Bank"
+        },
+        "overpass-1746883582370": {
+          "zh": "银行",
+          "en": "Bank"
+        },
+        "overpass-1746883599435": {
+          "zh": "阴人位",
+          "en": "Hiding Spot"
+        },
+        "overpass-1746883612750": {
+          "zh": "狙位",
+          "en": "Sniper Spot"
+        },
+        "overpass-1746883627474": {
+          "zh": "A大",
+          "en": "Long A"
+        },
+        "overpass-1746883651357": {
+          "zh": "树位",
+          "en": "Tree"
+        },
+        "overpass-1746883676452": {
+          "zh": "A大厕所",
+          "en": "Long Toilets"
+        },
+        "overpass-1746883689622": {
+          "zh": "气球",
+          "en": "Balloons"
+        },
+        "overpass-1746883735361": {
+          "zh": "中路",
+          "en": "Mid"
+        },
+        "overpass-1746883754536": {
+          "zh": "下水道",
+          "en": "Connector"
+        },
+        "overpass-1746883797292": {
+          "zh": "下水道口",
+          "en": "Sewer Entrance"
+        },
+        "overpass-1746883817351": {
+          "zh": "喷泉",
+          "en": "Fountain"
+        },
+        "overpass-1746883832193": {
+          "zh": "游乐园",
+          "en": "Playground"
+        },
+        "overpass-1746883844901": {
+          "zh": "匪口",
+          "en": "T Exit"
+        },
+        "overpass-1746883859398": {
+          "zh": "匪家",
+          "en": "T"
+        },
+        "overpass-1746883883833": {
+          "zh": "警家",
+          "en": "CT"
+        },
+        "overpass-1746883921688": {
+          "zh": "油桶",
+          "en": "Toxic"
+        },
+        "overpass-1746883934167": {
+          "zh": "忍者位",
+          "en": "Ninja"
+        },
+        "overpass-1746883946960": {
+          "zh": "长管外",
+          "en": "Sewers"
+        },
+        "overpass-1746883962954": {
+          "zh": "石柱",
+          "en": "Pillar"
+        },
+        "overpass-1746883976928": {
+          "zh": "水下",
+          "en": "Pit"
+        },
+        "overpass-1746883988448": {
+          "zh": "工地",
+          "en": "Water"
+        },
+        "overpass-1746884071962": {
+          "zh": "匪凹槽",
+          "en": "T Cubby"
+        },
+        "overpass-1746884087879": {
+          "zh": "匪垃圾桶",
+          "en": "T Dumpster"
+        },
+        "overpass-1746884102063": {
+          "zh": "四架位",
+          "en": "Four-Man Boost"
+        },
+        "overpass-1746884119361": {
+          "zh": "匪楼梯",
+          "en": "Upper Tunnels"
+        },
+        "overpass-1746884145203": {
+          "zh": "梯子",
+          "en": "Ladder"
+        },
+        "overpass-1746884165448": {
+          "zh": "门",
+          "en": "Squeaky"
+        },
+        "overpass-1746884173796": {
+          "zh": "凹槽",
+          "en": "Cubby"
+        },
+        "overpass-1746884195359": {
+          "zh": "B小",
+          "en": "B Short"
+        },
+        "overpass-1746884209448": {
+          "zh": "沙袋",
+          "en": "Sand Bags"
+        },
+        "overpass-1746884220712": {
+          "zh": "长管",
+          "en": "Monster"
+        },
+        "overpass-1746884237546": {
+          "zh": "B外/长廊",
+          "en": "Tracks"
+        },
+        "overpass-1746884272082": {
+          "zh": "忍者位",
+          "en": "Ninja"
+        },
+        "overpass-1746884351166": {
+          "zh": "厕所口",
+          "en": "Toilets Exit"
+        },
+        "overpass-1746884374406": {
+          "zh": "厕所",
+          "en": "Restroom"
+        },
+        "overpass-1746884392399": {
+          "zh": "A小",
+          "en": "Short A"
+        },
+        "overpass-1746884420474": {
+          "zh": "中段",
+          "en": "Mid Section"
+        },
+        "overpass-1746884440911": {
+          "zh": "短管",
+          "en": "Pipe"
+        },
+        "overpass-1746885027199": {
+          "zh": "桥",
+          "en": "Bridge"
+        },
+        "overpass-1746885046614": {
+          "zh": "B二楼",
+          "en": "Heaven"
+        },
+        "overpass-1746885101884": {
+          "zh": "警楼梯",
+          "en": "CT Stairs"
+        },
+        "overpass-1746885129636": {
+          "zh": "垃圾桶",
+          "en": "Dumpster"
+        },
+        "overpass-1746885167738": {
+          "zh": "运钞车",
+          "en": "Van"
+        },
+        "overpass-1746885297326": {
+          "zh": "卡车头",
+          "en": "Front of Truck"
+        },
+        "overpass-1746885322314": {
+          "zh": "卡车尾",
+          "en": "Back of Truck"
+        },
+        "overpass-1746885338425": {
+          "zh": "B1",
+          "en": "B1"
+        },
+        "overpass-1746885351219": {
+          "zh": "老六位",
+          "en": "Lurk Spot"
+        },
+        "overpass-1746887184917": {
+          "zh": "台下",
+          "en": "Under Platform"
+        },
+        "overpass-1746887239711": {
+          "zh": "ABC",
+          "en": "ABC"
+        },
+        "overpass-1746887247851": {
+          "zh": "墓地",
+          "en": "Graveyard"
+        },
+        "overpass-001": {
+          "zh": "储藏室",
+          "en": "Storage"
+        },
+        "overpass-002": {
+          "zh": "银行大厅",
+          "en": "Lobby"
+        },
+        "overpass-003": {
+          "zh": "A后点",
+          "en": "Back-A"
+        },
+        "overpass-004": {
+          "zh": "运钞车",
+          "en": "Van"
+        },
+        "overpass-005": {
+          "zh": "警家",
+          "en": "CT"
+        },
+        "overpass-006": {
+          "zh": "地下通道",
+          "en": "Underpass"
+        },
+        "overpass-007": {
+          "zh": "A包点",
+          "en": "A"
+        },
+        "overpass-008": {
+          "zh": "A主通道",
+          "en": "A-Main"
+        },
+        "overpass-009": {
+          "zh": "A大",
+          "en": "Long A"
+        },
+        "overpass-010": {
+          "zh": "咖啡厅",
+          "en": "Cafe"
+        },
+        "overpass-011": {
+          "zh": "野餐区",
+          "en": "Picnic"
+        },
+        "overpass-012": {
+          "zh": "公园连接",
+          "en": "Park Conn"
+        },
+        "overpass-013": {
+          "zh": "厕所",
+          "en": "Restroom"
+        },
+        "overpass-014": {
+          "zh": "A小",
+          "en": "Short A"
+        },
+        "overpass-015": {
+          "zh": "A大左近点",
+          "en": "Close Left (Long)"
+        },
+        "overpass-016": {
+          "zh": "A默认包位",
+          "en": "Default (A)"
+        },
+        "overpass-017": {
+          "zh": "路牌",
+          "en": "Signpost"
+        },
+        "overpass-018": {
+          "zh": "长椅",
+          "en": "Bench"
+        },
+        "overpass-019": {
+          "zh": "银行",
+          "en": "Bank"
+        },
+        "overpass-020": {
+          "zh": "A大厕所",
+          "en": "Long Toilets"
+        },
+        "overpass-021": {
+          "zh": "派对区",
+          "en": "Party"
+        },
+        "overpass-022": {
+          "zh": "喷泉",
+          "en": "Fountain"
+        },
+        "overpass-023": {
+          "zh": "游乐园",
+          "en": "Playground"
+        },
+        "overpass-024": {
+          "zh": "下水道",
+          "en": "Connector"
+        },
+        "overpass-025": {
+          "zh": "中路",
+          "en": "Mid"
+        },
+        "overpass-026": {
+          "zh": "厕所",
+          "en": "Toilets"
+        },
+        "overpass-027": {
+          "zh": "B狙位",
+          "en": "Sniper"
+        },
+        "overpass-028": {
+          "zh": "红区",
+          "en": "Red"
+        },
+        "overpass-029": {
+          "zh": "水下",
+          "en": "Pit"
+        },
+        "overpass-030": {
+          "zh": "油桶",
+          "en": "Toxic"
+        },
+        "overpass-031": {
+          "zh": "萨夫位",
+          "en": "Saff"
+        },
+        "overpass-032": {
+          "zh": "B包点",
+          "en": "B"
+        },
+        "overpass-033": {
+          "zh": "B默认包位",
+          "en": "Default"
+        },
+        "overpass-034": {
+          "zh": "石柱",
+          "en": "Pillar"
+        },
+        "overpass-035": {
+          "zh": "水渠",
+          "en": "Canal"
+        },
+        "overpass-036": {
+          "zh": "桥",
+          "en": "Bridge"
+        },
+        "overpass-037": {
+          "zh": "沙袋",
+          "en": "Sand Bags"
+        },
+        "overpass-038": {
+          "zh": "丛林",
+          "en": "Jungle"
+        },
+        "overpass-039": {
+          "zh": "门",
+          "en": "Squeaky"
+        },
+        "overpass-040": {
+          "zh": "工地",
+          "en": "Construction"
+        },
+        "overpass-041": {
+          "zh": "工地",
+          "en": "Water"
+        },
+        "overpass-042": {
+          "zh": "短管",
+          "en": "Pipe"
+        },
+        "overpass-043": {
+          "zh": "长管",
+          "en": "Monster"
+        },
+        "overpass-044": {
+          "zh": "B小",
+          "en": "B Short"
+        },
+        "overpass-045": {
+          "zh": "B二楼",
+          "en": "Heaven"
+        },
+        "overpass-046": {
+          "zh": "双架位",
+          "en": "Boost"
+        },
+        "overpass-047": {
+          "zh": "长管外",
+          "en": "Sewers"
+        },
+        "overpass-048": {
+          "zh": "短管",
+          "en": "Short Tunnels"
+        },
+        "overpass-049": {
+          "zh": "步道",
+          "en": "Walkway"
+        },
+        "overpass-050": {
+          "zh": "火车",
+          "en": "Train"
+        },
+        "overpass-051": {
+          "zh": "匪家小巷",
+          "en": "Alley"
+        },
+        "overpass-052": {
+          "zh": "下层隧道",
+          "en": "Lower Tunnels"
+        },
+        "overpass-053": {
+          "zh": "匪楼梯",
+          "en": "Upper Tunnels"
+        },
+        "overpass-054": {
+          "zh": "匪家楼梯",
+          "en": "T Stairs"
+        },
+        "overpass-055": {
+          "zh": "匪家",
+          "en": "T"
+        },
+        "overpass-056": {
+          "zh": "梯子",
+          "en": "Ladder"
+        },
+        "overpass-057": {
+          "zh": "B外/长廊",
+          "en": "Tracks"
+        }
+      }
+    },
+    "de_vertigo": {
+      "areas": {},
+      "points": {
+        "vertigo-a-site": {
+          "zh": "A包点",
+          "en": "A"
+        },
+        "vertigo-b-site": {
+          "zh": "B包点",
+          "en": "B"
+        },
+        "vertigo-1746791362319": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "vertigo-1746791381074": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "vertigo-1746791403338": {
+          "zh": "柱子",
+          "en": "Pillar"
+        },
+        "vertigo-1746791420291": {
+          "zh": "一箱",
+          "en": "Box 1"
+        },
+        "vertigo-1746791424927": {
+          "zh": "二箱",
+          "en": "Box 2"
+        },
+        "vertigo-1746791437100": {
+          "zh": "三箱",
+          "en": "Box 3"
+        },
+        "vertigo-1746791457057": {
+          "zh": "一箱后",
+          "en": "Catwalk"
+        },
+        "vertigo-1746791485760": {
+          "zh": "电箱",
+          "en": "Electrical Box"
+        },
+        "vertigo-1746791524668": {
+          "zh": "跳台",
+          "en": "B Connector"
+        },
+        "vertigo-1746791551196": {
+          "zh": "中路",
+          "en": "Mid"
+        },
+        "vertigo-1746791569832": {
+          "zh": "中路箱子",
+          "en": "Mid Boost"
+        },
+        "vertigo-1746791601924": {
+          "zh": "老跳台",
+          "en": "Old Boost Ledge"
+        },
+        "vertigo-1746791632053": {
+          "zh": "木板/双架位",
+          "en": "Planks / Boost"
+        },
+        "vertigo-1746791654784": {
+          "zh": "B楼梯",
+          "en": "B Stairs"
+        },
+        "vertigo-1746791702273": {
+          "zh": "发电机",
+          "en": "Generator"
+        },
+        "vertigo-1746791725044": {
+          "zh": "匪二楼",
+          "en": "Upper T Area"
+        },
+        "vertigo-1746791736828": {
+          "zh": "匪楼梯",
+          "en": "T Stairs"
+        },
+        "vertigo-1746791782232": {
+          "zh": "匪一楼",
+          "en": "Lower T Area"
+        },
+        "vertigo-1746791824797": {
+          "zh": "匪中",
+          "en": "T Mid"
+        },
+        "vertigo-1746791840811": {
+          "zh": "中厅",
+          "en": "Mid Hall"
+        },
+        "vertigo-1746791915632": {
+          "zh": "后路",
+          "en": "Back Door"
+        },
+        "vertigo-1746791949234": {
+          "zh": "狙位",
+          "en": "Heaven"
+        },
+        "vertigo-1746791959857": {
+          "zh": "后门",
+          "en": "A Back Door"
+        },
+        "vertigo-1746791974505": {
+          "zh": "红箱",
+          "en": "Red Box"
+        },
+        "vertigo-1746792081885": {
+          "zh": "白箱",
+          "en": "White Box"
+        },
+        "vertigo-1746792093215": {
+          "zh": "外围",
+          "en": "Outer Walkway"
+        },
+        "vertigo-1746792125013": {
+          "zh": "A连接",
+          "en": "A Connector"
+        },
+        "vertigo-1746792140159": {
+          "zh": "电梯房",
+          "en": "Elevator"
+        },
+        "vertigo-1746792183422": {
+          "zh": "A小",
+          "en": "A Short"
+        },
+        "vertigo-1746792201402": {
+          "zh": "A小",
+          "en": "A Short"
+        },
+        "vertigo-1746792231708": {
+          "zh": "黄布/铁板",
+          "en": "Scaffold"
+        },
+        "vertigo-1746792273929": {
+          "zh": "A平台",
+          "en": "Fence"
+        },
+        "vertigo-1746792292632": {
+          "zh": "大坡",
+          "en": "A Ramp"
+        },
+        "vertigo-1746792301827": {
+          "zh": "小坡",
+          "en": "Short Ramp"
+        },
+        "vertigo-1746792312471": {
+          "zh": "沙袋",
+          "en": "Sand Bags"
+        },
+        "vertigo-1746792327167": {
+          "zh": "51区",
+          "en": "Area 51"
+        },
+        "vertigo-1746792374246": {
+          "zh": "电梯间",
+          "en": "Elevator Room"
+        },
+        "vertigo-1746792451525": {
+          "zh": "大坡",
+          "en": "A Ramp"
+        },
+        "vertigo-1746792462535": {
+          "zh": "小坡",
+          "en": "Short Ramp"
+        },
+        "vertigo-1746792482490": {
+          "zh": "A坡下/叉车",
+          "en": "Big Box"
+        },
+        "vertigo-1746792508367": {
+          "zh": "桥",
+          "en": "Bridge"
+        },
+        "vertigo-1746792519261": {
+          "zh": "长廊",
+          "en": "Long Hall"
+        },
+        "vertigo-1746792633342": {
+          "zh": "连接",
+          "en": "Underpass"
+        },
+        "vertigo-1746792662856": {
+          "zh": "B连接",
+          "en": "Lower B Connector"
+        },
+        "vertigo-1746792701332": {
+          "zh": "厕所",
+          "en": "Toilets"
+        },
+        "vertigo-1746792720612": {
+          "zh": "匪楼梯",
+          "en": "T Stairs"
+        },
+        "vertigo-1746792801154": {
+          "zh": "匪一楼",
+          "en": "Lower T Area"
+        },
+        "vertigo-1746792842850": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "vertigo-1746792872048": {
+          "zh": "一箱",
+          "en": "Box 1"
+        },
+        "vertigo-1746792882874": {
+          "zh": "老跳台",
+          "en": "Old Boost Ledge"
+        },
+        "vertigo-1746792908532": {
+          "zh": "B楼梯",
+          "en": "B Stairs"
+        },
+        "vertigo-001": {
+          "zh": "B包点",
+          "en": "B"
+        },
+        "vertigo-002": {
+          "zh": "一箱后",
+          "en": "Catwalk"
+        },
+        "vertigo-003": {
+          "zh": "冷却机",
+          "en": "Cooler"
+        },
+        "vertigo-004": {
+          "zh": "跳台",
+          "en": "B Connector"
+        },
+        "vertigo-005": {
+          "zh": "B楼梯",
+          "en": "B Stairs"
+        },
+        "vertigo-006": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "vertigo-007": {
+          "zh": "爆头位",
+          "en": "Headshot"
+        },
+        "vertigo-008": {
+          "zh": "中路顶端",
+          "en": "Top Mid"
+        },
+        "vertigo-009": {
+          "zh": "中路箱子",
+          "en": "Mid Boost"
+        },
+        "vertigo-010": {
+          "zh": "中路",
+          "en": "Mid"
+        },
+        "vertigo-011": {
+          "zh": "匪中",
+          "en": "T Mid"
+        },
+        "vertigo-012": {
+          "zh": "发电机",
+          "en": "Generator"
+        },
+        "vertigo-013": {
+          "zh": "匪楼梯",
+          "en": "T Stairs"
+        },
+        "vertigo-014": {
+          "zh": "上层梯子",
+          "en": "Ladder"
+        },
+        "vertigo-015": {
+          "zh": "后路",
+          "en": "Back Door"
+        },
+        "vertigo-016": {
+          "zh": "狙位",
+          "en": "Heaven"
+        },
+        "vertigo-017": {
+          "zh": "电梯房",
+          "en": "Elevator"
+        },
+        "vertigo-018": {
+          "zh": "双架位",
+          "en": "Boost"
+        },
+        "vertigo-019": {
+          "zh": "A默认包位",
+          "en": "Default"
+        },
+        "vertigo-020": {
+          "zh": "A包点",
+          "en": "A"
+        },
+        "vertigo-021": {
+          "zh": "上层A坡侧道",
+          "en": "B Sidewalk"
+        },
+        "vertigo-022": {
+          "zh": "黄布/铁板",
+          "en": "Scaffold"
+        },
+        "vertigo-023": {
+          "zh": "大坡",
+          "en": "A Ramp"
+        },
+        "vertigo-024": {
+          "zh": "A平台",
+          "en": "Fence"
+        },
+        "vertigo-025": {
+          "zh": "沙袋",
+          "en": "Sand Bags"
+        },
+        "vertigo-026": {
+          "zh": "B点下方",
+          "en": "Under B"
+        },
+        "vertigo-027": {
+          "zh": "楼梯下",
+          "en": "Under Stairs"
+        },
+        "vertigo-028": {
+          "zh": "B楼梯",
+          "en": "B Stairs"
+        },
+        "vertigo-029": {
+          "zh": "保枪位",
+          "en": "Save Spot"
+        },
+        "vertigo-030": {
+          "zh": "桥",
+          "en": "Bridge"
+        },
+        "vertigo-031": {
+          "zh": "板材堆",
+          "en": "Sheets"
+        },
+        "vertigo-032": {
+          "zh": "连接",
+          "en": "Underpass"
+        },
+        "vertigo-033": {
+          "zh": "A坡下/叉车",
+          "en": "Big Box"
+        },
+        "vertigo-034": {
+          "zh": "50区",
+          "en": "50"
+        },
+        "vertigo-035": {
+          "zh": "暗角",
+          "en": "Dark"
+        },
+        "vertigo-036": {
+          "zh": "厕所",
+          "en": "Toilets"
+        },
+        "vertigo-037": {
+          "zh": "下层梯子",
+          "en": "Ladder"
+        },
+        "vertigo-038": {
+          "zh": "匪楼梯",
+          "en": "T Stairs"
+        },
+        "vertigo-039": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "vertigo-040": {
+          "zh": "下层A坡侧道",
+          "en": "B Sidewalk"
+        },
+        "vertigo-041": {
+          "zh": "脚手架",
+          "en": "Scaffolding"
+        },
+        "vertigo-042": {
+          "zh": "大坡",
+          "en": "A Ramp"
+        },
+        "vertigo-043": {
+          "zh": "沙袋",
+          "en": "Sand Bags"
+        }
+      }
+    },
+    "de_cbble": {
+      "areas": {},
+      "points": {
+        "cbble-tower": {
+          "zh": "塔楼",
+          "en": "Tower"
+        },
+        "cbble-t-spawn": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "cbble-outside": {
+          "zh": "后院",
+          "en": "Backyard"
+        },
+        "cbble-dungeon": {
+          "zh": "地牢",
+          "en": "Dungeon"
+        },
+        "cbble-tickets": {
+          "zh": "售票亭",
+          "en": "Ticket Booth"
+        },
+        "cbble-t-ramp": {
+          "zh": "T斜坡",
+          "en": "T Ramp"
+        },
+        "cbble-cat-walk": {
+          "zh": "A小",
+          "en": "A Short"
+        },
+        "cbble-upper-halls": {
+          "zh": "B厅上层",
+          "en": "Upper B Halls"
+        },
+        "cbble-dragon-lore": {
+          "zh": "龙狙位",
+          "en": "Dragon Lore"
+        },
+        "cbble-fireplace": {
+          "zh": "壁炉",
+          "en": "Fireplace"
+        },
+        "cbble-lower-halls": {
+          "zh": "B厅下层",
+          "en": "Lower B Halls"
+        },
+        "cbble-sewer": {
+          "zh": "下水道",
+          "en": "Sewers"
+        },
+        "cbble-stairs": {
+          "zh": "楼梯",
+          "en": "Stairs"
+        },
+        "cbble-a-long": {
+          "zh": "A大",
+          "en": "A Long"
+        },
+        "cbble-b-long": {
+          "zh": "B长",
+          "en": "B Long"
+        },
+        "cbble-sky": {
+          "zh": "跳板",
+          "en": "Drop"
+        },
+        "cbble-platform": {
+          "zh": "B台",
+          "en": "B Plat"
+        },
+        "cbble-cubby": {
+          "zh": "墙角",
+          "en": "Corner"
+        },
+        "cbble-drop": {
+          "zh": "跳板房",
+          "en": "Drop Room"
+        },
+        "cbble-electric": {
+          "zh": "电箱",
+          "en": "Electric Box"
+        },
+        "cbble-window": {
+          "zh": "窗口",
+          "en": "Window"
+        },
+        "cbble-a-ramp": {
+          "zh": "A斜坡",
+          "en": "A Ramp"
+        },
+        "cbble-b-site": {
+          "zh": "B包点",
+          "en": "B Site"
+        },
+        "cbble-stables": {
+          "zh": "木板",
+          "en": "Planks"
+        },
+        "cbble-rock": {
+          "zh": "石头",
+          "en": "Rock"
+        },
+        "cbble-doors": {
+          "zh": "A门",
+          "en": "A Doors"
+        },
+        "cbble-truck": {
+          "zh": "卡车",
+          "en": "Truck"
+        },
+        "cbble-connector": {
+          "zh": "连接",
+          "en": "Connector"
+        },
+        "cbble-ventroom": {
+          "zh": "通风房",
+          "en": "Vent Room"
+        },
+        "cbble-chicken": {
+          "zh": "鸡房",
+          "en": "Chicken Coop"
+        },
+        "cbble-ct-spawn": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        },
+        "cbble-balcony": {
+          "zh": "阳台",
+          "en": "Balcony"
+        },
+        "cbble-a-site": {
+          "zh": "A包点",
+          "en": "A Site"
+        }
+      }
+    },
+    "de_tuscan": {
+      "areas": {},
+      "points": {
+        "tuscan-001": {
+          "zh": "匪家",
+          "en": "T Spawn"
+        },
+        "tuscan-002": {
+          "zh": "斜坡",
+          "en": "Ramp"
+        },
+        "tuscan-003": {
+          "zh": "匪侧A仓入口",
+          "en": "T Side S.A.1"
+        },
+        "tuscan-004": {
+          "zh": "天降位",
+          "en": "Skyfall"
+        },
+        "tuscan-005": {
+          "zh": "匪侧B仓入口",
+          "en": "T Side S.A.2"
+        },
+        "tuscan-006": {
+          "zh": "B仓",
+          "en": "S.A.2"
+        },
+        "tuscan-007": {
+          "zh": "香蕉道",
+          "en": "Banana"
+        },
+        "tuscan-008": {
+          "zh": "树位",
+          "en": "Tree"
+        },
+        "tuscan-009": {
+          "zh": "绿色墙角",
+          "en": "Green Corner"
+        },
+        "tuscan-010": {
+          "zh": "B小",
+          "en": "Short B"
+        },
+        "tuscan-011": {
+          "zh": "平台箱",
+          "en": "Deck Box"
+        },
+        "tuscan-012": {
+          "zh": "B包点",
+          "en": "Site"
+        },
+        "tuscan-013": {
+          "zh": "平台阳台",
+          "en": "(Deck) Balcony"
+        },
+        "tuscan-014": {
+          "zh": "绿区",
+          "en": "Green"
+        },
+        "tuscan-015": {
+          "zh": "屋顶",
+          "en": "Roof"
+        },
+        "tuscan-016": {
+          "zh": "草地",
+          "en": "Grass"
+        },
+        "tuscan-017": {
+          "zh": "B上层",
+          "en": "Upper"
+        },
+        "tuscan-018": {
+          "zh": "B下层",
+          "en": "Lower"
+        },
+        "tuscan-019": {
+          "zh": "桥",
+          "en": "Bridge"
+        },
+        "tuscan-020": {
+          "zh": "中路箱",
+          "en": "Mid Box"
+        },
+        "tuscan-021": {
+          "zh": "中路",
+          "en": "Mid"
+        },
+        "tuscan-022": {
+          "zh": "连接",
+          "en": "Connector"
+        },
+        "tuscan-023": {
+          "zh": "公寓",
+          "en": "Apartments"
+        },
+        "tuscan-024": {
+          "zh": "窗口",
+          "en": "Window"
+        },
+        "tuscan-025": {
+          "zh": "中路楼梯",
+          "en": "Mid Stairs"
+        },
+        "tuscan-026": {
+          "zh": "中路拐角",
+          "en": "Mid Corner"
+        },
+        "tuscan-027": {
+          "zh": "下水道",
+          "en": "Sewer"
+        },
+        "tuscan-028": {
+          "zh": "A仓",
+          "en": "S.A.1"
+        },
+        "tuscan-029": {
+          "zh": "猫道",
+          "en": "Kitty"
+        },
+        "tuscan-030": {
+          "zh": "地下通道",
+          "en": "Underpass"
+        },
+        "tuscan-031": {
+          "zh": "双架箱",
+          "en": "Boost Box"
+        },
+        "tuscan-032": {
+          "zh": "A包点",
+          "en": "Site"
+        },
+        "tuscan-033": {
+          "zh": "夹缝",
+          "en": "Sandwich"
+        },
+        "tuscan-034": {
+          "zh": "灌木丛",
+          "en": "Bush"
+        },
+        "tuscan-035": {
+          "zh": "通风管",
+          "en": "Vent"
+        },
+        "tuscan-036": {
+          "zh": "大厅",
+          "en": "Lobby"
+        },
+        "tuscan-037": {
+          "zh": "忍者位",
+          "en": "Ninja"
+        },
+        "tuscan-038": {
+          "zh": "门口",
+          "en": "Door"
+        },
+        "tuscan-039": {
+          "zh": "门口楼梯",
+          "en": "Door Stairs"
+        },
+        "tuscan-040": {
+          "zh": "警家后长巷",
+          "en": "CT/Back Alley (Long)"
+        },
+        "tuscan-041": {
+          "zh": "警家",
+          "en": "CT Spawn"
+        }
+      }
+    }
+  }
+}

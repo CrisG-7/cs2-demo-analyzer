@@ -65,6 +65,8 @@ class Radar:
         return LOW if site == "B" and self.split is not None else UP
 
     def public(self, name):
+        from analysis.route_lines import add_lines
+
         floors = [{"id": UP, "image": f"/radar/{name}.png"}]
         if self.split is not None:
             floors.append({"id": LOW, "image": f"/radar/{name}_lower.png"})
@@ -74,6 +76,12 @@ class Radar:
             if gate.upper_line:
                 segments.insert(0, {"floor": UP, "line": gate.upper_line})
             routes.append({"id": gate.name, "site": gate.site, "segments": segments})
+        branches = add_lines(name, routes)
+        for route in routes:
+            route["id"] = "via:" + route["id"]
+        for branch in branches:
+            branch["group"] = "via:" + branch["group"]
+            branch["steps"] = ["via:" + key for key in branch["steps"]]
         return {
             "floors": floors,
             "zones": (["BombsiteA", "Ramp", "Outside", "BombsiteB"] if self.split is not None
@@ -82,7 +90,7 @@ class Radar:
             "sites": [{"site": s, "floor": self.floor(s), "point": pt} for s, pt in zip("AB", self.sites)],
             "pushes": [{"id": key, "floor": UP, "polygon": [(l, t), (r, t), (r, b), (l, b)]}
                        for key, (l, t, r, b) in self.pushes.items()],
-            "routes": routes,
+            "routes": routes, "branches": branches,
         }
 
 
@@ -157,7 +165,7 @@ MAPS = {
          Gate("Mini", "A", "Mini", (555, 608, 632, 686), [(592, 660), (592, 612), (592, 564)]),
          Gate("Rafters", "A", "Rafters Heaven", (536, 438, 687, 543), [(668, 468), (620, 468), (611, 517)]),
          Gate("Ramp", "B", "Ramp", (505, 295, 655, 445), [(613, 370), (613, 446), (583, 468), (583, 508)], [(548, 406), (603, 406), (613, 370)]),
-         Gate("Decon", "B", "Decon Vents", (478, 551, 590, 655), [(518, 620), (518, 598), (567, 598)]),
-         Gate("Observation", "B", "Observation Tunnels", (615, 445, 709, 641), [(660, 604), (660, 553), (606, 553)])],
+         Gate("Decon", "B", "Decon", (478, 551, 590, 655), [(518, 620), (518, 598), (567, 598)]),
+         Gate("Observation", "B", "Observation", (615, 445, 709, 641), [(660, 604), (660, 553), (606, 553)])],
         split=-495),
 }

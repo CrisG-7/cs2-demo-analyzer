@@ -77,8 +77,15 @@
   gap: calc(1.5 * var(--spacing));
 }
 .map-entry-grid:lang(en) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr)); }
-.map-entry-grid .map-chip { justify-content: space-between; font-size: var(--text-label); }
+/* 局号和时间按实际字宽保留；路线和状态独占中列，允许换行撑高。 */
+.map-entry-grid .map-chip {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  font-size: var(--text-label);
+}
+.map-entry-grid .map-chip > :first-child,
 .map-entry-grid .map-chip > :last-child { white-space: nowrap; }
+.map-entry-grid .map-chip[data-long=true] { grid-column: 1 / -1; }
 .map-line {
   display: flex;
   align-items: center;
@@ -140,6 +147,11 @@ button.map-pin { pointer-events: auto; cursor: pointer; }
   font: 600 var(--text-aux)/1.2 var(--font-sans);
   min-height: calc(8 * var(--spacing));
   border: 1px solid var(--side);
+}
+.map-pin[data-pin=route] {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  align-items: center;
 }
 .map-pin.muted { color: var(--text-2); border-color: var(--border-strong); }
 span.map-pin.muted { opacity: .65; }

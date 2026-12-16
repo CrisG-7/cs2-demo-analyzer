@@ -7,10 +7,12 @@ from pathlib import Path
 import polars as pl
 
 from analysis.death_events import group_deaths, precedes, read_deaths, round_events
+from analysis.legacy_routes import restore_entry
 from analysis.observations import Observation
 from analysis.places import labels
 from analysis.radar import MAPS
 from analysis.report import player_names, read_meta
+from analysis.route_paths import route_labels
 from analysis.rules import SNIPER_WEAPONS
 from analysis.utility import UTILITY
 from analysis.weapons import weapon_key
@@ -75,6 +77,24 @@ def frequent_places(sid, habit, evidence):
         side: [{"place": key, "rounds": places[key]} for key in leaders(places)[0]]
         for side, places in index.items()
     }
+
+
+def qualify_visits(card, evidence, names):
+    """只给并列重名的地点附加可靠上下文，不用译名合并点位或回合。"""
+    for visits in card["visits"].values():
+        for item in visits:
+            key = item["place"]
+            if key not in names or not any(
+                other["place"] != key and names.get(other["place"], {}).get(lang) == names[key][lang]
+                for other in visits for lang in ("zh", "en")
+            ):
+                continue
+            observed = set()
+            for rn in item["rounds"]:
+                observed.update(evidence[rn]["players"][card["id"]]["visits"][key])
+            for field, values in (("floor", {f for f, _ in observed}), ("area", {a for _, a in observed})):
+                if len(values) == 1 and (value := values.pop()) in names:
+                    item[field] = value
 
 
 def opening_pair(enemies, uncertain, missing):
@@ -211,10 +231,10 @@ def detail_revision(directory: Path | None) -> dict | None:
     return revision
 
 
-def restore_advanced(match_dir, focus):
+def restore_advanced(match_dir, focus, sources=None):
     if match_dir:
         try:
-            return build_advanced(match_dir, focus)
+            return build_advanced(match_dir, focus, sources)
         except DETAIL_ERRORS:
             pass
     return [], {
@@ -223,7 +243,7 @@ def restore_advanced(match_dir, focus):
     }
 
 
-def build_advanced(match_dir, focus):
+def build_advanced(match_dir, focus, sources=None):
     directory = Path(match_dir)
     meta = read_meta(directory)
     name = meta["map"]
@@ -270,6 +290,8 @@ def build_advanced(match_dir, focus):
             throws[rn].iter_rows(named=True) if rn in throws else (),
         )
         evidence[rn] = observation.evidence()
+        if sources and sources.rows:
+            evidence[rn]["entry"] = restore_entry(observation, evidence[rn]["entry"], sources, sides)
         evidence[rn]["opening"] = record_events(
             events, evidence[rn]["players"], team_of, totals, observation.possible_victims, missing,
         )
@@ -278,7 +300,9 @@ def build_advanced(match_dir, focus):
     habits = {p["steam_id"]: habit_for(p["steam_id"], evidence, ct, zones)
               for p in meta["players"] if p["team"] == focus}
     cards = player_cards(habits, names, legacy, totals, evidence)
+    places = route_labels(name, labels(name), public)
     for card in cards:
+        qualify_visits(card, evidence, places)
         for field, affected in missing.items():
             if card["id"] in affected:
                 card[field] = None
@@ -288,7 +312,7 @@ def build_advanced(match_dir, focus):
         for player in row["players"].values():
             player.pop("visits", None)
     return cards, {
-        "legacy": legacy, "habits": habits, "names": names, "labels": labels(name),
+        "legacy": legacy, "habits": habits, "names": names, "labels": places,
         "radar": public, "evidence": evidence,
     }
 

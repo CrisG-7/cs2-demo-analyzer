@@ -9,7 +9,7 @@ import { useReport } from '../ReportPage'
 import { MapPanel, revealPanel, useMap } from './MapPanel'
 import { type MapRound, attackGroups, comparePositions, formations } from './model'
 import { type Pin, Pins } from './Pins'
-import { Coverage, EntryTime, PanelHeading, Ratio, useLabel, useRouteName } from './shared'
+import { Coverage, EntryTime, PanelHeading, Ratio, useLabel, useLocationName, useRouteName } from './shared'
 
 const statusLabel = {
   ended: 'map.ended', missing: 'map.unplaced', incomplete: 'map.unplaced',
@@ -20,11 +20,17 @@ function Evidence({ row: { entry, push } }: { row: MapRound }) {
   const { t } = useTranslation()
   const label = useLabel()
   const routeName = useRouteName()
-  const events = push.events.map((e) => label(e.zone) + ' ' + t(`map.${e.kind}`) + ' · ' + exactClock(e.seconds))
-  if (push.reason === 'missing') events.push(t('map.missing'))
   return (
     <div className="map-section flex flex-wrap gap-x-4 gap-y-2 text-aux text-text-2">
-      <span><b className="text-side-ct">CT</b>　{events.join(' / ') || t('map.noPush')}</span>
+      <span>
+        <b className="text-side-ct">CT</b>　
+        {push.events.map((e, index) => (
+          <span key={index}>
+            {index > 0 && ' / '}{label(e.zone)} {t(`map.${e.kind}`)} · <span className="whitespace-nowrap">{exactClock(e.seconds)}</span>
+          </span>
+        ))}
+        {push.reason === 'missing' ? (push.events.length ? ' / ' : '') + t('map.missing') : !push.events.length && t('map.noPush')}
+      </span>
       <span><b className="text-side-t">T</b>　{routeName(entry)}
         {entry.seconds !== null && <> · <EntryTime entry={entry} /> · {t(`map.${entry.pace}`)}</>}
       </span>
@@ -41,7 +47,7 @@ type SetupProps = {
 
 function SetupMap({ map, row, frame, children }: SetupProps) {
   const { t } = useTranslation()
-  const label = useLabel()
+  const locationName = useLocationName(frame)
   const { report, openPlayer } = useReport()
   const { names } = report.advanced
   const status = frame?.status ?? 'missing'
@@ -49,9 +55,9 @@ function SetupMap({ map, row, frame, children }: SetupProps) {
   const unplaced: ReactNode[] = []
 
   function add(player: Location, death?: number) {
-    const { id, point, floor, xyz, area, zone } = player
+    const { id, point, floor, xyz } = player
     const name = names[id] ?? t('map.missing')
-    const place = player.place ? label(player.place) : area || (zone && label(zone))
+    const place = locationName(player)
     const time = death === undefined ? '' : exactClock(death)
     const state = time ? t('map.eliminated') : t('map.alive')
     const validFloor = map.radar?.floors.some((f) => f.id === floor)
@@ -62,15 +68,15 @@ function SetupMap({ map, row, frame, children }: SetupProps) {
           {state}
           <button type="button" className="map-link map-ink font-display text-lead font-semibold underline"
             onClick={() => openPlayer(id)}>{name}</button>
-          {time && <span className="font-mono text-label">{time}</span>}
-          {[place, floor && label(floor), !xyz && t('map.noPoint')].filter(Boolean).join(' · ')}
+          {time && <span className="font-mono text-label whitespace-nowrap">{time}</span>}
+          {place}
         </span>,
       )
     } else {
       pins.push({
         key: id, point, kind: time ? 'dead' : 'alive',
         title: [t('map.goPlayer', { name }), place, state, time].filter(Boolean).join(' · '),
-        text: <><span className="line-clamp-2">{name}</span>{time && <span className="font-mono text-label-sm">{time}</span>}</>,
+        text: <><span className="line-clamp-2">{name}</span>{time && <span className="font-mono text-label-sm whitespace-nowrap">{time}</span>}</>,
         action: () => openPlayer(id),
       })
     }
@@ -86,11 +92,11 @@ function SetupMap({ map, row, frame, children }: SetupProps) {
           {status !== 'ok' && (
             <p className="map-note map-section">
               {t(statusLabel[status])}
-              {status === 'ended' && ' · ' + exactClock(row.end)}
+              {status === 'ended' && <> · <span className="whitespace-nowrap">{exactClock(row.end)}</span></>}
             </p>
           )}
           {frame && frame.sampled !== null && frame.sampled !== frame.target && (
-            <p className="map-note map-section">{t('map.sampled')} · {exactClock(frame.sampled)}</p>
+            <p className="map-note map-section">{t('map.sampled')} · <span className="whitespace-nowrap">{exactClock(frame.sampled)}</span></p>
           )}
           {!!unplaced.length && <div className="map-section flex flex-col text-aux text-text-2">{unplaced}</div>}
           <Evidence row={row} />
@@ -156,9 +162,9 @@ function AttackList({ rows, groups, current, choose }: Selection & { groups: Ret
           <div className="map-entry-grid">
             {members.map((r) => (
               <button type="button" key={r.round} aria-pressed={r.round === current}
-                onClick={() => choose(r)} className="map-chip">
+                onClick={() => choose(r)} className="map-chip" data-long={r.entry.seconds !== null && r.entry.path?.steps.length !== 1}>
                 <span>{roundTag(r.round)}</span>
-                <span className="min-w-0 font-sans">{r.entry.seconds !== null && routeName(r.entry, true)}</span>
+                <span className="min-w-0 font-sans">{r.entry.seconds !== null && routeName(r.entry)}</span>
                 <EntryTime entry={r.entry} stacked />
               </button>
             ))}
@@ -199,8 +205,8 @@ export function Setups({ rows }: { rows: MapRound[] }) {
     <>
       <SetupMap map={map} row={row} frame={frame}>
         <div className="flex flex-wrap items-center gap-2">
-          <strong className="map-ink font-display text-section" aria-live="polite">{roundTag(round)}</strong>
-          {defense ? <span className="font-mono text-lead">{exactClock(20)}</span> : (
+          <strong className="map-ink font-display text-section whitespace-nowrap" aria-live="polite">{roundTag(round)}</strong>
+          {defense ? <span className="font-mono text-lead whitespace-nowrap">{exactClock(20)}</span> : (
             <div className="map-segment" role="group" aria-label={t('map.moment')}>
               <Button variant="segment" aria-pressed={!atEntry} onClick={() => changeTime(false)}>{t('map.sec20')}</Button>
               <Button variant="segment" aria-pressed={atEntry} disabled={entry.seconds === null}
