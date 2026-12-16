@@ -319,3 +319,84 @@ def test_exact_contradictory_gate_frame_without_trigger_does_not_erase_carrier(o
     again = load("A")
     assert again["seconds"] == 10 and again["reason"] == "carrier" and again["path"] is None
     assert load("B") == again
+
+
+def _move_plant(path, site, estimated, delta=0):
+    # T[0] 是原携包人。与旧进点相差一 tick 的对照要用原始时刻比较。
+    rounds = path.with_name("rounds.parquet")
+    pl.read_parquet(rounds).with_columns(
+        plant_tick=pl.col("freeze_end_tick") + 10 * 64 + delta,
+        planter_steam_id=pl.lit(T[0]), bomb_site=pl.lit(site, dtype=pl.String),
+        plant_estimated=pl.lit(estimated),
+    ).write_parquet(rounds)
+
+
+def _check_economy(client, path, site, estimated, seconds=10):
+    detail = client.get(f"/api/matches/{path.parent.name}/rounds/1").json()
+    assert detail["planted"] and detail["plant_seconds"] == seconds
+    assert detail["bomb_site"] == site and detail["plant_estimated"] is estimated
+
+
+@pytest.mark.parametrize("version", [9, 10])
+@pytest.mark.parametrize("site", [None, "B"])
+@pytest.mark.parametrize("reason", ["carrier", "group"])
+def test_observed_entry_tied_with_estimated_plant(old_match, client, version, site, reason):
+    seed, load, switch, path, saved = old_match
+    switch()
+    people = [T[0]] if reason == "carrier" else T[:3]
+    for team in "AB":
+        seed(team=team, version=version, retained=version == 10, change={"reason": reason, "people": people})
+    _move_plant(path, site, estimated=True)
+
+    def check(order, sampled):
+        entry = load(order[0])
+        assert load(order[1]) == load(order[0]) == entry
+        assert entry["seconds"] == 10 and not entry["estimated"] and entry["pace"] == "fast"
+        assert entry["snapshot"]["sampled"] == sampled
+        assert entry["snapshot"]["status"] == ("missing" if sampled is None else "ok")
+        if reason == "carrier":
+            assert entry["reason"] == "carrier" and entry["site"] == "B"
+            assert entry["route"] == "Catwalk" and entry["path"] == {"group": "via:Catwalk", "steps": ["via:Catwalk"]}
+        else:
+            # 人数仅印证原始时刻，触发人、包点及入口仍按下包事件本身核对。
+            assert entry["reason"] == "plant" and entry["site"] == site
+            assert entry["route"] is None and entry["path"] is None
+        assert entry["people"] == [T[0]]
+        _check_economy(client, path, site, True)
+
+    check("AB", None)
+    path.with_name("grenades.parquet").touch()
+    check("BA", None)
+    frame = pl.read_parquet(saved).filter(pl.col("seconds") == 10)
+    if reason == "group":
+        # 同刻三名 T 在 B 点，不给任何人额外添加独立的携包触发。
+        carrier = frame.filter(pl.col("steam_id") == T[0])
+        frame = pl.concat([frame.filter(~pl.col("steam_id").is_in(people)), *[
+            carrier.with_columns(steam_id=pl.lit(sid), has_bomb=pl.lit(None, dtype=pl.Boolean)) for sid in people
+        ]])
+    frame.write_parquet(path)
+    check("BA", 10)
+
+
+@pytest.mark.parametrize("version,site,estimated,delta,winner,economic_time", [
+    (9, None, False, 0, "carrier", 10),       # 同刻实测下包，包点空
+    (9, "A", False, 0, "plant", 10),         # 明确异点
+    (9, None, True, -1, "plant", 9.98),      # 下包早一 tick
+    (9, None, True, 1, "carrier", 10.02),    # 下包晚一 tick
+    (10, None, True, 0, "plant", 10),        # 无可追溯的 v9 记录
+])
+def test_plant_site_and_time_controls(old_match, client, version, site, estimated, delta, winner, economic_time):
+    seed, load, switch, path, _ = old_match
+    seed(version=version)
+    _move_plant(path, site, estimated, delta)
+    switch()
+    entry = load("B")
+    assert load("A") == load("B") == entry
+    assert entry["reason"] == winner
+    if winner == "carrier":
+        assert entry["site"] == "B" and entry["seconds"] == 10 and not entry["estimated"]
+        assert entry["route"] == "Catwalk"
+    else:
+        assert entry["site"] == site and entry["seconds"] == 10 + delta / 64 and entry["estimated"] is estimated
+        assert entry["route"] is None and entry["path"] is None
+    _check_economy(client, path, site, estimated, economic_time)

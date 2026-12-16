@@ -2,7 +2,8 @@
 
 import json
 from collections import defaultdict
-from math import isfinite
+from itertools import pairwise
+from math import dist, isfinite
 
 from analysis import rules
 from analysis.plant import plant_info
@@ -30,7 +31,7 @@ class LegacyRoutes:
             return
         if report.get("id", record.public_id) != record.public_id or report.get("map", record.map_name) != record.map_name:
             return
-        if report.get("version") in (10, REPORT_VERSION):
+        if report.get("version") in (10, 11, REPORT_VERSION):
             # 已迁移侧只提供已核对的原子事实，空值表示该局曾有冲突。
             retained = report.get("_v9")
             if isinstance(retained, dict):
@@ -167,22 +168,87 @@ def _trigger_possible(obs, reason, site, tick, people):
     return True
 
 
+def _near_gate(point, rect, reach):
+    left, top, right, bottom = rect
+    u, v = point
+    closest = (min(max(u, left), right), min(max(v, top), bottom))
+    return dist(point, closest) <= reach
+
+
+def _reentry_gate(obs, sid, gate, departure, tick):
+    """用离点后的实帧核实旧末段。只判断能否归属，不构造缺失采样和上游路径。"""
+    radar = obs.radar
+    # 从触发帧倒查最后一次点内停留及紧接它的入口段。队友、旧行程不能参与。
+    stay, approach = [], []
+    for t in reversed(obs.ticks):
+        if t > tick:
+            continue
+        if t < departure:
+            break
+        p = obs.frames[t].get(sid)
+        if not p:
+            continue
+        area = (p["area"] or "").strip()
+        uv = radar.project(p["x"], p["y"], p["z"])
+        if not p["is_alive"] or not uv or uv[2] != radar.floor(gate.site):
+            break
+        if not approach and area == "Bombsite" + gate.site:
+            stay.append((t, uv[:2]))
+        elif radar.entrance(gate.site, area, *uv) == gate.name:
+            if approach and approach[-1][0] - t != obs.period:
+                break
+            approach.append((t, uv[:2]))
+        else:
+            break
+    if not stay or stay[0][0] != tick or len(approach) < 2:
+        return False
+    # 通道内的最后一步及进入点内的位移应同向，且确实向目标靠近。
+    before, last, first = approach[1][1], approach[0][1], stay[-1][1]
+    center = radar.sites[0 if gate.site == "A" else 1]
+    direction = sum((b - a) * (c - b) for a, b, c in zip(before, last, first))
+    if direction <= 0 or dist(first, center) >= dist(last, center):
+        return False
+    # 只对一个采样缺口查证。以本人该段连续实帧的最大单步位移核对缺口两端及其他入口。
+    span = 0
+    gap = None
+    for (t, point), (prev, prior) in pairwise(stay + approach):
+        if t - prev == obs.period:
+            span = max(span, dist(point, prior))
+        elif t - prev == 2 * obs.period and gap is None:
+            gap = prior, point
+        else:
+            return False
+    if not gap or dist(*gap) > 2 * span:
+        return False
+    return not any(_near_gate(p, other.rect, span) for other in radar.gates
+                   if other.site == gate.site and other.name != gate.name for p in gap)
+
+
 def _consistent_gate(obs, sid, site, gate, tick, seconds):
     """当前轨迹缺口不证明离点。明确的入口冲突或已离点重入则不能借旧入口。"""
     hit = obs.start + round(seconds * obs.rate) if seconds is not None else None
-    # 原入口时刻存在时，核对之后是否有离点证据。入口并不一定紧贴包点边界。
-    if hit is not None:
-        entered = False
-        for t in obs.ticks:
-            if not hit < t < tick:
-                continue
-            p = obs.frames[t].get(sid)
-            if not p or not p["area"]:
-                continue
-            if p["area"] == "Bombsite" + site:
-                entered = True
-            elif entered or p["area"] in rules.BOMBSITE_PLACES:
+    # 有入口时刻只查它之后的轨迹。无时刻时，若已进点又离开，须另证本次入口。
+    entered = False
+    departure = None
+    for t in obs.ticks:
+        if t >= tick:
+            break
+        if hit is not None and t <= hit:
+            continue
+        p = obs.frames[t].get(sid)
+        if not p or not p["is_alive"]:
+            continue
+        area = (p["area"] or "").strip()
+        if area == "Bombsite" + site:
+            entered = True
+        elif area:
+            if hit is not None and (entered or area in rules.BOMBSITE_PLACES):
                 return False
+            if entered:
+                departure = t
+                entered = False
+    if departure is not None:
+        return _reentry_gate(obs, sid, gate, departure, tick)
     # 既有入口样本也可能不含时刻。核对这次连续停留前一帧，不跨缺口猜测入口。
     t = tick
     for prev in reversed(obs.ticks):
@@ -250,6 +316,12 @@ def _combine(facts):
         elif other["route"] and not entry.get("conflict"):
             entry["route"] = other["route"]
             if other.get("approaches"):
+                # 两侧只缺一方的入口时刻时，换队顺序不能抹掉同人同入口的已知时刻。
+                prior = {a["id"]: a for a in entry.get("approaches", [])}
+                for sample in other["approaches"]:
+                    known = prior.get(sample["id"])
+                    if sample["seconds"] is None and known and known["route"] == sample["route"]:
+                        sample["seconds"] = known["seconds"]
                 entry["approaches"] = other["approaches"]
     return entry
 
@@ -271,7 +343,10 @@ def restore_entry(obs, current, sources, sides):
         return current
     same_tick = current["seconds"] == seconds
     if same_tick:
-        if current["site"] != entry["site"]:
+        # 缺下包点不否定同刻实测。仍按携包、下包、人数的优先级分别核对时间与入口。
+        observed_at_plant = (current["reason"] == "plant" and current["site"] is None
+                             and entry["reason"] in ("carrier", "group"))
+        if current["site"] != entry["site"] and not observed_at_plant:
             return current
         if _PRIORITY.index(current["reason"]) < _PRIORITY.index(entry["reason"]):
             # 人数能印证同刻下包时间，不能把多人入口转给下包人。
