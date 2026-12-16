@@ -48,7 +48,11 @@ export type Push = {
   separated?: boolean
   upper?: string[]
 }
+// 主通道与有序节点都使用 labels 中的稳定标识。目标包点另由 entry.site 给出。
+export type RoutePath = { group: string; steps: string[] }
+export type Segment = { floor: string; line: Point[] }
 export type Entry = {
+  path?: RoutePath | null
   approaches?: { id: string; route: string; area: string | null; seconds: number; xyz: [number, number, number] | null }[]
   reason: 'carrier' | 'plant' | 'group' | 'no_entry' | 'missing'
   estimated?: boolean
@@ -78,7 +82,8 @@ export type Radar = {
   floors: { id: string; image: string }[]
   zones: string[] // setup order
   pushes: { id: string; floor: string; polygon: Point[] }[]
-  routes: { id: string; site: Team; segments: { floor: string; line: Point[] }[] }[]
+  routes: { id: string; site: Team; segments: Segment[] }[]
+  branches?: (RoutePath & { segments: Segment[] })[]
   sites: { site: Team; floor: string; point: Point }[]
 }
 

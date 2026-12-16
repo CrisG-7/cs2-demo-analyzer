@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import report from '../public/example/B.json' with { type: 'json' }
 import {
-  attackGroups, comparePositions, formations, percent, pushGroups, restoreFilters, routeGroups, sample,
+  attackGroups, comparePositions, formations, locationKey, percent, pushGroups, restoreFilters, routeGroups, sample,
 } from '../src/pages/report/positions/model.ts'
 
 const { radar, evidence } = report.advanced
@@ -112,9 +112,9 @@ test('前压分区与整局口径分别去重，混合局可通过两区和两�
 
 test('进攻按首次触发的入口及目标分组，缺资料、包点未知、未识别路线单列', () => {
   const groups = routeGroups(t)
-  assert.deepEqual(groupRounds(groups, 'toA/TRamp'), [1, 10, 11])
-  assert.deepEqual(groupRounds(groups, 'toA/Connector'), [3])
-  assert.deepEqual(groupRounds(groups, 'toB/Apartments'), [9])
+  assert.deepEqual(groupRounds(groups, 'toA/via:TRamp'), [1, 10, 11])
+  assert.deepEqual(groupRounds(groups, 'toA/via:Connector'), [3])
+  assert.deepEqual(groupRounds(groups, 'toB/via:Apartments'), [9])
   assert.deepEqual(attackGroups(t).map((g) => g.rows.length), [4, 1, 7])
   assert.deepEqual(['fast', 'normal', 'slow', 'no_entry'].map((key) => t.filter((r) => r.entry.pace === key).length), [2, 3, 0, 7])
   const rows = structuredClone(t)
@@ -122,10 +122,22 @@ test('进攻按首次触发的入口及目标分组，缺资料、包点未知�
   rows[1].entry.reason = 'missing'
   rows[2].entry.site = null
   rows[8].entry.route = null
+  rows[8].entry.path = null
   const partial = routeGroups(rows)
-  assert.deepEqual(groupRounds(partial, 'toB/TRamp'), [1])
-  assert.deepEqual(groupRounds(partial, 'toA/TRamp'), [10, 11])
+  assert.deepEqual(groupRounds(partial, 'toB/via:TRamp'), [1])
+  assert.deepEqual(groupRounds(partial, 'toA/via:TRamp'), [10, 11])
   assert.deepEqual(groupRounds(partial, 'unknownSite'), [3])
   assert.deepEqual(groupRounds(partial, 'toB/'), [9])
   assert.deepEqual(groupRounds(partial, 'missing'), [2])
+})
+
+test('未收录点位退到当前语言的已知大区，完全未知与原本缺失仍可区分', () => {
+  const labels = { spot: { zh: '屋檐' }, BombsiteA: { zh: 'A点', en: 'A site' } }
+  const person = { place: 'spot', area: 'BombsiteA' }
+  assert.equal(locationKey(person, labels, 'zh'), 'spot')
+  assert.equal(locationKey(person, labels, 'en'), 'BombsiteA')
+  assert.equal(locationKey({ ...person, place: 'other' }, labels, 'zh'), 'BombsiteA')
+  assert.equal(locationKey({ place: null, area: 'BombsiteA' }, labels, 'en'), 'BombsiteA')
+  assert.equal(locationKey({ place: 'other', area: null }, labels, 'en'), 'other')
+  assert.equal(locationKey({ place: null, area: null }, labels, 'en'), null)
 })

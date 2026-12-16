@@ -6,7 +6,7 @@ import type { Side } from '@/lib/api'
 import { exactClock } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import { EntryTime, useLabel, useRouteName } from './positions/shared'
+import { EntryTime, useLabel, useLocationName, useRouteName } from './positions/shared'
 import { useReport } from './ReportPage'
 import { entryInRound } from './timing'
 
@@ -79,16 +79,10 @@ function Roster({ frame, side, end }: { frame: Snapshot; side: Side; end: number
 
 function Mate({ side, person, death }: { side: Side; person: Location; death?: number }) {
   const { report } = useReport()
-  const label = useLabel()
+  const locationName = useLocationName()
   const { t } = useTranslation()
-  const { names, radar } = report.advanced
-  const { place, area, xyz, floor } = person
+  const { names } = report.advanced
   const dead = death != null
-  const location = [
-    place ? label(place) : area,
-    (radar?.floors.length ?? 0) > 1 && floor && label(floor),
-    !xyz && t('map.noPoint'),
-  ].filter(Boolean).join(' · ') || t('map.missing')
   return (
     <li className="flex min-h-8 flex-col gap-0.5 py-1 wrap-anywhere sm:flex-row sm:items-center sm:justify-between sm:gap-1.5">
       <span className="flex min-w-0 items-center gap-1.5">
@@ -102,7 +96,7 @@ function Mate({ side, person, death }: { side: Side; person: Location; death?: n
       </span>
       <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-label text-text-2 max-sm:pl-4 sm:justify-end sm:text-right sm:text-aux">
         {dead && <span className="font-mono text-label-sm text-text-3">{exactClock(death)}</span>}
-        {location}
+        {locationName(person)}
       </span>
     </li>
   )

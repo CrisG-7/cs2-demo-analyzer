@@ -78,6 +78,7 @@
 }
 .map-entry-grid:lang(en) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr)); }
 .map-entry-grid .map-chip { justify-content: space-between; font-size: var(--text-label); }
+.map-entry-grid .map-chip[data-long=true] { grid-column: 1 / -1; }
 .map-entry-grid .map-chip > :last-child { white-space: nowrap; }
 .map-line {
   display: flex;
@@ -140,6 +141,11 @@ button.map-pin { pointer-events: auto; cursor: pointer; }
   font: 600 var(--text-aux)/1.2 var(--font-sans);
   min-height: calc(8 * var(--spacing));
   border: 1px solid var(--side);
+}
+.map-pin[data-pin=route] {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  align-items: center;
 }
 .map-pin.muted { color: var(--text-2); border-color: var(--border-strong); }
 span.map-pin.muted { opacity: .65; }

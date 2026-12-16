@@ -77,7 +77,7 @@ export function MapPanel({ map, heading, children, legend, footer }: MapProps) {
                     <text data-landmark="" key={site} x={point[0]} y={point[1]} className="map-site">{site}</text>
                   ))}
                   {radar.spawns.filter((spawn) => spawn.floor === floor).map(({ point, side }) => (
-                    <text data-landmark="" key={side} x={point[0]} y={point[1]} className="map-spawn">{side} SPAWN</text>
+                    <text data-landmark="" key={side} x={point[0]} y={point[1]} className="map-spawn">{label(side + 'Spawn')}</text>
                   ))}
                 </svg>
                 {children}

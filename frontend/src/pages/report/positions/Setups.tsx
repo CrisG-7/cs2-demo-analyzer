@@ -9,7 +9,7 @@ import { useReport } from '../ReportPage'
 import { MapPanel, revealPanel, useMap } from './MapPanel'
 import { type MapRound, attackGroups, comparePositions, formations } from './model'
 import { type Pin, Pins } from './Pins'
-import { Coverage, EntryTime, PanelHeading, Ratio, useLabel, useRouteName } from './shared'
+import { Coverage, EntryTime, PanelHeading, Ratio, useLabel, useLocationName, useRouteName } from './shared'
 
 const statusLabel = {
   ended: 'map.ended', missing: 'map.unplaced', incomplete: 'map.unplaced',
@@ -41,7 +41,7 @@ type SetupProps = {
 
 function SetupMap({ map, row, frame, children }: SetupProps) {
   const { t } = useTranslation()
-  const label = useLabel()
+  const locationName = useLocationName()
   const { report, openPlayer } = useReport()
   const { names } = report.advanced
   const status = frame?.status ?? 'missing'
@@ -49,9 +49,9 @@ function SetupMap({ map, row, frame, children }: SetupProps) {
   const unplaced: ReactNode[] = []
 
   function add(player: Location, death?: number) {
-    const { id, point, floor, xyz, area, zone } = player
+    const { id, point, floor, xyz } = player
     const name = names[id] ?? t('map.missing')
-    const place = player.place ? label(player.place) : area || (zone && label(zone))
+    const place = locationName(player)
     const time = death === undefined ? '' : exactClock(death)
     const state = time ? t('map.eliminated') : t('map.alive')
     const validFloor = map.radar?.floors.some((f) => f.id === floor)
@@ -63,7 +63,7 @@ function SetupMap({ map, row, frame, children }: SetupProps) {
           <button type="button" className="map-link map-ink font-display text-lead font-semibold underline"
             onClick={() => openPlayer(id)}>{name}</button>
           {time && <span className="font-mono text-label">{time}</span>}
-          {[place, floor && label(floor), !xyz && t('map.noPoint')].filter(Boolean).join(' · ')}
+          {place}
         </span>,
       )
     } else {
@@ -156,9 +156,9 @@ function AttackList({ rows, groups, current, choose }: Selection & { groups: Ret
           <div className="map-entry-grid">
             {members.map((r) => (
               <button type="button" key={r.round} aria-pressed={r.round === current}
-                onClick={() => choose(r)} className="map-chip">
+                onClick={() => choose(r)} className="map-chip" data-long={(r.entry.path?.steps.length ?? 0) > 1}>
                 <span>{roundTag(r.round)}</span>
-                <span className="min-w-0 font-sans">{r.entry.seconds !== null && routeName(r.entry, true)}</span>
+                <span className="min-w-0 font-sans">{r.entry.seconds !== null && routeName(r.entry)}</span>
                 <EntryTime entry={r.entry} stacked />
               </button>
             ))}

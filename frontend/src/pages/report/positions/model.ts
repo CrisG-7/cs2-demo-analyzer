@@ -1,4 +1,4 @@
-import type { Entry, Evidence, PushEvent } from '@/lib/advanced'
+import type { Advanced, Entry, Evidence, Location, PushEvent } from '@/lib/advanced'
 import type { Report, RoundSummary, Side, Team } from '@/lib/api'
 import { entryInRound } from '../timing.ts'
 
@@ -87,6 +87,11 @@ export function comparePositions(rows: MapRound[]) {
   return complete ? 'same' : null
 }
 
+// 同一张图中，点位无法显示时仍可退到已核实的大区。仅用于取名，不能更改到访与阵型。
+export function locationKey({ place, area }: Location, labels: Advanced['labels'], language: 'zh' | 'en') {
+  return place && labels[place]?.[language] ? place : area || place
+}
+
 export function destination(entry: Entry) {
   if (entry.reason === 'no_entry' || entry.reason === 'missing') return entry.reason
   return entry.site ? ('to' + entry.site) : 'unknownSite'
@@ -98,17 +103,41 @@ export function attackGroups(rows: MapRound[]) {
   })).filter((g) => g.rows.length)
 }
 
-export function routeGroups(rows: MapRound[]) {
+// 早期明细可能仅有最后入口。不能用入口推断此前经过的通道。
+export function routePath(entry: Entry) {
+  if (!entry.site || entry.reason === 'missing' || entry.reason === 'no_entry') return null
+  if (entry.path === undefined && entry.route) return { group: entry.route, steps: [entry.route] }
+  return entry.path?.steps.length ? entry.path : null
+}
+
+export type RouteGroup = Group & { variants: Group[] }
+
+function grouped(rows: MapRound[], keyOf: (entry: Entry) => string): Group[] {
   const groups = new Map<string, Group>()
   for (const row of rows) {
-    const { entry } = row
-    const site = destination(entry)
-    const key = (site === 'toA' || site === 'toB') ? site + '/' + (entry.route ?? '') : site
+    const key = keyOf(row.entry)
     const group = groups.get(key) ?? { key, rows: [] }
     group.rows.push(row)
     groups.set(key, group)
   }
-  return [...groups.values()].sort(byCount)
+  for (const group of groups.values()) group.rows.sort((a, b) => a.round - b.round)
+  return [...groups.values()].sort((a, b) => byCount(a, b) || a.rows[0].round - b.rows[0].round)
+}
+
+export function routeGroups(rows: MapRound[]): RouteGroup[] {
+  const groups = grouped(rows, (entry) => {
+    const site = destination(entry)
+    return site === 'toA' || site === 'toB' ? site + '/' + (routePath(entry)?.group ?? '') : site
+  })
+  return groups.map((group) => {
+    // 仅同名无细分的路线直达局号。筛选后仅一局也可能有多段证据。
+    const expanded = group.rows.some(({ entry }) => {
+      const path = routePath(entry)
+      return path && (path.steps.length !== 1 || path.steps[0] !== path.group)
+    })
+    const variants = expanded ? grouped(group.rows, (entry) => JSON.stringify(routePath(entry)!.steps)) : []
+    return { ...group, variants }
+  })
 }
 
 export function pushEvents(row: MapRound, mode: Mode) {

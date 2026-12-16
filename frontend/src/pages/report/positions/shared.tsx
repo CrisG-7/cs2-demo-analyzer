@@ -1,25 +1,46 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { Entry } from '@/lib/advanced'
+import type { Entry, Location } from '@/lib/advanced'
 import { useReport } from '../ReportPage'
 import { entryLabels } from '../timing'
-import { percent } from './model'
+import { locationKey, percent, routePath } from './model'
 
 export function useLabel() {
   const { report } = useReport()
-  const { i18n } = useTranslation()
-  return (id: string) => report.advanced.labels[id]?.[i18n.language === 'zh' ? 'zh' : 'en'] ?? id
+  const { i18n, t } = useTranslation()
+  const language = i18n.language === 'zh' ? 'zh' : 'en'
+  return (id: string) => report.advanced.labels[id]?.[language] || t('map.unknownLocation')
+}
+
+// 点位优先，未定位时只展示已核实的游戏大区。站位阵型分区不是个人地点。
+export function useLocationName() {
+  const { report } = useReport()
+  const { t, i18n } = useTranslation()
+  const label = useLabel()
+  const layered = (report.advanced.radar?.floors.length ?? 0) > 1
+  return (person: Location) => {
+    const { floor, xyz } = person
+    const id = locationKey(person, report.advanced.labels, i18n.language === 'zh' ? 'zh' : 'en')
+    return [
+      id ? label(id) : t(xyz ? 'map.unknownLocation' : 'map.missing'),
+      layered && floor && label(floor),
+      !xyz && t('map.noPoint'),
+    ].filter(Boolean).join(' · ')
+  }
 }
 
 export function useRouteName() {
   const label = useLabel()
   const { t } = useTranslation()
-  return (entry: Entry, short = false) => {
+  return (entry: Entry, level: 'group' | 'variant' | 'full' = 'full') => {
     if (entry.reason === 'no_entry' || entry.reason === 'missing') return t(`map.${entry.reason}`)
     if (!entry.site) return t('map.unknownSite')
-    const route = entry.route ? label(entry.route) : t('map.unknownRoute')
-    return short ? route : route + ' → ' + t(`map.site${entry.site}`)
+    const path = routePath(entry)
+    const steps = path && (level === 'group' ? [path.group] : path.steps)
+    const name = (steps ? steps.map(label).join(' → ') : t('map.unknownRoute')) + ' → ' + entry.site
+    return level === 'variant' && path?.steps.length === 1 && path.steps[0] === path.group
+      ? t('map.entryOnly') + ' · ' + name : name
   }
 }
 
