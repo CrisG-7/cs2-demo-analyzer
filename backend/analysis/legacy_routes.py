@@ -6,6 +6,7 @@ from math import isfinite
 
 from analysis import rules
 from analysis.plant import plant_info
+from analysis.radar import inside
 from analysis.report import REPORT_VERSION
 
 
@@ -27,7 +28,9 @@ class LegacyRoutes:
             return
         if not isinstance(report, dict):
             return
-        if report.get("version") == REPORT_VERSION:
+        if report.get("id", record.public_id) != record.public_id or report.get("map", record.map_name) != record.map_name:
+            return
+        if report.get("version") in (10, REPORT_VERSION):
             # 已迁移侧只提供已核对的原子事实，空值表示该局曾有冲突。
             retained = report.get("_v9")
             if isinstance(retained, dict):
@@ -77,7 +80,8 @@ def _gate(obs, entry):
             return None
         votes[sid] = sample.get("route")
         seconds = sample.get("seconds")
-        if seconds is not None and (type(seconds) not in (int, float) or not 0 <= seconds < entry["seconds"]):
+        if seconds is not None and (type(seconds) not in (int, float) or not 0 <= seconds < entry["seconds"]
+                                    or not float(seconds * obs.rate).is_integer()):
             return None
         xyz, area = sample.get("xyz"), sample.get("area")
         if xyz is not None:
@@ -111,10 +115,13 @@ def _verified(obs, entry):
         return None
     reason = entry["reason"]
     snapshot = entry.get("snapshot")
-    if isinstance(snapshot, dict) and snapshot.get("target", seconds) != seconds:
+    if isinstance(snapshot, dict) and snapshot.get("target") not in (None, seconds):
         return None
-    if reason != "plant" and isinstance(snapshot, dict) and snapshot.get("sampled") == seconds:
-        alive = snapshot.get("alive")
+    if reason != "plant" and isinstance(snapshot, dict):
+        # 这里只审原 v9 事件附带的实帧。Q2 重建的近似站位不作为触发证据。
+        if snapshot.get("sampled") not in (None, seconds):
+            return None
+        alive = snapshot.get("alive") if snapshot.get("sampled") == seconds else None
         for point in alive if isinstance(alive, list) else ():
             if isinstance(point, dict) and point.get("id") in people:
                 if point.get("area") and point["area"] != "Bombsite" + site:
@@ -125,46 +132,167 @@ def _verified(obs, entry):
             return None
     elif len(people) < (rules.ENTRY_MIN_T_IN_SITE if reason == "group" else 1):
         return None
-    return {"reason": reason, "site": site, "people": people, "seconds": seconds,
+    elif not _trigger_possible(obs, reason, site, tick, people):
+        return None
+    route = _gate(obs, entry)
+    fact = {"reason": reason, "site": site, "people": people, "seconds": seconds,
             "estimated": reason == "plant" and plant.estimated and entry.get("estimated") is not False,
-            "route": _gate(obs, entry)}
+            "route": route}
+    if entry.get("conflict") or (entry.get("route") and not route):
+        fact.update(route=None, conflict=True)
+    elif route and entry.get("approaches"):
+        # 重开后若补回的是相反入口帧，仍能对照本人和原时刻。只存最小校验字段。
+        fact["approaches"] = [{k: a.get(k) for k in ("id", "route", "seconds")} for a in entry["approaches"]]
+    return fact
 
 
-def restore_entry(obs, current, sources, sides):
-    """该局进攻帧全部不可用时才允许恢复。明细补回后始终走本版解析。"""
-    rn = obs.round["round_num"]
-    key = str(rn)
-    candidates = sources.rows.get(key)
-    if obs.name != sources.map or not candidates or current["reason"] not in ("plant", "missing") or current["route"]:
-        return current
-    attackers = set(obs.members["T"])
-    if any(not attackers.isdisjoint(frame) for frame in obs.frames.values()):
-        return current
-    sources.saved[key] = None
-    if [s["team"] for s in sides if s["side"] == "T"] != [sources.attacks.get(rn)]:
-        return current
-    facts = [_verified(obs, e) for e in candidates]
+def _trigger_possible(obs, reason, site, tick, people):
+    """反证必须来自触发时刻本人，或同刻明示的其他携包人。"""
+    frame = obs.frames.get(tick, {})
+    for sid in people:
+        pos = frame.get(sid)
+        if pos is None:
+            continue
+        area = (pos.get("area") or "").strip()
+        if pos["is_alive"] is False or (area and area != "Bombsite" + site):
+            return False
+        if reason == "carrier" and pos.get("has_bomb") is False:
+            return False
+    if reason == "carrier":
+        for sid in obs.members["T"]:
+            other = frame.get(sid)
+            if (sid not in people and other and other.get("has_bomb") and
+                    other["is_alive"] is not False and not obs.died(sid, tick)):
+                return False
+    return True
+
+
+def _consistent_gate(obs, sid, site, gate, tick, seconds):
+    """当前轨迹缺口不证明离点。明确的入口冲突或已离点重入则不能借旧入口。"""
+    hit = obs.start + round(seconds * obs.rate) if seconds is not None else None
+    # 原入口时刻存在时，核对之后是否有离点证据。入口并不一定紧贴包点边界。
+    if hit is not None:
+        entered = False
+        for t in obs.ticks:
+            if not hit < t < tick:
+                continue
+            p = obs.frames[t].get(sid)
+            if not p or not p["area"]:
+                continue
+            if p["area"] == "Bombsite" + site:
+                entered = True
+            elif entered or p["area"] in rules.BOMBSITE_PLACES:
+                return False
+    # 既有入口样本也可能不含时刻。核对这次连续停留前一帧，不跨缺口猜测入口。
+    t = tick
+    for prev in reversed(obs.ticks):
+        if prev >= tick:
+            continue
+        if t - prev > obs.period:
+            break
+        p = obs.frames[prev].get(sid)
+        if not p or not p["area"]:
+            break
+        if p["area"] != "Bombsite" + site:
+            if hit is None:
+                hit = prev
+            if obs.name == "de_nuke" and site == "B" and p["area"] not in gate.areas.split():
+                return False
+            break
+        t = prev
+    if hit is None or not (p := obs.frames.get(hit, {}).get(sid)):
+        return True
+    if p["is_alive"] is False or (p["area"] and p["area"] not in gate.areas.split()):
+        return False
+    uv = obs.radar.project(p["x"], p["y"], p["z"])
+    return not uv or (uv[2] == obs.radar.floor(site) and inside(gate.rect, *uv[:2]))
+
+
+def _old_gate_matches(obs, entry, actual):
+    """逐人核对原入口，只补仍有严格多数支持的末段，不用旧记录补走法。"""
+    route = entry["route"]
+    gate = next(g for g in obs.radar.gates if g.name == route and g.site == entry["site"])
+    known = {a["id"]: a["route"] for a in actual["approaches"]}
+    original = {a["id"]: a for a in entry.get("approaches", [])}
+    tick = obs.start + round(entry["seconds"] * obs.rate)
+    possible = 0
+    for sid in entry["people"]:
+        if sid in known:
+            possible += known[sid] == route
+            continue
+        sample = original.get(sid, {})
+        if original and sample.get("route") != route:
+            continue
+        if _consistent_gate(obs, sid, entry["site"], gate, tick, sample.get("seconds")):
+            possible += 1
+    return possible * 2 > len(entry["people"])
+
+
+_PRIORITY = ("carrier", "plant", "group")
+
+
+def _combine(facts):
+    """两侧缓存是同一事件的副本，不把副本当作多数票。"""
     if not all(facts):
-        return current
-    priority = ("carrier", "plant", "group")
-    entry = min(facts, key=lambda e: priority.index(e["reason"]))
+        return None
+    entry = min(facts, key=lambda e: _PRIORITY.index(e["reason"]))
     for other in facts:
         if entry["seconds"] != other["seconds"] or entry["site"] != other["site"]:
-            return current
+            return None
         if entry["reason"] != other["reason"]:
             entry["estimated"] = False
             continue
         if set(entry["people"]) != set(other["people"]):
-            return current
-        if entry["route"] != other["route"]:
+            return None
+        if other.get("conflict") or (entry["route"] and other["route"] and entry["route"] != other["route"]):
             entry["route"] = None
+            entry["conflict"] = True
+        elif other["route"] and not entry.get("conflict"):
+            entry["route"] = other["route"]
+            if other.get("approaches"):
+                entry["approaches"] = other["approaches"]
+    return entry
+
+
+def restore_entry(obs, current, sources, sides):
+    """依次核对事件、入口和走法。站位始终由本地实际取样重建。"""
+    key = str(obs.round["round_num"])
+    candidates = sources.rows.get(key)
+    if not candidates or obs.name != sources.map:
+        return current
+    sources.saved[key] = None
+    if [s["team"] for s in sides if s["side"] == "T"] != [sources.attacks.get(int(key))]:
+        return current
+    entry = _combine([_verified(obs, e) for e in candidates])
+    if not entry or current["reason"] == rules.NO_ENTRY:
+        return current
+    seconds = entry["seconds"]
+    if current["seconds"] is not None and current["seconds"] < seconds:
+        return current
+    same_tick = current["seconds"] == seconds
+    if same_tick:
+        if current["site"] != entry["site"]:
+            return current
+        if _PRIORITY.index(current["reason"]) < _PRIORITY.index(entry["reason"]):
+            # 人数能印证同刻下包时间，不能把多人入口转给下包人。
+            if current["reason"] == "plant":
+                sources.saved[key] = entry
+                return {**current, "estimated": False}
+            return current
+    if same_tick and current["reason"] == entry["reason"]:
+        if set(current["people"]) != set(entry["people"]):
+            return current
+        result = current
+    else:
+        tick = obs.start + round(seconds * obs.rate)
+        result = obs.entered(tick, entry["reason"], entry["site"], entry["people"], estimated=entry["estimated"])
+
+    route = entry["route"]
+    if route and result["route"] is None and _old_gate_matches(obs, entry, result):
+        result.update(route=route, path={"group": "via:" + route, "steps": ["via:" + route]})
+    elif route and result["route"] != route:
+        # 矛盾仅在入口时，重开仍可核对同一次触发。不要把新入口写成旧证据。
+        entry.pop("approaches", None)
+        entry.update(route=None, conflict=True)
     sources.saved[key] = entry
-    if entry["reason"] == "group" and current["seconds"] == entry["seconds"]:
-        # 同刻下包优先于人数，人数只能证明该时刻，不把多人入口转给下包人。
-        return {**current, "estimated": False}
-    # 仅恢复时刻和入口。快照、节奏和路径均由当前证据重新生成。
-    tick = obs.start + round(entry["seconds"] * obs.rate)
-    restored = obs.entered(tick, entry["reason"], entry["site"], entry["people"], estimated=entry["estimated"])
-    if route := entry["route"]:
-        restored.update(route=route, path={"group": "via:" + route, "steps": ["via:" + route]})
-    return restored
+    return result

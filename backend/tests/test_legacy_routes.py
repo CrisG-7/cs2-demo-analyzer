@@ -36,16 +36,19 @@ def old_match(db, client, monkeypatch):
         assert r["advanced"]["labels"]["via:Catwalk"] == {"zh": "B小", "en": "Cat"}
         return r["advanced"]["evidence"]["1"]["entry"]
 
-    def seed(*, version=9, number=1, change=None, summary=False, team="A", **fields):
+    def seed(*, version=9, number=1, change=None, summary=False, team="A", retained=False, **fields):
         old = {"reason": "carrier", "site": "B", "seconds": 10, "people": [T[0]], "route": "Catwalk",
                "path": {"group": "old"}, "pace": "slow", **(change or {})}
+        base = {"version": version}
+        if retained:
+            base["_v9"] = {str(number): {k: old[k] for k in ("reason", "site", "seconds", "people", "route")}}
         row = {"round": number, "entry": old}
         evidence = {} if summary else {"1": row}
         previous = {"evidence": evidence, "radar": {"routes": [{"id": "Catwalk", "site": "B"}]},
                     "labels": {"via:Catwalk": {"zh": "旧名", "en": "old"}}, **fields}
         db.run("""UPDATE analyses SET report_json=:base,advanced_json=:advanced
                   WHERE focus_team_id=(SELECT id FROM match_teams WHERE team_key=:team)""",
-               base=json.dumps({"version": version}), advanced=json.dumps(previous), team=team)
+               base=json.dumps(base), advanced=json.dumps(previous), team=team)
 
     def switch():
         start(client, key, "B")
@@ -150,3 +153,169 @@ def test_same_tick_conditions_follow_carrier_then_plant_then_group(old_match, re
     assert entry["reason"] == expected and entry["route"] == gate and entry["seconds"] == 17
     switch()
     assert load("B") == load("A") == entry
+
+
+@pytest.mark.parametrize("a,b,first", [
+    (9, 9, "A"), (9, None, "B"), (None, 9, "A"), (10, 9, "A"),
+    (10, "retained", "A"), ("retained", "retained", "B"),
+])
+def test_sparse_reopen_then_recalculate_on_restored_frames(old_match, a, b, first):
+    seed, load, switch, path, saved = old_match
+    switch()
+    for team, source in zip("AB", [a, b]):
+        seed(team=team, version=9 if source == 9 else 10, retained=source == "retained",
+             summary=source is None)
+    frames = pl.read_parquet(saved)
+    t, who = pl.col("seconds"), pl.col("steam_id")
+
+    def check(data, status, gate="Catwalk"):
+        data.write_parquet(path)
+        entry = load(first)
+        assert (entry["reason"], entry["seconds"], entry["site"], entry["pace"]) == ("carrier", 10, "B", "fast")
+        assert entry["route"] == gate and entry["path"] == {"group": "via:" + gate, "steps": ["via:" + gate]}
+        assert entry["snapshot"]["target"] == 10 and entry["snapshot"]["status"] == status
+        assert load("B" if first == "A" else "A") == load(first) == entry
+
+    check(frames.filter(t == 0), "missing")
+    check(frames.filter((t == 0.125) & (who == T[0])), "missing")
+    check(frames.filter(who.is_in(CT)), "missing")
+    path.unlink()
+    assert load("A") == load("B") and load(first)["route"] == "Catwalk"
+    check(frames.filter(t == 10), "ok")
+    check(frames.filter((t != 9.875) | (who != T[0])), "ok")
+    # 同一触发者的实际入口恢复后，不能继续套用旧记录中的 B 小。
+    check(frames, "ok", "Apartments")
+
+
+def test_version_ten_display_without_original_source_is_not_evidence(old_match):
+    seed, load, switch, path, saved = old_match
+    switch()
+    for team in "AB":
+        seed(team=team, version=10)
+    frames = pl.read_parquet(saved)
+    frames.filter(pl.col("seconds") == 0).write_parquet(path)
+    assert load("B") == load("A") and load("B")["reason"] == "plant"
+    frames.filter(pl.col("seconds") == 10).write_parquet(path)
+    entry = load("A")
+    assert entry["reason"] == "carrier" and entry["seconds"] == 10 and entry["snapshot"]["status"] == "ok"
+    assert entry["route"] is None and entry["path"] is None
+    assert load("B") == load("A") == entry
+
+
+@pytest.mark.parametrize("field,value,expected", [
+    ("area", "TSpawn", "plant"), ("area", None, "carrier"),
+    ("has_bomb", False, "plant"), ("has_bomb", None, "carrier"),
+    ("is_alive", False, "plant"), ("is_alive", None, "carrier"),
+])
+def test_same_tick_contradiction_or_missing_field(old_match, field, value, expected):
+    seed, load, switch, path, saved = old_match
+    seed()
+    frame = pl.read_parquet(saved).filter((pl.col("seconds") == 10) & (pl.col("steam_id") == T[0]))
+    frame.with_columns(pl.lit(value, dtype=frame.schema[field]).alias(field)).write_parquet(path)
+    entry = load("A")
+    assert entry["reason"] == expected
+    assert entry["route"] == ("Catwalk" if expected == "carrier" else None)
+    switch()
+    assert load("B") == load("A") == entry
+
+
+@pytest.mark.parametrize("second,reason", [(9.875, "carrier"), (10, "plant"), (10.125, "carrier")])
+def test_only_same_tick_other_holder_disproves_carrier(old_match, second, reason):
+    seed, load, switch, path, saved = old_match
+    seed()
+    frame = pl.read_parquet(saved).filter((pl.col("seconds") == second) & (pl.col("steam_id") == T[1]))
+    frame.with_columns(has_bomb=pl.lit(True)).write_parquet(path)
+    first = load("A")
+    assert first["reason"] == reason and first["route"] == ("Catwalk" if reason == "carrier" else None)
+    switch()
+    assert load("B") == load("A") == first
+
+
+@pytest.mark.parametrize("reason", ["carrier", "group"])
+def test_original_snapshot_sample_mismatch_without_target_rejects_old_trigger(old_match, reason):
+    seed, load, switch, path, saved = old_match
+    seed(change={"reason": reason, "people": T[:3] if reason == "group" else [T[0]],
+                 "snapshot": {"sampled": 9.875}})
+    pl.read_parquet(saved).filter(pl.col("seconds") == 0).write_parquet(path)
+    first = load("A")
+    assert first["reason"] == "plant" and first["seconds"] == 17 and first["route"] is None
+    switch()
+    assert load("B") == load("A") == first
+    pl.read_parquet(saved).filter(pl.col("seconds") == 10).write_parquet(path)
+    assert load("B")["reason"] == "carrier" and load("A")["route"] is None
+
+
+def test_new_earlier_trigger_without_entrance_does_not_inherit_gate(old_match):
+    seed, load, switch, path, saved = old_match
+    seed()
+    frame = pl.read_parquet(saved).filter(pl.col("seconds") == 10)
+    frame.with_columns(tick=pl.col("tick") - 8, seconds=pl.lit(9.875)).write_parquet(path)
+    current = load("A")
+    assert current["seconds"] == 9.875 and current["route"] is None and current["path"] is None
+    switch()
+    assert load("B") == load("A") == current
+
+
+@pytest.mark.parametrize("retained,other,gate", [(False, False, "Catwalk"), (True, False, "Catwalk"),
+                                                  (False, True, None)])
+def test_trigger_frame_alone_requires_the_same_actor(old_match, retained, other, gate):
+    seed, load, switch, path, saved = old_match
+    seed(version=10 if retained else 9, retained=retained)
+    frame = pl.read_parquet(saved).filter(pl.col("seconds") == 10)
+    if other:
+        frame = frame.filter(pl.col("steam_id") == T[0]).with_columns(steam_id=pl.lit(T[1]))
+    frame.write_parquet(path)
+    switch()
+    first = load("B")
+    assert first["seconds"] == 10 and first["people"] == [T[1] if other else T[0]]
+    assert first["snapshot"]["sampled"] == 10 and first["snapshot"]["alive"]
+    assert first["route"] == gate
+    assert load("A") == load("B") == first
+
+
+def test_different_holder_outside_site_does_not_disprove_group(old_match):
+    seed, load, switch, path, saved = old_match
+    seed(change={"reason": "group", "people": T[:3]})
+    frame = pl.read_parquet(saved).filter((pl.col("seconds") == 10) & (pl.col("steam_id") == T[3]))
+    frame.with_columns(has_bomb=pl.lit(True)).write_parquet(path)
+    entry = load("A")
+    assert entry["reason"] == "group" and entry["people"] == T[:3] and entry["route"] == "Catwalk"
+    switch()
+    assert load("B") == load("A") == entry
+
+
+def test_prior_sample_for_display_does_not_become_a_conflicting_v9_snapshot(old_match):
+    seed, load, switch, path, saved = old_match
+    seed()
+    frames = pl.read_parquet(saved)
+    frames.filter((pl.col("seconds") == 9.875) & (pl.col("steam_id") == T[1])).write_parquet(path)
+    entry = load("A")
+    assert entry["seconds"] == 10 and entry["snapshot"]["sampled"] == 9.875
+    assert entry["route"] == "Catwalk"
+    switch()
+    path.with_name("grenades.parquet").touch()
+    assert load("B") == load("A") == entry
+
+
+def test_gate_contradiction_only_rejects_gate_after_reopening(old_match):
+    seed, load, switch, path, saved = old_match
+    seed(change={"approaches": [{"id": T[0], "route": "Catwalk", "seconds": 9.875}]})
+    switch()
+    # 当前入口可独立确认，否定旧入口，但载入的携包事实与原证据相同。
+    path.write_bytes(saved)
+    assert load("A")["route"] == load("B")["route"] == "Apartments"
+    pl.read_parquet(saved).filter(pl.col("seconds") == 0).write_parquet(path)
+    again = load("B")
+    assert again == load("A")
+    assert again["seconds"] == 10 and again["reason"] == "carrier" and again["route"] is None
+
+
+def test_exact_contradictory_gate_frame_without_trigger_does_not_erase_carrier(old_match):
+    seed, load, switch, path, saved = old_match
+    seed(change={"approaches": [{"id": T[0], "route": "Catwalk", "seconds": 9.875}]})
+    switch()
+    original = pl.read_parquet(saved)
+    original.filter(pl.col("seconds") == 9.875).with_columns(area=pl.lit("TSpawn")).write_parquet(path)
+    again = load("A")
+    assert again["seconds"] == 10 and again["reason"] == "carrier" and again["path"] is None
+    assert load("B") == again
