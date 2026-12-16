@@ -31,12 +31,13 @@ class LegacyRoutes:
             return
         if report.get("id", record.public_id) != record.public_id or report.get("map", record.map_name) != record.map_name:
             return
-        if report.get("version") in (10, 11, REPORT_VERSION):
-            # 已迁移侧只提供已核对的原子事实，空值表示该局曾有冲突。
+        if report.get("version") in (10, 11, 12, REPORT_VERSION):
+            # 旧缓存中的空值只说明该侧没有来源。明确的冲突标记则必须参与双方核对。
             retained = report.get("_v9")
             if isinstance(retained, dict):
                 for number, entry in retained.items():
-                    self.rows[number].append(entry)
+                    if entry is not None:
+                        self.rows[number].append(entry)
             return
         if report.get("version") != 9 or not record.advanced_json:
             return
@@ -224,12 +225,39 @@ def _reentry_gate(obs, sid, gate, departure, tick):
                    if other.site == gate.site and other.name != gate.name for p in gap)
 
 
-def _consistent_gate(obs, sid, site, gate, tick, seconds):
-    """当前轨迹缺口不证明离点。明确的入口冲突或已离点重入则不能借旧入口。"""
-    hit = obs.start + round(seconds * obs.rate) if seconds is not None else None
-    # 有入口时刻只查它之后的轨迹。无时刻时，若已进点又离开，须另证本次入口。
-    entered = False
-    departure = None
+def _heading_before_gap(obs, sid, site, tick):
+    """核对过门帧缺失时的个人来向，不把另一路的触发者计入团队入口。"""
+    if sid in obs.frames.get(tick - obs.period, {}):
+        return None
+    channel = None
+    points = []
+    for step in (3, 2, 0):
+        p = obs.frames.get(tick - step * obs.period, {}).get(sid)
+        if not p or not p["is_alive"]:
+            return None
+        point = obs.radar.project(p["x"], p["y"], p["z"])
+        if not point or point[2] != obs.radar.floor(site):
+            return None
+        area = (p["area"] or "").strip()
+        if step:
+            gate = obs.radar.entrance(site, area, *point)
+            if not gate or (channel and gate != channel):
+                return None
+            channel = gate
+        elif area != "Bombsite" + site:
+            return None
+        points.append(point[:2])
+    before, last, first = points
+    center = obs.radar.sites[0 if site == "A" else 1]
+    direction = sum((b - a) * (c - b) for a, b, c in zip(before, last, first))
+    if direction > 0 and dist(first, center) < dist(last, center):
+        return channel
+    return None
+
+
+def _last_stay(obs, sid, site, tick, hit=None):
+    """返回本段最早的点内实帧和上次离点时刻。缺采样本身不能证明离点。"""
+    entered_at = departure = None
     for t in obs.ticks:
         if t >= tick:
             break
@@ -240,15 +268,37 @@ def _consistent_gate(obs, sid, site, gate, tick, seconds):
             continue
         area = (p["area"] or "").strip()
         if area == "Bombsite" + site:
-            entered = True
+            if entered_at is None:
+                entered_at = t
         elif area:
-            if hit is not None and (entered or area in rules.BOMBSITE_PLACES):
-                return False
-            if entered:
+            if hit is not None and (entered_at is not None or area in rules.BOMBSITE_PLACES):
+                return entered_at, t
+            if entered_at is not None:
                 departure = t
-                entered = False
+                entered_at = None
+    return entered_at, departure
+
+
+def _consistent_gate(obs, sid, site, gate, tick, seconds):
+    """True 为个人佐证，False 表示相反或已失效，None 表示没有个人入口依据。"""
+    hit = obs.start + round(seconds * obs.rate) if seconds is not None else None
+    # 有入口时刻只查它之后的轨迹。无时刻时，若已进点又离开，须另证本次入口。
+    entered_at, departure = _last_stay(obs, sid, site, tick, hit)
     if departure is not None:
-        return _reentry_gate(obs, sid, gate, departure, tick)
+        return hit is None and _reentry_gate(obs, sid, gate, departure, tick)
+    if entered_at is not None:
+        # 点内停留期间的缺帧不会抹掉本人进入这一段时的实测通道。
+        # 仅用它核对末段，不能给分路者套用全队旧入口。
+        observed = obs.approach(sid, site, entered_at)
+        if observed:
+            if observed["route"] != gate.name:
+                return False
+            if hit is None:
+                return True
+    elif hit is None:
+        channel = _heading_before_gap(obs, sid, site, tick)
+        if channel:
+            return channel == gate.name
     # 既有入口样本也可能不含时刻。核对这次连续停留前一帧，不跨缺口猜测入口。
     t = tick
     for prev in reversed(obs.ticks):
@@ -266,12 +316,18 @@ def _consistent_gate(obs, sid, site, gate, tick, seconds):
                 return False
             break
         t = prev
-    if hit is None or not (p := obs.frames.get(hit, {}).get(sid)):
+    if hit is None:
+        return None
+    if not (p := obs.frames.get(hit, {}).get(sid)):
         return True
     if p["is_alive"] is False or (p["area"] and p["area"] not in gate.areas.split()):
         return False
     uv = obs.radar.project(p["x"], p["y"], p["z"])
-    return not uv or (uv[2] == obs.radar.floor(site) and inside(gate.rect, *uv[:2]))
+    if uv and (uv[2] != obs.radar.floor(site) or not inside(gate.rect, *uv[:2])):
+        return False
+    if seconds is None and not (p["area"] and uv):
+        return None
+    return True
 
 
 def _old_gate_matches(obs, entry, actual):
@@ -281,17 +337,28 @@ def _old_gate_matches(obs, entry, actual):
     known = {a["id"]: a["route"] for a in actual["approaches"]}
     original = {a["id"]: a for a in entry.get("approaches", [])}
     tick = obs.start + round(entry["seconds"] * obs.rate)
-    possible = 0
+    votes = opposed = 0
+    total = len(entry["people"])
+    retain_team = not original
     for sid in entry["people"]:
         if sid in known:
-            possible += known[sid] == route
-            continue
-        sample = original.get(sid, {})
-        if original and sample.get("route") != route:
-            continue
-        if _consistent_gate(obs, sid, entry["site"], gate, tick, sample.get("seconds")):
-            possible += 1
-    return possible * 2 > len(entry["people"])
+            supports = known[sid] == route
+        else:
+            sample = original.get(sid, {})
+            if original and sample.get("route") != route:
+                continue
+            supports = _consistent_gate(obs, sid, gate.site, gate, tick, sample.get("seconds"))
+            if supports is None and sample:
+                supports = True  # 可追溯到本人且没有被否定的旧入口。
+        if supports is False:
+            opposed += 1
+            # 若已离点，旧团队结论可能包含上一次的入口，必须以本人本次证据重新计票。
+            if retain_team and _last_stay(obs, sid, gate.site, tick)[1] is not None:
+                retain_team = False
+        elif supports:
+            votes += 1
+    # 仅一人分路未必否定旧的团队多数。可以保留整局结论，但不将缺失者当作支持票。
+    return votes * 2 > total or (retain_team and opposed * 2 < total)
 
 
 _PRIORITY = ("carrier", "plant", "group")
@@ -332,7 +399,9 @@ def restore_entry(obs, current, sources, sides):
     candidates = sources.rows.get(key)
     if not candidates or obs.name != sources.map:
         return current
-    sources.saved[key] = None
+    # 明示本次核对中被否定的事件，避免先更新一侧后另一侧单独采信争议值。
+    # 若只否定入口，下方仍存入已核实的进点事实和入口冲突标记。
+    sources.saved[key] = {"conflict": True}
     if [s["team"] for s in sides if s["side"] == "T"] != [sources.attacks.get(int(key))]:
         return current
     entry = _combine([_verified(obs, e) for e in candidates])

@@ -40,7 +40,9 @@ def old_match(db, client, monkeypatch):
         old = {"reason": "carrier", "site": "B", "seconds": 10, "people": [T[0]], "route": "Catwalk",
                "path": {"group": "old"}, "pace": "slow", **(change or {})}
         base = {"version": version}
-        if retained:
+        if retained is None:
+            base["_v9"] = {str(number): None}
+        elif retained:
             base["_v9"] = {str(number): {k: old[k] for k in ("reason", "site", "seconds", "people", "route")}}
         row = {"round": number, "entry": old}
         evidence = {} if summary else {"1": row}
@@ -400,3 +402,125 @@ def test_plant_site_and_time_controls(old_match, client, version, site, estimate
         assert entry["site"] == site and entry["seconds"] == 10 + delta / 64 and entry["estimated"] is estimated
         assert entry["route"] is None and entry["path"] is None
     _check_economy(client, path, site, estimated, economic_time)
+
+
+def _reopen(load, order):
+    entries = [load(team) for team in order]
+    assert all(entry == entries[0] for entry in entries[1:])
+    return entries[0]
+
+
+def _seed_v11_null(seed, team):
+    # v11 页面仅展示估算下包，本局没有可核实的原记录。
+    seed(team=team, version=11, retained=None,
+         change={"reason": "plant", "site": None, "route": None, "estimated": True})
+
+
+@pytest.mark.parametrize("empty,version", [("A", 9), ("B", 9), ("A", 10), ("B", 10), ("A", 12)])
+@pytest.mark.parametrize("order", ["ABAB", "BABA"])
+@pytest.mark.parametrize("reason", ["carrier", "group"])
+def test_mixed_v11_null_keeps_other_side_until_positions_return(old_match, client, empty, version, order, reason):
+    seed, load, switch, path, saved = old_match
+    switch()
+    _seed_v11_null(seed, empty)
+    people = [T[0]] if reason == "carrier" else T[:3]
+    seed(team="B" if empty == "A" else "A", version=version, retained=version >= 10,
+         change={"reason": reason, "people": people})
+    rounds = path.with_name("rounds.parquet")
+    original = rounds.read_bytes()
+    _move_plant(path, site=None, estimated=True)
+
+    def check_sparse(sequence, sampled):
+        entry = _reopen(load, sequence)
+        assert entry["seconds"] == 10 and entry["estimated"] is False
+        assert entry["snapshot"]["sampled"] == sampled
+        assert entry["snapshot"]["status"] == ("missing" if sampled is None else "ok")
+        if reason == "carrier":
+            assert entry["reason"] == "carrier" and entry["site"] == "B"
+            assert entry["route"] == "Catwalk" and entry["path"]["steps"] == ["via:Catwalk"]
+        else:
+            assert entry["reason"] == "plant" and entry["site"] is None
+            assert entry["route"] is None and entry["path"] is None
+        _check_economy(client, path, None, True)
+
+    check_sparse(order, None)
+    path.with_name("grenades.parquet").touch()
+    check_sparse(order[::-1], None)
+    # 完整帧里实际入口为 Apartments，缺进点前轨迹时只能依据旧记录。
+    frames = pl.read_parquet(saved)
+    if reason == "group":
+        ticks = pl.col("seconds").is_in([9.875, 10.0])
+        samples = frames.filter(ticks & (pl.col("steam_id") == T[0]))
+        remaining = frames.filter(~(ticks & pl.col("steam_id").is_in(people)))
+        frames = pl.concat([remaining, *[
+            samples.with_columns(steam_id=pl.lit(sid), has_bomb=pl.lit(None, dtype=pl.Boolean)) for sid in people
+        ]]).sort("tick")
+    frames.filter(pl.col("seconds") == 10).write_parquet(path)
+    check_sparse(order, 10)
+    rounds.write_bytes(original)
+    frames.write_parquet(path)
+    actual = _reopen(load, order[::-1])
+    assert (actual["reason"], actual["seconds"], actual["site"]) == (reason, 10, "B")
+    assert actual["route"] == "Apartments" and actual["path"]["steps"] == ["via:Apartments"]
+    _check_economy(client, path, "B", False, 17)
+
+
+@pytest.mark.parametrize("order", ["ABAB", "BABA"])
+def test_two_v11_nulls_have_no_recoverable_old_entry(old_match, client, order):
+    seed, load, switch, path, saved = old_match
+    switch()
+    for team in "AB":
+        _seed_v11_null(seed, team)
+    _move_plant(path, site=None, estimated=True)
+    first = _reopen(load, order)
+    assert first["reason"] == "plant" and first["site"] is None and first["estimated"] is True
+    assert first["route"] is None and first["path"] is None
+    pl.read_parquet(saved).filter(pl.col("seconds") == 10).write_parquet(path)
+    measured = _reopen(load, order[::-1])
+    assert measured["reason"] == "carrier" and measured["site"] == "B" and measured["estimated"] is False
+    assert measured["route"] is None and measured["path"] is None
+    _check_economy(client, path, None, True)
+    path.write_bytes(saved)
+    assert _reopen(load, order)["route"] == "Apartments"
+
+
+@pytest.mark.parametrize("order", ["ABAB", "BABA"])
+@pytest.mark.parametrize("change", [
+    {"seconds": 10.125}, {"site": "A", "route": "TRamp"}, {"route": "Apartments"},
+], ids=["time", "target", "gate"])
+def test_conflicting_records_stay_disputed_after_first_migration(old_match, order, change):
+    seed, load, switch, path, saved = old_match
+    switch()
+    seed(team="A", version=9)
+    seed(team="B", version=10, retained=True, change=change)
+    entry = _reopen(load, order)
+    if "seconds" in change or "site" in change:
+        # 冲突的目标或时刻不能证明首次触发。17 秒下包是另一条独立记录。
+        assert (entry["reason"], entry["seconds"], entry["site"]) == ("plant", 17, "B")
+    else:
+        assert (entry["reason"], entry["seconds"], entry["site"]) == ("carrier", 10, "B")
+    assert entry["route"] is None and entry["path"] is None
+    path.with_name("grenades.parquet").touch()
+    assert _reopen(load, order[::-1]) == entry
+    path.write_bytes(saved)
+    actual = _reopen(load, order)
+    assert (actual["reason"], actual["seconds"], actual["route"]) == ("carrier", 10, "Apartments")
+
+
+@pytest.mark.parametrize("order", ["ABAB", "BABA"])
+def test_opposite_targets_do_not_prove_observed_time(old_match, client, order):
+    seed, load, switch, path, saved = old_match
+    switch()
+    seed(team="A", version=9)
+    seed(team="B", version=10, retained=True, change={"site": "A", "route": "TRamp"})
+    _move_plant(path, None, True)
+    entry = _reopen(load, order)
+    assert entry["reason"] == "plant" and entry["estimated"] and entry["seconds"] == 10
+    assert entry["site"] is None and entry["route"] is None
+    path.with_name("grenades.parquet").touch()
+    assert _reopen(load, order[::-1]) == entry
+    pl.read_parquet(saved).filter(pl.col("seconds") == 10).write_parquet(path)
+    actual = _reopen(load, order)
+    assert actual["reason"] == "carrier" and actual["site"] == "B" and not actual["estimated"]
+    assert actual["route"] is None
+    _check_economy(client, path, None, True)
