@@ -2,16 +2,14 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Outlet, RouterProvider, ScrollRestoration, createBrowserRouter } from 'react-router'
 
-import { NotFound } from './components/Page'
+// 先注册 Tailwind 层叠顺序，避免页面样式先声明 utilities 导致基础重置覆盖按钮和布局。
+import './styles/index.css'
+import { Loading, NotFound, Page } from './components/Page'
 import './i18n'
 import { HomePage } from './pages/home/HomePage'
 import { ChooseTeamPage } from './pages/match/ChooseTeamPage'
 import { ProgressPage } from './pages/match/ProgressPage'
-import { EconomyTab } from './pages/report/EconomyTab'
-import { OverviewTab } from './pages/report/OverviewTab'
-import { ReportPage } from './pages/report/ReportPage'
 import { UploadPage } from './pages/upload/UploadPage'
-import './styles/index.css'
 
 function Root() {
   return (
@@ -26,6 +24,7 @@ function Root() {
 const router = createBrowserRouter([
   {
     element: <Root />,
+    hydrateFallbackElement: <Page><Loading /></Page>,
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/upload', element: <UploadPage /> },
@@ -34,10 +33,13 @@ const router = createBrowserRouter([
       { path: '/matches/:id/:team/progress', element: <ProgressPage /> },
       {
         path: '/matches/:id/:team',
-        element: <ReportPage />,
+        lazy: async () => ({ Component: (await import('./pages/report/ReportPage')).ReportPage }),
         children: [
-          { index: true, element: <OverviewTab /> },
-          { path: 'economy', element: <EconomyTab /> },
+          { index: true, lazy: async () => ({ Component: (await import('./pages/report/OverviewTab')).OverviewTab }) },
+          { path: 'economy', lazy: async () => ({ Component: (await import('./pages/report/EconomyTab')).EconomyTab }) },
+          // 地图由 ReportPage 保持挂载，便于点选手后返回继续比较。
+          { path: 'positions', element: <></> },
+          { path: 'players', lazy: async () => ({ Component: (await import('./pages/report/PlayersTab')).PlayersTab }) },
         ],
       },
       { path: '*', element: <NotFound /> },

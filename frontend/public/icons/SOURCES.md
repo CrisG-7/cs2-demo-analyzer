@@ -1,0 +1,85 @@
+# CS2 Panorama 图标
+
+使用与 0.4.0 原型一致的 [Panorama 原始提取件](https://github.com/Juknum/counter-strike-icons/tree/887f3e5fc9191000c762fda393327b0552998e95/cs2/panorama/images)，[Steam 构建号 27215354](https://github.com/Juknum/counter-strike-icons/blob/887f3e5fc9191000c762fda393327b0552998e95/cs2_version.txt)。
+
+`equipment/` 来自 `icons/equipment/`，`deathnotice/` 来自 `hud/deathnotice/`，文件名、图形和方向不变。逐文件对照 Git blob SHA-1，资源只在本地读取。仅供本地产品评审，对外发布前需核实素材授权。
+
+| 本地文件 | Git blob SHA-1 |
+| --- | --- |
+| `deathnotice/blind_kill.svg` | `9629c75ea5634b48c110c1215d610e0b319dadb5` |
+| `deathnotice/icon_headshot.svg` | `c84d64113df9e6327de1e2d9cc8fb8fcd330c1a2` |
+| `deathnotice/inairkill.svg` | `77eafb391e9b54098996ce0aa1f43da42f37cdc8` |
+| `deathnotice/noscope.svg` | `4fb9cdb6f5b063ea01586f991fff38781df9134b` |
+| `deathnotice/penetrate.svg` | `1ec06a2748cb1482ff5482a8b5c0f233d9535d68` |
+| `deathnotice/smoke_kill.svg` | `0eff692870d529a47d1f5bf32db63b1151241203` |
+| `equipment/ak47.svg` | `7ade7b5ed379ff26c98a5168e59309304081a17a` |
+| `equipment/aug.svg` | `4b1a1b8f501904d2d347ca16156a0921c78564f3` |
+| `equipment/awp.svg` | `1f05ba2bb498a723d682820d735512cf0ba4781f` |
+| `equipment/bayonet.svg` | `54d0b7816a58f5054772bd0ce69248277e04e01f` |
+| `equipment/bizon.svg` | `275df92216f881092c5d5f533316c2a8c5ffd4b7` |
+| `equipment/cz75a.svg` | `2b7f9f9ea490cfb690b0653283cd4821bda1a9fa` |
+| `equipment/deagle.svg` | `3a851e66e159b2ccda57f33663d17d47ed44e5bd` |
+| `equipment/decoy.svg` | `a69622e163ffb391d9fb101ae71a613cd5c369ca` |
+| `equipment/elite.svg` | `8ae6341638b3b47b9467758f9a1bfbe667564372` |
+| `equipment/famas.svg` | `653ad66d73f4a718b35b306a4262d0012737bb3e` |
+| `equipment/fiveseven.svg` | `0d65d3d3e86de2f09e94b4760811fb6042e7dc67` |
+| `equipment/flashbang.svg` | `aa6c75ecf804b9d5340ef3e31c093fc5ac5aabdc` |
+| `equipment/g3sg1.svg` | `5f85d20e75cf1a8d507e07b8ec450a44e89bfd62` |
+| `equipment/galilar.svg` | `9a974770fcbafb7c3052e10844de026708b62c19` |
+| `equipment/glock.svg` | `1a9bc0e8732687f8b9e22daf698ebed19e64d9fb` |
+| `equipment/hegrenade.svg` | `0373a20d7950520c77c99c426c5c70df89fe4755` |
+| `equipment/hkp2000.svg` | `bf41676ca57fc84571ed45e129b5a7298b23aec1` |
+| `equipment/incgrenade.svg` | `1b64c116ead46b79b41f2839da72eee6f103d650` |
+| `equipment/inferno.svg` | `19591a8998e73709b145243a0e377feffb57d76e` |
+| `equipment/knife.svg` | `a473ea8578b7521f2a21fea07c16f6c3fb6d86b2` |
+| `equipment/knife_bowie.svg` | `6ae7c5fb3900f6a47139ba19ba2c3eb61eead964` |
+| `equipment/knife_butterfly.svg` | `cb678449b7ea72fed0b387d78eec4b2e3c3785a2` |
+| `equipment/knife_canis.svg` | `f92906d5ec51c05680945f0bb80c502a1c2d73b3` |
+| `equipment/knife_cord.svg` | `d1bb70b6f98977b5486de40ac68d2b792ffc7346` |
+| `equipment/knife_css.svg` | `337e27f921e188393aa929b03e15567558377501` |
+| `equipment/knife_falchion.svg` | `7af6303d3c069d368211ef4e54f4e6a16b2832ff` |
+| `equipment/knife_flip.svg` | `08c653d62796d31d7ab4bff3a5e86840c8bdf871` |
+| `equipment/knife_gut.svg` | `37a484b334e160f159f9e15975f2ed16d63d5f8f` |
+| `equipment/knife_gypsy_jackknife.svg` | `203b3cf65c26c0463442436d7d6d3b9276e73008` |
+| `equipment/knife_karambit.svg` | `f26d9a6972b145804d3ba44c6e4152b51920b70d` |
+| `equipment/knife_kukri.svg` | `5849d162f9baefbe17129de36283a64fe8e5a3c4` |
+| `equipment/knife_m9_bayonet.svg` | `2e9610819e974b1f92edceec919d4c2f94f6da16` |
+| `equipment/knife_outdoor.svg` | `bacee4a27287c9033cc51b02a402371f8340f48a` |
+| `equipment/knife_push.svg` | `765ed30c6436294268320edf89d4567d4069b5ba` |
+| `equipment/knife_skeleton.svg` | `75ce005b5758d0829dcedc4256ecc08786f83201` |
+| `equipment/knife_stiletto.svg` | `4c1fb89f945308c2657ace4afce8f63f38def809` |
+| `equipment/knife_survival_bowie.svg` | `38bdb97ae3be649be6e6d83343430c60d995ae61` |
+| `equipment/knife_t.svg` | `98d48a3edce79077b6bfe805d4b35fc96ad200bd` |
+| `equipment/knife_tactical.svg` | `f8af53ae0c0dd466c9ebe1cfb159c32d8d10f642` |
+| `equipment/knife_twinblade.svg` | `7ba614698875ff1971c295d912053baa438a1450` |
+| `equipment/knife_ursus.svg` | `9abb1a4e75fef0e1cf231193f06d37eb822ea54c` |
+| `equipment/knife_widowmaker.svg` | `3fe846cbc1eeb7585f9e38c089ead09241434705` |
+| `equipment/knifegg.svg` | `e9cad6d20af27eb0936e148dea43d28e8ed07803` |
+| `equipment/m249.svg` | `9b6bb3905e700a556380aa86591bde252759ff8c` |
+| `equipment/m4a1.svg` | `fce7855d168ef5873f796900ad4ae0a3118988c3` |
+| `equipment/m4a1_silencer.svg` | `fd3aef97be7d2b3401cec8182365a522729de2a1` |
+| `equipment/m4a1_silencer_off.svg` | `8576c15179b9a7fbfbe4a523a483ff64b351516a` |
+| `equipment/mac10.svg` | `fecb40eea00c064b0bcaf924ad38366b9972ea37` |
+| `equipment/mag7.svg` | `a3ffb50225758842a27fd984b6379117f44c10cd` |
+| `equipment/molotov.svg` | `f0a0365f59ee1a11e61f7fd87df112b1a07c6bd0` |
+| `equipment/mp5sd.svg` | `ba9ac3d5edb29edc607b23d5e7b3f4feaf1247b4` |
+| `equipment/mp7.svg` | `73a416225e7111fb327df8a3672ed1c59faffc15` |
+| `equipment/mp9.svg` | `c63f92e2a39a0dd050bd21d23994ca3762c2e4b1` |
+| `equipment/negev.svg` | `446974277b01cae1d5a6c7d1231f952c9e1d73c4` |
+| `equipment/nova.svg` | `2c440495241ab6f25d75caf3a858e84d6160b577` |
+| `equipment/p2000.svg` | `cd1c6f9a15785ffcd4fa3d3fa86f169383db4d29` |
+| `equipment/p250.svg` | `bca621a3fce6f0489ca14eef97cc3bb3a826d9eb` |
+| `equipment/p90.svg` | `d930a869ab3849cdc95c1f302301b2a037e6cb62` |
+| `equipment/planted_c4.svg` | `59bc52ba2beb6866ae068f915fdfec23377c26fc` |
+| `equipment/revolver.svg` | `47ebf29314822a450ba2579604877c56b12adf54` |
+| `equipment/sawedoff.svg` | `ecf8d9c24a58190c959827712017150a55246902` |
+| `equipment/scar20.svg` | `c992c2802f86543f7a4176d01fa6d98ba41445ed` |
+| `equipment/sg556.svg` | `93431b54f2f2fdcb7b46bac46fe2ee27ebf6df6e` |
+| `equipment/smokegrenade.svg` | `f43843262df0bcab717a9ba0cda6b96081e01e1c` |
+| `equipment/ssg08.svg` | `a9d12aeb5abc4a7ecb2f7c04482c13fa7015da2f` |
+| `equipment/taser.svg` | `3b4b44efd4cef5120f12f48be7f55f6ad26502cb` |
+| `equipment/tec9.svg` | `889d1dc375e0bfaa39d7393d3b50d3f88888493c` |
+| `equipment/ump45.svg` | `21ed180d4d61c539c01cbe24ee55f74a5ff40591` |
+| `equipment/usp_silencer.svg` | `1b4a175a9dbfc890dfc4118460abce3d408dea85` |
+| `equipment/usp_silencer_off.svg` | `b368abd961397f40dd0cdeca239c0de0a64a2028` |
+| `equipment/xm1014.svg` | `7aae8fcc49f881278c82eb1684383374945fa580` |

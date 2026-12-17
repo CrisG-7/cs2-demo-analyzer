@@ -13,8 +13,8 @@ from typing import Any
 import polars as pl
 
 from analysis.checklist import Match, round_table
+from analysis.rules import SNIPER_WEAPONS
 
-SNIPER_WEAPONS = frozenset({"awp", "ssg08", "g3sg1", "scar20"})
 GRENADE_TYPES = ("smoke", "flashbang", "he", "molotov", "decoy")
 
 

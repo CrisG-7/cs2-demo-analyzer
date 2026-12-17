@@ -36,7 +36,8 @@
     "target_saved": "时间耗尽",
     "t_surrender": "T 方投降",
     "ct_surrender": "CT 方投降",
-    "round_draw": "平局"
+    "round_draw": "平局",
+    "unknown": "未知"
   },
   "error": {
     "not_a_demo": "这不是 CS2 demo 文件。请选择从比赛平台下载的 .dem 文件。",
@@ -49,49 +50,100 @@
     "analysis_failed": "分析没有完成。请稍后重新上传。"
   },
   "home": {
-    "hero": {
-      "label": "[ CS2 赛前对手分析 ]",
-      "titleLine1": "未开局",
-      "titleLine2": "先知彼",
-      "description": "上传对手的 demo，开赛前看清他们怎么起枪、守哪里、走哪条路。",
-      "upload": "上传 demo"
-    },
-    "summary": {
-      "label": "[ AI 要点摘要 ]",
-      "title": "怎么打这个对手",
-      "point1": "两次输掉手枪局，下一回合都强起。",
-      "point2": "T 方 12 回合里有 7 次打 B 点。",
-      "point3": "CT 方 12 回合里有 9 次只留一人守 A 点。"
-    },
-    "evidence": {
-      "title": "每条结论都带回合号",
-      "note": "进游戏就能核对"
-    },
-    "positions": {
-      "label": "[ 站位与路线 ]",
-      "title": "守哪里，走哪条路",
-      "legendCt": "CT 默认站位",
-      "legendT": "T 进攻路线",
-      "legendCount": "×7 = 出现 7 次",
-      "ctFinding": "A 点只留一人 ×9",
-      "tFinding": "进攻 B 点 ×7"
+    "topLabel": "CS2 Demo 分析首页",
+    "featuresLabel": "分析功能",
+    "kicker": "CS2 赛前对手分析",
+    "subtitle": "上传一场 demo，看对手的经济、路线和选手表现。",
+    "upload": "上传 demo",
+    "explore": "查看示例报告",
+    "back": "回到顶部",
+    "sample": "示例 · 21 回合",
+    "plannedSample": "规划示例 · 21 回合",
+    "buyLabel": "购买选择",
+    "resultLabel": "胜 / 负",
+    "scenarioLabel": "选择经济局面",
+    "sideLabel": "切换攻守方",
+    "athLabel": "选择队员",
+    "nameLabel": "选手",
+    "firstLabel": "首杀 / 首死",
+    "sniperLabel": "狙击击杀",
+    "kdaLabel": "击杀 / 死亡 / 助攻",
+    "openingRounds": "首杀",
+    "noAssist": "— 助攻未记录",
+    "line1": "未开局",
+    "line2": "先知彼",
+    "brief": {
+      "label": "AI 要点摘要",
+      "title": "对手有哪些习惯？",
+      "intro": "展开一条观察，查看对应回合。"
     },
     "economy": {
-      "label": "[ 经济 ]",
-      "title": "什么时候强起",
-      "column": "胜 / 负",
-      "afterLostPistol": "手枪局输后",
-      "losingStreak": "连败后",
-      "againstEco": "对方 eco 时"
+      "label": "经济决策",
+      "title": "什么时候会强起？",
+      "intro": "切换局面，对比下一局的购买和胜负。"
     },
     "players": {
-      "label": "[ 选手 ]",
-      "title": "谁拿狙，谁打第一个",
-      "column": "首杀 / 首死",
-      "k1": "狙击手 · 常守中路",
-      "m4": "突破手 · 常守 B 点",
-      "r7": "自由人 · 常守 A 点"
-    }
+      "label": "选手习惯",
+      "title": "谁最常拿到首杀？",
+      "intro": "选择一位选手，查看攻守常去位置和首杀回合。"
+    },
+    "positions": {
+      "label": "站位与路线",
+      "title": "他们从哪进点？",
+      "intro": "选一条路线，查看走过这条路的回合。"
+    },
+    "defense": {
+      "title": "他们常一起前压吗？",
+      "intro": "对比开局 20 秒内单人前压和团队前压的回合。"
+    },
+    "insights": [
+      {
+        "title": "连输两局后，下一局都强起",
+        "evidence": "三次强起中，只有 R05 获胜。"
+      },
+      {
+        "title": "进攻A点时，常走 A1",
+        "evidence": "4 次先进入A点，3 次走 A1，另一次走拱门。"
+      },
+      {
+        "title": "单人前压比团队前压更常见",
+        "evidence": "9 个 CT 回合中，4 局只有单人前压，2 局有队友在同层同区同时前压。"
+      }
+    ],
+    "buys": [
+      {
+        "name": "输掉手枪局",
+        "type": "半起",
+        "note": "上半场丢掉手枪局，第二局半起扳平。"
+      },
+      {
+        "name": "连输两局后",
+        "type": "强起",
+        "note": "两连败后的三次强起，只在 R05 拿分。"
+      },
+      {
+        "name": "对方 eco 时",
+        "type": "全起",
+        "note": "下半场赢下手枪局，下一局全起再拿一分。"
+      }
+    ],
+    "attack": "T 进攻",
+    "ct": "CT 防守",
+    "spot": {
+      "CT": "CT · 常去位置",
+      "T": "T · 常去位置"
+    },
+    "defenses": [
+      "仅单人前压",
+      "团队前压",
+      "无人前压"
+    ],
+    "attacks": [
+      "A1 → A",
+      "拱门 → A",
+      "B二楼 → B",
+      "未进点"
+    ]
   },
   "upload": {
     "title": "上传对手的 demo",
@@ -169,53 +221,43 @@
     "sections": "报告内容",
     "overview": "概览",
     "economy": "经济",
-    "won": "{{name}} 赢",
-    "lost": "{{name}} 输"
+    "positions": "站位与路线",
+    "players": "选手",
+    "example_one": "[ 示例 · {{count}} 回合 ]",
+    "example_other": "[ 示例 · {{count}} 回合 ]"
   },
   "timeline": {
     "title": "[ 回合时间线 ]",
-    "legend": "实心 = {{name}} 赢　空心 = 输　顶部金条 = 手枪局",
-    "half1": "上半场 · {{name}} {{side}}",
-    "half2": "下半场 · {{name}} {{side}}",
     "overtime": "加时 {{n}} · {{side}}",
-    "pistol": "{{round}}，手枪局"
+    "legend": "■ 实心 = {{name}} 赢　□ 空心 = 输　顶部红条 = 手枪局"
   },
   "overview": {
-    "title": "[ 每回合 ]",
+    "title": "每回合",
     "round": "回合",
     "winner": "胜方",
     "end": "回合结束",
-    "note": "金额是买完以后的人均装备价值。",
+    "note": "金额为人均装备价值",
     "opponent": "对方"
   },
   "summary": {
-    "title": "[ 比赛概况 ]",
-    "halves": "半场比分（{{a}} : {{b}}）",
+    "title": "比赛概况",
     "half1": "上半场 · {{side}}",
     "half2": "下半场 · {{side}}",
-    "overtime": "加时",
-    "pistols": "手枪局",
-    "won": "{{round}} · 胜",
-    "lost": "{{round}} · 负",
-    "buys_one": "{{name}} 怎么起（{{count}} 回合）",
-    "buys_other": "{{name}} 怎么起（{{count}} 回合）",
-    "count": "{{rounds}} 次 · {{wins}} 胜",
+    "stats": "局数 / 赢局数",
     "link": "看关键经济局 →"
   },
   "economy": {
     "buysTitle": "他们怎么起",
     "times": "次数",
-    "winLoss": "胜 / 负",
+    "winLoss": "赢 / 输",
     "round": "回合",
     "count_one": "{{count}} 次",
     "count_other": "{{count}} 次",
     "fullNote": "赢下手枪局后的下一回合一律算全起。",
-    "phoneNote": "数字是 {{name}} 的胜 / 负。赢下手枪局后的下一回合一律算全起。",
+    "phoneNote": "数字是 {{name}} 的赢 / 输。赢下手枪局后的下一回合一律算全起。",
     "keyTitle": "关键经济局",
     "result": "结果",
     "why": "为什么",
-    "won": "赢",
-    "lost": "输",
     "keyNote": "只列 eco、半起、强起，和全起却被翻盘的回合。原因由前几回合推算。",
     "none": "他们整场都在正常起枪，没有需要解释的经济局。",
     "reason": {
@@ -232,23 +274,75 @@
       "last_round_of_half": "半场最后一回合",
       "opponent_on_11": "对方 11 分",
       "opponent_match_point": "对方赛点"
-    }
+    },
+    "buyType": "买法"
   },
   "round": {
-    "buys": "[ 双方购买 ]",
+    "score": "局后比分",
     "teamValue": "全队装备价值",
-    "averageValue": "人均装备价值",
-    "moneyLeft": "人均剩余金钱",
+    "averageValue": "人均装备",
+    "moneyLeft": "人均剩余",
     "kills": "[ 击杀顺序 ]",
-    "killed": "击杀",
+    "empty": "本回合无击杀",
+    "missing": "击杀记录不可用",
+    "partial": "部分击杀记录不完整",
+    "orderUnknown": "同刻事件顺序未确认",
     "suicide": "摔死 / 自杀",
     "c4": "C4",
     "headshot": "爆头",
-    "ending": "[ 下包和结束 ]",
+    "thrusmoke": "穿烟",
+    "airborne": "空中",
+    "noscope": "盲狙",
+    "penetrated": "穿透",
+    "attackerblind": "致盲时击杀",
     "site": "下包点",
     "noPlant": "没有下包",
-    "plantTime": "下包时间",
-    "end": "回合结束",
+    "plantTime": "开始下包",
+    "estimated": "估算",
+    "result": "回合结果",
+    "winner": "{{team}}（{{side}}）获胜",
     "close": "关闭"
+  },
+  "player": {
+    "missing": "选手明细未记录。",
+    "visits": "CT / T 按可确认的到访回合数统计。",
+    "noAssists": "「—」表示助攻未记录。",
+    "kills": "首杀",
+    "deaths": "首死",
+    "sniper": "狙击击杀",
+    "utility": "常用道具",
+    "used": "使用回合",
+    "types": {
+      "smoke": "烟雾弹",
+      "flash": "闪光弹",
+      "fire": "燃烧类",
+      "he": "高爆手雷"
+    },
+    "atLeast_one": "至少 {{count}} 次",
+    "atLeast_other": "至少 {{count}} 次",
+    "missingRounds_one": "未记录 · {{count}} 回合",
+    "missingRounds_other": "未记录 · {{count}} 回合"
+  },
+  "evidence": {
+    "positions": "[ 第 20 秒站位 ]",
+    "push": "CT 前压",
+    "route": "T 路线",
+    "solo": "单人前压",
+    "team": "团队前压"
+  },
+  "outcome": {
+    "won": "赢",
+    "lost": "输",
+    "draw": "平局",
+    "unknown": "未知"
+  },
+  "gear": {
+    "smokegrenade": "烟雾弹",
+    "flashbang": "闪光弹",
+    "molotov": "燃烧瓶",
+    "incgrenade": "燃烧弹",
+    "hegrenade": "高爆手雷",
+    "decoy": "诱饵弹",
+    "inferno": "燃烧伤害"
   }
 }

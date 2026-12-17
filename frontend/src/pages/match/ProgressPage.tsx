@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useParams } from 'react-router'
 
 import { LoadFailed, Loading, NotFound, Page, PageTitle } from '@/components/Page'
 import { SectionLabel } from '@/components/SectionLabel'
@@ -42,6 +42,8 @@ export function ProgressPage() {
 function ProgressView({ match }: { match: Progress | MatchDetail }) {
   const { t } = useTranslation()
   const teamName = useTeamName()
+  const { state } = useLocation()
+  const tab: routes.ReportTab = Object.hasOwn(routes.reportTabs, state?.tab) ? state.tab : 'overview'
   const focus = 'focus' in match ? match.focus : null
   const status = match.status === 'reading' ? 'running' : match.status
   const teams = match.teams.A && t('common.vs', { a: teamName(match.teams, 'A'), b: teamName(match.teams, 'B') })
@@ -65,7 +67,7 @@ function ProgressView({ match }: { match: Progress | MatchDetail }) {
       {status === 'running' && <p className="text-text-2">{t('progress.leave')}</p>}
       {status === 'ready' && focus && (
         <div>
-          <Link to={routes.report(match.id, focus)} className={buttonVariants({ variant: 'primary' })}>
+          <Link to={routes.reportTabs[tab](match.id, focus)} state={state} className={buttonVariants({ variant: 'primary' })}>
             {t('progress.view')}
           </Link>
         </div>

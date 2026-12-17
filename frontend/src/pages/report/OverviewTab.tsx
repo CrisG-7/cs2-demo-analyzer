@@ -2,191 +2,138 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { BuyTag } from '@/components/BuyTag'
-import { SectionLabel } from '@/components/SectionLabel'
 import { SideTag } from '@/components/SideTag'
-import type { Buy } from '@/lib/api'
+import type { RoundSummary } from '@/lib/api'
 import { money, roundTag } from '@/lib/format'
 import * as routes from '@/lib/routes'
 import { useIsPhone } from '@/lib/useIsPhone'
-import { cn } from '@/lib/utils'
 
+import { Panel, PanelTitle } from './Panel'
 import { type ReportContext, useReport } from './ReportPage'
-import { RoundButton } from './RoundButton'
+import { outcome, sectionRows } from './results'
 
 export function OverviewTab() {
   const { t } = useTranslation()
   const context = useReport()
   const isPhone = useIsPhone()
   return (
-    <div className="flex flex-wrap items-start gap-6">
-      <section aria-labelledby="rounds-title" className="flex min-w-0 flex-[999_1_560px] flex-col gap-2.5">
-        <h2 id="rounds-title" className="leading-none">
-          <SectionLabel>{t('overview.title')}</SectionLabel>
-        </h2>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_256px] xl:grid-cols-[minmax(0,1fr)_320px]">
+      <Panel>
+        <PanelTitle note={t('overview.note')}>{t('overview.title')}</PanelTitle>
         {isPhone ? <RoundList {...context} /> : <RoundTable {...context} />}
-        {!isPhone && <p className="text-aux text-text-3">{t('overview.note')}</p>}
-      </section>
+      </Panel>
       <Summary {...context} />
     </div>
   )
 }
 
-function RoundTable({ report, focus, opponent, focusName, opponentName, openRound }: ReportContext) {
+function Winner({ item }: { item: RoundSummary }) {
   const { t } = useTranslation()
-  const names = { [focus]: focusName, [opponent]: opponentName }
+  if (!item.winner) return item.win_reason === 'round_draw' ? '—' : t('outcome.unknown')
+  const side = item.teams[item.winner].side
+  return <strong className={side === 'CT' ? 'text-side-ct' : 'text-side-t'}>{side}</strong>
+}
+
+function TeamBuy({ team }: { team: RoundSummary['teams']['A'] }) {
   return (
-    <div className="overflow-x-auto border border-border bg-panel">
-      <table className="w-full min-w-160 border-collapse">
-        <thead>
-          <tr className="text-left font-mono text-label-sm text-text-3 *:border-b *:border-border *:px-3 *:py-2.5 *:font-normal en:tracking-label">
-            <th scope="col">{t('overview.round')}</th>
-            <th scope="col">{t('overview.winner')}</th>
-            <th scope="col">{focusName}</th>
-            <th scope="col">{opponentName}</th>
-            <th scope="col">{t('overview.end')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {report.rounds.map(({ round, winner, win_reason, teams }) => (
-            <tr key={round} className="*:border-b *:border-border *:px-3 *:py-2 last:*:border-b-0">
-              <td>
-                <RoundButton round={round} onOpen={openRound} />
-              </td>
-              <td className={cn('font-display text-lead font-semibold wrap-anywhere', winner !== focus && 'text-text-2')}>
-                {winner ? names[winner] : '—'}
-              </td>
-              <td>
-                <span className="flex flex-wrap items-center gap-2">
-                  <SideTag side={teams[focus].side} />
-                  <BuyTag buy={teams[focus].buy} />
-                  <span className="font-mono text-label text-text-2">{money(teams[focus].equipment)}</span>
-                </span>
-              </td>
-              <td>
-                <span className="flex flex-wrap items-center gap-2">
-                  <BuyTag buy={teams[opponent].buy} />
-                  <span className="font-mono text-label text-text-2">{money(teams[opponent].equipment)}</span>
-                </span>
-              </td>
-              <td className="text-aux text-text-2">{t(`reason.${win_reason}`)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <span className="flex flex-wrap items-center gap-1.5">
+      <SideTag side={team.side} />
+      <BuyTag buy={team.buy} />
+      <span className="font-mono text-label text-text-2">{money(team.equipment)}</span>
+    </span>
   )
 }
 
-// 手机上每回合一行，不用横向滑动。
-function RoundList({ report, focus, opponent, focusName, openRound }: ReportContext) {
+function RoundTable({ report, focus, opponent, focusName, opponentName }: ReportContext) {
   const { t } = useTranslation()
   return (
-    <ul className="border border-border bg-panel">
-      {report.rounds.map(({ round, winner, win_reason, teams }) => (
-        <li
-          key={round}
-          className="grid grid-cols-[52px_minmax(0,1fr)] gap-x-2.5 gap-y-1 border-b border-border px-3 py-2.5 last:border-b-0"
-        >
-          <RoundButton round={round} onOpen={openRound} className="row-span-2 self-start px-1.5" />
-          <span className="text-aux wrap-anywhere text-text-3">
-            {winner && (
-              <>
-                <span className={winner === focus ? 'text-text' : 'text-text-2'}>
-                  {t(winner === focus ? 'report.won' : 'report.lost', { name: focusName })}
-                </span>
-                {' · '}
-              </>
-            )}
-            {t(`reason.${win_reason}`)}
+    <table className="w-full border-collapse">
+      <thead>
+        <tr className="text-left font-mono text-label-sm wrap-anywhere text-text-3 *:px-2.5 *:py-2.5 *:font-normal xl:*:px-4 en:tracking-label">
+          <th scope="col" className="w-px whitespace-nowrap">{t('overview.round')}</th>
+          <th scope="col" className="w-px whitespace-nowrap">{t('overview.winner')}</th>
+          <th scope="col">{focusName}</th>
+          <th scope="col">{opponentName}</th>
+          <th scope="col">{t('overview.end')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {report.rounds.map((item) => (
+          <tr key={item.round} className="border-t border-border *:px-2.5 *:py-2.5 xl:*:px-4">
+            <th scope="row" className="text-left font-mono text-label font-normal">{roundTag(item.round)}</th>
+            <td><Winner item={item} /></td>
+            <td><TeamBuy team={item.teams[focus]} /></td>
+            <td><TeamBuy team={item.teams[opponent]} /></td>
+            <td className="text-aux text-text-2">{t(`reason.${item.win_reason ?? 'unknown'}`)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+// 手机每局一行，两队金额和当局阵营都保留。
+function RoundList({ report, focus, opponent, focusName, opponentName }: ReportContext) {
+  const { t } = useTranslation()
+  return (
+    <ol className="divide-y divide-border">
+      {report.rounds.map((item) => (
+        <li key={item.round} className="grid gap-1.5 px-4 py-3 text-aux">
+          <span className="flex flex-wrap items-center gap-x-2">
+            <strong className="font-mono text-label">{roundTag(item.round)}</strong>
+            <span>{t('overview.winner')} <Winner item={item} /></span>
+            <span className="ml-auto text-text-2">{t(`reason.${item.win_reason ?? 'unknown'}`)}</span>
           </span>
-          <span className="flex flex-wrap items-center gap-1.5 text-label">
-            <SideTag side={teams[focus].side} />
-            <BuyTag buy={teams[focus].buy} />
-            <span className="text-text-3">{t('overview.opponent')}</span>
-            <BuyTag buy={teams[opponent].buy} />
-          </span>
+          {[focus, opponent].map((team) => (
+            <span key={team} className="grid grid-cols-[1fr_auto] items-center gap-2">
+              <span className="wrap-anywhere text-text-2">{team === focus ? focusName : opponentName}</span>
+              <TeamBuy team={item.teams[team]} />
+            </span>
+          ))}
         </li>
       ))}
-    </ul>
+    </ol>
   )
 }
 
-const BAR: Record<Buy, string> = {
-  full: 'bg-buy-full',
-  half: 'bg-buy-half',
-  force: 'bg-buy-force',
-  eco: 'bg-buy-eco',
-  pistol: 'bg-accent',
-}
-
-function Summary({ report, focus, focusName, opponentName, openRound }: ReportContext) {
+function Summary({ report, focus, opponent }: ReportContext) {
   const { t } = useTranslation()
-  const total = report.rounds.length
   return (
-    <section aria-labelledby="summary-title" className="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">
-      <h2 id="summary-title" className="leading-none">
-        <SectionLabel>{t('summary.title')}</SectionLabel>
-      </h2>
-      <div className="flex flex-col gap-4.5 border border-border bg-panel p-4.5">
-        <div className="flex flex-col gap-2">
-          <span className="text-aux wrap-anywhere text-text-2">
-            {t('summary.halves', { a: focusName, b: opponentName })}
-          </span>
-          <div className="grid grid-cols-2 gap-2">
-            {report.halves.map(({ half, side, wins, losses }) => (
-              <div key={half ?? 'overtime'} className="border border-border px-3 py-2.5">
-                <span
-                  className={cn(
-                    'block font-mono text-label-sm en:tracking-label',
-                    side === 'CT' ? 'text-side-ct' : side === 'T' ? 'text-side-t' : 'text-text-3',
-                  )}
-                >
-                  {half ? t(`summary.half${half}`, { side }) : t('summary.overtime')}
-                </span>
-                <span className="font-display text-num font-semibold">{`${wins} : ${losses}`}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-aux text-text-2">{t('summary.pistols')}</span>
-          <div className="flex flex-wrap gap-2">
-            {report.pistols.map(({ round, winner }) => (
-              <RoundButton key={round} round={round} onOpen={openRound}>
-                {winner
-                  ? t(winner === focus ? 'summary.won' : 'summary.lost', { round: roundTag(round) })
-                  : roundTag(round)}
-              </RoundButton>
-            ))}
-          </div>
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-aux wrap-anywhere text-text-2">
-            {t('summary.buys', { name: focusName, count: total })}
-          </span>
-          {report.buys.map(({ buy, rounds, wins }) => (
-            <div key={buy} className="grid grid-cols-[76px_minmax(0,1fr)_96px] items-center gap-2.5">
-              <BuyTag buy={buy} />
-              <span className="h-1.5 bg-raised">
-                <span
-                  className={cn('block h-1.5 opacity-70', BAR[buy])}
-                  style={{ width: `${Math.round((rounds.length / total) * 100)}%` }}
-                />
-              </span>
-              <span className="text-right font-mono text-label text-text-2">
-                {t('summary.count', { rounds: rounds.length, wins })}
-              </span>
+    <Panel>
+      <PanelTitle>{t('summary.title')}</PanelTitle>
+      {sectionRows(report.rounds, report.sections).map(({ items, score, overtime, half, sides }) => {
+        const side = sides[focus]
+        return (
+          <div key={items[0]?.round} className="border-b border-border px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <strong>{overtime ? t('timeline.overtime', { n: overtime, side }) : t(`summary.half${half}`, { side })}</strong>
+              <span className="font-display text-num leading-tight font-semibold">{score[focus]} : {score[opponent]}</span>
             </div>
-          ))}
-        </div>
-        <Link
-          to={routes.economy(report.id, focus)}
-          preventScrollReset
-          className="w-fit text-aux text-accent underline hover:text-accent-hover"
-        >
-          {t('summary.link')}
-        </Link>
-      </div>
-    </section>
+            {items.filter((item) => item.pistol).map((item) => (
+              <p key={item.round} className="mt-2 flex justify-between gap-2 text-aux text-text-2">
+                <span>{t('buy.pistol')} · <span className="font-mono text-label">{roundTag(item.round)}</span></span>
+                <span>{t(`outcome.${outcome(item, focus)}`)}</span>
+              </p>
+            ))}
+          </div>
+        )
+      })}
+      <PanelTitle note={t('summary.stats')}>{t('economy.buysTitle')}</PanelTitle>
+      <dl>
+        {report.buys.map(({ buy, rounds, wins }) => (
+          <div key={buy} className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+            <dt><BuyTag buy={buy} /></dt>
+            <dd className="font-mono text-aux">{rounds.length} / {wins}</dd>
+          </div>
+        ))}
+      </dl>
+      <Link
+        to={routes.reportTabs.economy(report.id, focus)}
+        preventScrollReset
+        className="inline-flex min-h-11 items-center px-4 text-aux text-accent-text hover:text-text"
+      >
+        {t('summary.link')}
+      </Link>
+    </Panel>
   )
 }

@@ -59,9 +59,14 @@ NAMES = {
 _SKIN_SUFFIX = re.compile(r"_(txz\d+|vip)$")
 
 
+def weapon_key(raw: str | None) -> str:
+    """去掉平台前后缀，保留实际事件名作为图标与统计标识。"""
+    return _SKIN_SUFFIX.sub("", (raw or "").removeprefix("weapon_"))
+
+
 def weapon_name(raw: str | None) -> str:
     """demo 里的武器名换成通用写法。没见过的原样返回。"""
-    name = _SKIN_SUFFIX.sub("", (raw or "").removeprefix("weapon_"))
+    name = weapon_key(raw)
     if name.startswith(("knife", "bayonet")):
         return "Knife"
     return NAMES.get(name, name)

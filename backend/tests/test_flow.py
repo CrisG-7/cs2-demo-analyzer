@@ -6,6 +6,7 @@
 import json
 import threading
 
+import polars as pl
 import pytest
 from match_factory import A_PLAYERS, B_PLAYERS, RoundSpec, make_match
 
@@ -196,8 +197,20 @@ def test_report_from_an_older_version_is_calculated_again(db, client, demo, matc
     url = f"/api/matches/{match_id}/analyses/A/report"
     expected = client.get(url).json()
     old = json.dumps({"halves": [], "pistols": [], "buys": [{"buy": "full", "rounds": 1}], "situations": []})
-    db.run("UPDATE analyses SET report_json = :old", old=old)
+    db.run("UPDATE analyses SET report_json = :old, advanced_json = NULL", old=old)
     assert client.get(url).json() == expected
+    assert client.get(url).json() == expected
+    # 202aaf3 已有两份缓存，不能沿用其中仅按轨迹统计的次数和全局分母。
+    stale = json.dumps({"version": 4, "players": [{"recorded": 3}]})
+    db.run("UPDATE analyses SET report_json=:stale, advanced_json='{}'", stale=stale)
+    assert client.get(url).json() == expected
+    assert client.get(url).json() == expected
+    base, advanced = db.run("SELECT report_json, advanced_json FROM analyses")[0]
+    assert json.loads(base)["players"] == expected["players"]
+    assert json.loads(advanced) == expected["advanced"]
+    assert expected["advanced"]["legacy"]
+    assert all(p["sniper"] is None for p in expected["players"])
+    assert demo.calls == ["roster", "parse"]
 
 
 def test_round_detail(client, demo, match_id):
@@ -401,3 +414,91 @@ def test_recent_statuses(db, client, demo):
 def test_recent_shows_at_most_50_newest_first(client, demo):
     ids = [upload(client) for _ in range(52)]
     assert [i[0] for i in recent(client)] == ids[::-1][:50]
+
+
+def test_version_five_retry_and_side_switch_without_original_demo(db, client, demo, match_id):
+    work()
+    start(client, match_id, "A")
+    work()
+    url = f"/api/matches/{match_id}/analyses"
+    expected = client.get(f"{url}/A/report").json()
+    stale = json.dumps({"version": 5, "players": [{"role": "opener"}]})
+    db.run("UPDATE analyses SET report_json=:stale, advanced_json='{}'", stale=stale)
+    path = db.path.parent / "matches" / match_id / "meta.json"
+    metadata = path.read_bytes()
+    path.unlink()
+    limited = client.get(f"{url}/A/report").json()
+    assert limited["advanced"]["unavailable"] and limited["players"] == []
+    assert all(limited[key] == expected[key] for key in ("rounds", "halves", "buys", "key_rounds"))
+    assert client.get(f"/api/matches/{match_id}/rounds/1").status_code == 503
+    start(client, match_id, "B")
+    work()
+    other = client.get(f"{url}/B/report").json()
+    assert other["focus"] == "B" and other["advanced"]["unavailable"]
+    assert other["rounds"] == expected["rounds"] and other["buys"]
+    path.write_bytes(metadata)
+    assert client.get(f"{url}/A/report").json() == expected
+    recovered = client.get(f"{url}/B/report").json()
+    assert all("sniper_kills" in p and p["a"] is None for p in recovered["players"])
+    assert recovered["advanced"]["evidence"] == expected["advanced"]["evidence"]
+    assert demo.calls == ["roster", "parse"]
+
+
+def test_detail_recovery_refreshes_both_cached_teams_and_rounds(db, client, demo, match_id):
+    work()
+    for team in "AB":
+        start(client, match_id, team)
+        work()
+
+    url = f"/api/matches/{match_id}"
+    directory = db.path.parent / "matches" / match_id
+
+    def reports():
+        def read(side):
+            return client.get(f"{url}/analyses/{side}/report").json()
+
+        a, b = read("A"), read("B")
+        assert a == read("A")
+        assert a["advanced"]["evidence"] == b["advanced"]["evidence"]
+        assert "_details" not in a and "_details" not in b
+        return a, b
+
+    original = reports()
+    assert original[0]["players"][0]["k"] == 3
+    assert original[1]["players"][0]["recorded"]["smoke"] == 3
+    path = directory / "kills.parquet"
+    saved = path.read_bytes()
+    path.unlink()
+    a, b = reports()
+    assert a["players"][0]["k"] is None
+    assert b["players"][0]["recorded"]["smoke"] == 0
+    assert not client.get(f"{url}/rounds/1").json()["kills_recorded"]
+    path.write_bytes(saved)
+    assert reports() == original
+    assert client.get(f"{url}/rounds/1").json()["kills_recorded"]
+
+    path = directory / "positions.parquet"
+    saved = path.read_bytes()
+    path.unlink()
+    assert reports()[0]["advanced"]["evidence"]["1"]["setup"]["CT"]["sampled"] is None
+    # 原位更换明细内容，即使路径及存在状态不变，也要撤销旧推断。
+    path.write_bytes(saved)
+    assert reports() == original
+    pl.read_parquet(path).with_columns(tick=pl.col("tick") + 1280).write_parquet(path)
+    assert reports()[0]["advanced"]["evidence"]["1"]["setup"]["CT"]["sampled"] == 20
+    path.write_bytes(saved)
+    assert reports() == original
+    assert demo.calls == ["roster", "parse"]
+
+
+def test_version_six_cache_without_file_state_is_rebuilt_once(db, client, demo, match_id, monkeypatch):
+    work()
+    start(client, match_id, "A")
+    work()
+    url = f"/api/matches/{match_id}/analyses/A/report"
+    expected = client.get(url).json()
+    stale = json.dumps({"version": 6, "players": [{"k": None}]})
+    db.run("UPDATE analyses SET report_json=:stale, advanced_json='{}'", stale=stale)
+    assert client.get(url).json() == expected
+    monkeypatch.setattr("app.matches.restore_advanced", lambda *_: pytest.fail("未变更的明细不应再次补算"))
+    assert client.get(url).json() == expected

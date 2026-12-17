@@ -43,11 +43,6 @@
   --text-map-name-sm: 48px;
   --text-map-name: 60px;
   --text-intro: clamp(30px, 3.2vw, 40px);
-  --text-hero-zh: clamp(88px, 10vw, 128px);
-  --text-hero-en: clamp(46px, 5.8vw, 74px);
-  /* 示意地图里的文字，单位是 SVG 坐标；取值保证 360px 宽时显示出来不小于 11px。 */
-  --text-map: clamp(12px, calc(27.4px - 1.5vw), 22px);
-  --text-map-site: 44px;
 }
 
 @theme inline {
@@ -61,6 +56,9 @@
   --color-text-2: var(--text-2);
   --color-text-3: var(--text-3);
   --color-text-dim: var(--text-dim);
+  --color-brand: var(--brand);
+  --color-accent-text: var(--accent-text, var(--accent));
+  --color-focus: var(--focus, var(--accent));
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-on-accent: var(--on-accent);
@@ -88,7 +86,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 }

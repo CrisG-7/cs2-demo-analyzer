@@ -9,14 +9,14 @@ export const Dialog = DialogPrimitive.Root
 export const DialogTitle = DialogPrimitive.Title
 export const DialogClose = DialogPrimitive.Close
 
-// 弹窗比屏幕高时，整个遮罩层上下滚动。
+// 长内容仅在弹窗内滚动，标题和关闭按钮可以吸顶。
 export function DialogContent({ className, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-30 overflow-y-auto bg-overlay px-4 py-4 md:py-14">
+      <DialogPrimitive.Overlay className="fixed inset-0 z-30 grid place-items-center bg-overlay p-4">
         <DialogPrimitive.Content
           data-slot="dialog"
-          className={cn('mx-auto w-full max-w-160 border border-border-strong bg-panel', className)}
+          className={cn('min-w-0 w-full max-w-160 border border-border-strong bg-panel', className)}
           onPointerDownOutside={(event) => {
             // 点遮罩层的滚动条是要滚动，不是要关闭
             const { offsetX, target } = event.detail.originalEvent

@@ -1,0 +1,2 @@
+# 原始游戏图标按字节核对，禁用行尾转换。
+frontend/public/icons/**/*.svg binary

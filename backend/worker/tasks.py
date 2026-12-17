@@ -17,7 +17,9 @@ from typing import Any
 
 from sqlalchemy import text
 
+from analysis.advanced import build_advanced, detail_revision, restore_advanced
 from analysis.demo_parser import DemoError
+from analysis.legacy_routes import LegacyRoutes
 from analysis.measure_worker import read_payload
 from analysis.report import build_overview, build_report, read_meta
 from analysis.threads import THREAD_ENV
@@ -80,11 +82,28 @@ def read_roster(job: Job, stop: threading.Event) -> None:
         jobs.set_match(connection, job, status="awaiting_team", map_name=roster["map"])
 
 
+def legacy_routes(match_id, overview):
+    """只在缓存失效或首次换队时读同场旧依据，不依赖已上传的原件。"""
+    sources = LegacyRoutes(overview)
+    with transaction() as connection:
+        records = connection.execute(
+            text("""
+                SELECT m.public_id, m.map_name, a.report_json, a.advanced_json
+                FROM analyses a JOIN matches m ON m.id = a.match_id
+                WHERE a.match_id=:id AND a.status='ready' AND a.report_json IS NOT NULL
+            """),
+            {"id": match_id},
+        ).all()
+    for record in records:
+        sources.add(record)
+    return sources
+
+
 def analyze(job: Job, stop: threading.Event) -> None:
     with transaction() as connection:
-        public_id, parquet_dir, focus = connection.execute(
+        public_id, parquet_dir, focus, saved_overview = connection.execute(
             text("""
-                SELECT matches.public_id, matches.parquet_dir, match_teams.team_key
+                SELECT matches.public_id, matches.parquet_dir, match_teams.team_key, matches.overview_json
                 FROM analyses
                 JOIN matches ON matches.id = analyses.match_id
                 JOIN match_teams ON match_teams.id = analyses.focus_team_id
@@ -100,16 +119,26 @@ def analyze(job: Job, stop: threading.Event) -> None:
     match_dir = data_dir() / parquet_dir
 
     _start_step(job, ECONOMY)
-    overview = build_overview(match_dir)
+    overview = json.loads(saved_overview) if saved_overview else build_overview(match_dir)
     report = build_report(overview, focus)
 
     _start_step(job, REPORT)
+    # 新上传必须完整分析后才能清理原件。旧报告换队时允许仅展示可恢复的基础信息。
+    report["_details"] = detail_revision(match_dir)
+    if saved_overview:
+        sources = legacy_routes(job.match_id, overview)
+        report["players"], advanced = restore_advanced(match_dir, focus, sources)
+        report.update(sources.cache())
+    else:
+        report["players"], advanced = build_advanced(match_dir, focus)
     _delete_raw_demo(job)
     with transaction(write=True) as connection:
         jobs.succeed(connection, job)
         jobs.set_match(connection, job, overview_json=json.dumps(overview, ensure_ascii=False))
         jobs.set_analysis(
-            connection, job, status="ready", report_json=json.dumps(report, ensure_ascii=False), ready_at=utc_text()
+            connection, job, status="ready", report_json=json.dumps(report, ensure_ascii=False),
+            advanced_json=None if advanced.get("unavailable") else json.dumps(advanced, ensure_ascii=False),
+            ready_at=utc_text(),
         )
 
 

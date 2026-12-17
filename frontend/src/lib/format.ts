@@ -6,10 +6,20 @@ export const roundTag = (round: number) => `R${String(round).padStart(2, '0')}`
 // 金额：$4,900。没有人在场时没有人均值，写成 —。
 export const money = (value: number | null) => (value === null ? '—' : `$${value.toLocaleString('en-US')}`)
 
-// 从冻结时间结束算起的时间：1:12。
-export function clock(seconds: number): string {
-  const whole = Math.max(0, Math.floor(seconds))
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+// 击杀与回合结束固定到百分秒，先整体取整再拆分，避免 00:60.00。
+export function eventClock(seconds: number): string {
+  const ticks = Math.round(Math.max(0, seconds) * 100)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${two(Math.floor(ticks / 6000))}:${two(Math.floor(ticks / 100) % 60)}.${two(ticks % 100)}`
+}
+
+// 保留事件与取样时刻的差异。先换算为毫秒，避免边界显示成整秒而和节奏分类矛盾。
+export function exactClock(seconds: number): string {
+  const ms = Math.round(Math.max(0, seconds) * 1000)
+  const mm = String(Math.floor(ms / 60000)).padStart(2, '0')
+  const ss = String(Math.floor(ms / 1000) % 60).padStart(2, '0')
+  const decimal = String(ms % 1000).padStart(3, '0').replace(/0+$/, '')
+  return `${mm}:${ss}${decimal ? '.' + decimal : ''}`
 }
 
 // de_dust2 → DUST2
