@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FilterIcon } from '../FilterIcon'
 import { ReportHint } from '../ReportHint'
 import { useTranslation } from 'react-i18next'
 
@@ -27,11 +28,11 @@ export function PositionsTab() {
   }
 
   return (
-    <section className="positions flex min-w-0 flex-col gap-4" data-side={side}>
+    <section className="positions map-analysis" data-side={side}>
       <ReportHint name="positions" text={zh ? '切到 T 看进攻路线，切到 CT 看前压。选地图标记或列表可查对应回合。' : 'Choose T for routes or CT for pushes. Select a marker or list row to find rounds.'}
-        help={zh ? '按对方经济筛选。站位选局只更新地图，具体路线中的播放键直达回放。' : 'Filter by enemy purchases. Setup rows switch maps. Play a specific route round to watch it.'} />
-      <div className="map-row">
-        <div className="flex max-w-full flex-wrap items-center gap-2 max-md:w-full md:gap-3">
+        help={zh ? '站位默认看第 20 秒。开局 20 秒内至少两名存活 CT 同时出现在同层同一前压区，才算团队前压。具体路线中的播放键直达回放。' : 'Setups default to 20s. A team push requires two or more living CTs in one zone on the same floor at the same time in the first 20s. Play a specific route round to watch it.'} />
+      <div className="map-controls">
+        <div className="map-controls">
           <div role="group" aria-label={t('map.side')} className="map-segment map-side">
             {(['CT', 'T'] as const).map((s) => (
               <Button key={s} variant="segment" aria-pressed={s === side} onClick={() => change({ side: s })}
@@ -46,28 +47,27 @@ export function PositionsTab() {
               {ct ? t('map.pushes') : t('map.tRoutes')}
             </Button>
           </div>
-          <span aria-live="polite" className="font-mono text-label text-text-2 max-md:ml-auto">
+          <span aria-live="polite" className="map-note">
             {t('map.rounds', { count: rows.length })}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {!more && buy !== 'all' && <Button variant="segment" className="min-h-11" onClick={() => change({buy:'all'})}>
-            {label} · {t(`map.${buy}`)} ×
+        <div className="map-filters">
+          {buy !== 'all' && <Button variant="segment" className="min-h-11" aria-label={label + ' · ' + t(`map.${buy}`) + ' ×'} onClick={() => change({ buy: 'all' })}>
+            {t(`map.${buy}`)} ×
           </Button>}
           <Button variant="secondary" className="min-h-11" aria-expanded={more} onClick={() => setMore(!more)}>
-            {more ? (zh ? '收起筛选' : 'Hide filters') : (zh ? '更多筛选' : 'More filters')}
+            <FilterIcon />{more ? (zh ? '收起筛选' : 'Hide filters') : (zh ? '更多筛选' : 'More filters')}
           </Button>
         </div>
       </div>
-      {more && <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 max-md:w-full">
-          <span className="map-note">{label}</span>
-          <div role="group" aria-label={label} className="map-segment max-md:w-full">
-            {(['all', 'eco', 'force', 'full'] as const).map((value) => (
-              <Button key={value} variant="segment" aria-pressed={buy === value}
-                className="grow" onClick={() => change({ buy: value })}>{t(`map.${value}`)}</Button>
-            ))}
-          </div>
-        </div>}
+      {more && <label className="map-filter-options">
+        <span className="map-note">{label}</span>
+        <select value={buy} onChange={(e) => change({ buy: e.target.value as Filter['buy'] })}>
+          {(['all', 'eco', 'force', 'full'] as const).map(value =>
+            <option key={value} value={value}>{t(`map.${value}`)}</option>
+          )}
+        </select>
+      </label>}
       {rows.length === 0 ? (
         <div className="flex flex-col items-center gap-4 border border-border bg-panel px-4 py-20">
           <h2 className="map-title" role="status">{hasSide ? t('map.noBuy') : t('map.noSide')}</h2>
@@ -82,7 +82,7 @@ export function PositionsTab() {
       ) : (
         <>
           {rows.length < 3 && <p className="text-aux text-text-2">{t('map.small', { count: rows.length })}</p>}
-          <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.52fr)_minmax(360px,1fr)]">
+          <div className="map-layout">
             {/* 切视图或样本即丢弃局部选择，换语言、查详情则保留。 */}
             <View key={report.focus + side + buy + pace} rows={rows} />
           </div>

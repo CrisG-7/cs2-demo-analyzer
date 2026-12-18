@@ -21,9 +21,9 @@ function Evidence({ row: { entry, push } }: { row: MapRound }) {
   const label = useLabel()
   const routeName = useRouteName()
   return (
-    <div className="map-section flex flex-wrap gap-x-4 gap-y-2 text-aux text-text-2">
+    <span className="flex flex-wrap gap-x-4 gap-y-1">
       <span>
-        <b className="text-side-ct">CT</b>　
+        <b className="text-side-ct mr-2">CT</b>
         {push.events.map((e, index) => (
           <span key={index}>
             {index > 0 && ' / '}{label(e.zone)} {t(`map.${e.kind}`)} · <span className="whitespace-nowrap">{exactClock(e.seconds)}</span>
@@ -34,7 +34,7 @@ function Evidence({ row: { entry, push } }: { row: MapRound }) {
       <span><b className="text-side-t">T</b>　{routeName(entry)}
         {entry.seconds !== null && <> · <EntryTime entry={entry} /> · {t(`map.${entry.pace}`)}</>}
       </span>
-    </div>
+    </span>
   )
 }
 
@@ -48,45 +48,49 @@ type SetupProps = {
 function SetupMap({ map, row, frame, children }: SetupProps) {
   const { t } = useTranslation()
   const locationName = useLocationName(frame)
-  const { report, openPlayer } = useReport()
+  const { roster, report, openPlayer } = useReport()
   const { names } = report.advanced
   const status = frame?.status ?? 'missing'
   const pins: Pin[] = []
-  const unplaced: ReactNode[] = []
+  const people: ReactNode[] = []
 
-  function add(player: Location, death?: number) {
+  // 与回放共用全场名单的顺序。阵亡、切层或筛选都不重新编号。
+  function add(player: Location, index: number, death?: number) {
     const { id, point, floor, xyz } = player
     const name = names[id] ?? t('map.missing')
-    const place = locationName(player)
+    const number = index < 0 ? '—' : String(index + 1).padStart(2, '0')
     const time = death === undefined ? '' : exactClock(death)
     const state = time ? t('map.eliminated') : t('map.alive')
     const validFloor = map.radar?.floors.some((f) => f.id === floor)
-    if (validFloor && floor !== map.floor) return
-    if (map.failed || !point || !xyz || !validFloor) {
-      unplaced.push(
-        <span className="flex flex-wrap items-center gap-x-2" key={id}>
-          {state}
-          <button type="button" className="map-link map-ink font-display text-lead font-semibold underline"
-            onClick={(e) => openPlayer(id, e.currentTarget)}>{name}</button>
-          {time && <span className="font-mono text-label whitespace-nowrap">{time}</span>}
-          {place}
-        </span>,
-      )
-    } else {
-      pins.push({
-        key: id, point, kind: time ? 'dead' : 'alive',
-        title: [t('map.goPlayer', { name }), place, state, time].filter(Boolean).join(' · '),
-        text: <><span className="line-clamp-2">{name}</span>{time && <span className="font-mono text-label-sm whitespace-nowrap">{time}</span>}</>,
-        action: (opener) => openPlayer(id, opener),
-      })
+    const missing = map.failed || !point || !xyz || !validFloor
+    const place = locationName(player)
+    const title = [number, t('map.goPlayer', { name }), place, state, time].filter(Boolean).join(' · ')
+    const open = (opener: HTMLElement) => openPlayer(id, opener)
+    people.push(
+      <button type="button" key={id} title={title} aria-label={title} data-dead={!!time}
+        onClick={e => open(e.currentTarget)}>
+        <span>{time && '× '}{!(report.id === 'example' && name.endsWith(' ' + number)) && <span className="map-roster-id">{number} </span>}{name}</span>
+        {time && <span className="map-death-time">{time}</span>}
+        {missing && <span className="map-note">{place} · {t('map.unplaced')}</span>}
+      </button>
+    )
+    if (!missing && floor === map.floor) {
+      pins.push({ key: id, point, kind: time ? 'dead' : 'alive', title, action: open,
+        text: <span className="map-number">{time && '×'}{number}</span> })
     }
   }
-  if (status !== 'ended') frame?.alive.forEach((p) => add(p))
-  frame?.dead.forEach((p) => add(p, p.seconds))
+
+  const members: (Location & { seconds?: number })[] = [
+    ...(status === 'ended' ? [] : frame?.alive ?? []),
+    ...(frame?.dead ?? []),
+  ]
+  const index = (member: Location) => roster.findIndex(p => p.id === member.id)
+  members.sort((a, b) => index(a) - index(b))
+  for (const player of members) add(player, index(player), player.seconds)
 
   return (
-    <MapPanel map={map} heading={children}
-      legend={<><b className="map-ink">■</b> {t('map.alive')}　<b>×</b> {t('map.location')}</>}
+    <MapPanel map={map} heading={children} legend={<Evidence row={row} />}
+      roster={people.length > 0 && <div className="map-roster">{people}</div>}
       footer={
         <>
           {status !== 'ok' && (
@@ -98,8 +102,6 @@ function SetupMap({ map, row, frame, children }: SetupProps) {
           {frame && frame.sampled !== null && frame.sampled !== frame.target && (
             <p className="map-note map-section">{t('map.sampled')} · <span className="whitespace-nowrap">{exactClock(frame.sampled)}</span></p>
           )}
-          {!!unplaced.length && <div className="map-section flex flex-col text-aux text-text-2">{unplaced}</div>}
-          <Evidence row={row} />
         </>
       }>
       <Pins pins={pins} />
@@ -132,7 +134,7 @@ function DefenseList({ groups, known, zones, current, choose, rows }: Selection 
               </div>
               {!!count.length && <Ratio count={members.length} total={known} />}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {members.map((r) => (
                 <button key={r.round} type="button" className="map-chip" aria-pressed={current === r.round}
                   onClick={() => choose(r)}>{roundTag(r.round)}</button>
@@ -205,8 +207,8 @@ export function Setups({ rows }: { rows: MapRound[] }) {
     <>
       <SetupMap map={map} row={row} frame={frame}>
         <div className="flex flex-wrap items-center gap-2">
-          <strong className="map-ink font-display text-section whitespace-nowrap" aria-live="polite">{roundTag(round)}</strong>
-          {defense ? <span className="font-mono text-lead whitespace-nowrap">{exactClock(20)}</span> : (
+          <strong className="map-ink map-title whitespace-nowrap" aria-live="polite">{roundTag(round)}</strong>
+          {defense ? <span className="font-mono whitespace-nowrap">00:20</span> : (
             <div className="map-segment" role="group" aria-label={t('map.moment')}>
               <Button variant="segment" aria-pressed={!atEntry} onClick={() => changeTime(false)}>{t('map.sec20')}</Button>
               <Button variant="segment" aria-pressed={atEntry} disabled={entry.seconds === null}

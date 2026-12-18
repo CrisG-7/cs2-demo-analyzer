@@ -22,14 +22,15 @@ function Arrow({ line, lit, muted, action, merging }: ArrowProps & { merging: bo
   const angle = Math.atan2(y - prevY, x - prevX) * 180 / Math.PI
   // 同点汇合时把两枚箭头分别收回各自的最后一段，避免遮住彼此。
   const inset = merging ? Math.min(32, Math.hypot(y - prevY, x - prevX) / 2) : 0
-  const width = lit ? 12 : 9
-  const color = lit ? 'var(--text)' : 'var(--t)'
+
+  const arrowX = 30 * Math.cos(.55), arrowY = 30 * Math.sin(.55)
+  const color = lit ? '#fff' : 'var(--t)'
   return (
-    <g opacity={muted ? 0.42 : 1} onClick={action} className="cursor-pointer" strokeLinejoin="round" fill="none">
-      <polyline data-landmark="" points={line.join(' ')} stroke="var(--bg)" strokeWidth={width + 6} />
-      <polyline points={line.join(' ')} stroke={color} strokeWidth={width} />
-      <path data-landmark="" transform={`translate(${x}, ${y}) rotate(${angle}) translate(${-inset} 0)`} d="M12 0 L-22 -18 L-22 18 Z"
-        fill={color} stroke="var(--bg)" strokeWidth={2} />
+    <g opacity={muted ? .36 : 1} strokeLinecap="round" onClick={action} className="cursor-pointer" strokeLinejoin="round" fill="none">
+      <polyline points={line.join(' ')} stroke="#111" strokeWidth={15} />
+      <polyline points={line.join(' ')} stroke={color} strokeWidth={8} />
+      <path data-landmark="" transform={`translate(${x}, ${y}) rotate(${angle}) translate(${-inset} 0)`} d={`M0 0 L-${arrowX} -${arrowY} L-${arrowX} ${arrowY} Z`}
+        fill={color} stroke="#141414" strokeWidth={2} />
     </g>
   )
 }
