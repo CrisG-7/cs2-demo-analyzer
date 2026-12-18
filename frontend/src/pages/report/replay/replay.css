@@ -42,8 +42,17 @@
 .ar-row { inset:0 3px 0 auto; flex-direction:column; }
 .ar-site,.ar-flight,.ar-fx,.ar-x,.ar-pawn { display:grid; place-items:center; position:absolute; transform:translate(-50%,-50%); }
 .ar-site { width:6.8%; aspect-ratio:1; font:700 4.5cqw/1 var(--ar-face); color:var(--accent-text); background:#99151142; border:1px solid #ff4c43ba; text-shadow:0 1px 4px var(--bg); }
-.ar-flight { z-index:23; width:clamp(18px,4cqw,31px); height:clamp(20px,4.4cqw,33px); filter:drop-shadow(0 1px 2px black); }
-.ar-flight img { width:100%; height:100%; }
+/* 原闪光弹的 30 × 32 画布决定基准高度。固定网格，窄长原图不再撑高轨道、偏离投掷点。 */
+.ar-flight {
+  z-index:23;
+  width:clamp(18px,4cqw,31px);
+  aspect-ratio:30 / 32;
+  grid-template:100% / 100%;
+  filter:drop-shadow(0 1px 2px black);
+}
+.ar-flight img { height:100%; width:auto; }
+/* 高爆原图的 33 单位画布只有 32 单位可见，其他四种的可见高度均为 32 / 32。 */
+.ar-flight[data-weapon="hegrenade"] img { height:calc(100% * 33 / 32); }
 .ar-tail { z-index:20; color:var(--text); }
 .ar-fx { width:13%; aspect-ratio:1; background:radial-gradient(circle, #c8d1dbed 15%,#b1c7dd99 45%,transparent 72%); }
 .ar-fire { background:radial-gradient(ellipse,#ffa700 10%,#f43c00aa 40%,transparent 70%); }
@@ -111,39 +120,46 @@
 .ar-dial { color:var(--text-2); font:12px var(--ar-mono); text-align:center; }
 .ar-dial b { color:var(--text); font:700 clamp(24px,3vw,39px)/1 var(--ar-face); }
 .ar-dial small { font:12px var(--font-sans); }
-.ar-people { display:grid; grid-auto-rows:1fr; min-width:0; background:var(--bg-hero); }
-.ar-root button.ar-member { position:relative; display:grid; min-width:0; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:clamp(6px,1vw,14px); padding:4px clamp(7px,1vw,16px); border-bottom:1px solid var(--border); text-align:left; }
+/* 名单宽度还受雷达高度影响，按可用列宽分配空间，让多行装备只撑高自己所在的行。 */
+.ar-people { container-type:inline-size; display:grid; grid-template-columns:minmax(0,1fr); min-width:0; background:var(--bg-hero); }
+.ar-root button.ar-member { position:relative; display:grid; min-width:0; grid-template-columns:auto minmax(0,1fr) 30px; align-items:center; gap:clamp(6px,1vw,14px); padding:4px clamp(7px,1vw,16px); border-bottom:1px solid var(--border); text-align:left; }
 .ar-member[data-side=CT]+.ar-member[data-side=T] { border-top:1px solid var(--border-strong); }
 .ar-member[aria-pressed=true] { background:color-mix(in srgb,var(--side-color) 13%,transparent); box-shadow:inset 3px 0 var(--side-color); }
 .ar-member[data-dead] .ar-person,.ar-member[data-dead] .ar-id { opacity:.53; }
 .ar-id { display:grid; place-items:center; color:var(--side-color); background:color-mix(in srgb,var(--side-color) 14%,transparent); width:clamp(24px,3vw,40px); aspect-ratio:1; border-radius:50%; font:700 clamp(16px,1.7vw,22px)/1 var(--ar-face); }
 .ar-line,.ar-belt,.ar-blind { display:flex; align-items:center; gap:3px; }
-.ar-line { justify-content:space-between; min-height:18px; }
+.ar-line { min-width:0; justify-content:space-between; min-height:18px; }
+.ar-line + .ar-line { flex-wrap:wrap; }
+.ar-line:first-child > span:not(.ar-time) { max-width:55%; white-space:normal; overflow-wrap:anywhere; }
+.ar-belt > span:not(.ar-carried) { white-space:normal; overflow-wrap:anywhere; }
 .ar-name { min-width:0; text-overflow:ellipsis; overflow:hidden; color:var(--side-color); font:700 18px/1.1 var(--ar-face); }
-.ar-person { display:grid; gap:1px; min-width:0; }
+.ar-member:is([aria-pressed=true],:focus-visible) .ar-name { white-space:normal; overflow-wrap:anywhere; overflow:visible; line-height:1.6; }
+.ar-person { display:grid; grid-template-columns:minmax(0,1fr); gap:1px; min-width:0; }
 .ar-stats,.ar-blind { font:12px var(--ar-mono); color:var(--text-2); }
 .ar-gun { width:clamp(36px,4.4vw,62px); height:17px; object-position:right; }
-.ar-belt { justify-content:flex-end; flex-wrap:wrap; min-width:0; }
+.ar-belt { margin-inline-start:auto; justify-content:flex-end; flex-wrap:wrap; min-width:0; }
 .ar-belt img,.ar-blind img { width:12px; height:16px; }
 .ar-carried { color:var(--accent-text); font-weight:700; }
 .ar-hpbar { display:block; width:100%; height:3px; margin-top:3px; background:var(--border-strong); }
 .ar-hpbar i { display:block; height:100%; background:var(--side-color); }
-.ar-health { display:grid; justify-items:center; min-width:24px; font:700 18px/1 var(--ar-face); }
+.ar-health { display:grid; justify-items:center; font:700 18px/1 var(--ar-face); }
 .ar-health[data-low] { color:var(--danger); }
 .ar-armor { display:grid; place-items:center; width:17px; height:23px; }
 .ar-armor img { max-width:100%; max-height:100%; }
 .ar-blind { color:white; }
 .ar-glare { position:absolute; pointer-events:none; inset:0; background:linear-gradient(to right,#fff9,transparent); }
+@container (max-width:300px) {
+  .ar-root button.ar-member { padding-inline:7px; gap:7px; }
+}
 @media (max-width:1030px) {
   .ar-root { padding-inline:6px; }
   .ar-stage { grid-template-columns:minmax(0,1fr) 74px 247px; }
-  .ar-root button.ar-member { padding-inline:7px; gap:7px; }
   .ar-name { font-size:16px; }
   .ar-head { gap:4px; }
   .ar-stats,.ar-blind { font-size:11px; }
   .ar-transport button span { display:none; }
 }
-@media (max-width:799px) {
+@media (width < 800px) {
   .ar-root { padding:0 0 12px; }
   .ar-stage { display:flex; flex-direction:column; }
   .ar-score { order:-1; flex-direction:row; padding:5px 8px; min-height:56px; gap:5px; }
@@ -176,6 +192,6 @@
   .ar-id { width:34px; }
   .ar-gun { width:56px; }
 }
-@media (min-width:462px) and (max-width:799px) {
+@media (462px <= width < 800px) {
   .ar-transport { display:flex; }
 }

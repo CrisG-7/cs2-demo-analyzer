@@ -51,7 +51,9 @@ function Flight({ item, time, floor }: { item: ThrowDetail; time: number; floor:
     <svg className="ar-tail" viewBox="0 0 1024 1024" aria-hidden="true">
       <polyline fill="none" points={tail.join(' ') + ' ' + x + ',' + y} stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
     </svg>
-    <span className="ar-flight" style={at(x, y)}><Equipment name={item.weapon ?? 'fire'} /></span>
+    <span className="ar-flight" data-weapon={item.weapon} style={at(x, y)}>
+      <Equipment name={item.weapon ?? 'fire'} />
+    </span>
   </>
 }
 
