@@ -51,12 +51,14 @@
   scrollbar-width: thin;
   scroll-snap-type: x proximity;
 }
-.timeline-track ol { display: flex; flex-basis: 0; gap: 4px; }
-.timeline-track li { display: flex; flex: 1 0 31px; }
+/* 半场与加时组先容纳所有按钮和间距，再按局数分配剩余宽度。 */
+.timeline-track ol { display: flex; flex-basis: max-content; flex-shrink: 0; gap: 4px; }
+.timeline-track li { display: flex; flex: 1 0 auto; }
 .timeline-track button {
   --side: var(--t);
   --win: #794426;
-  flex: 1;
+  flex: 1 0 auto;
+  min-width: 31px;
   position: relative;
   scroll-snap-align: start;
   font: 12px var(--font-mono);
@@ -116,13 +118,11 @@
 @media (max-width: 980px) {
   .timeline-track { gap: 9px; }
   .timeline-track ol { gap: 3px; }
-  .timeline-track li { flex-basis: 29px; }
-  .timeline-track button { font-size: 11px; min-height: 44px; }
+  .timeline-track button { font-size: 11px; min-width: 29px; min-height: 44px; }
   .timeline-key { font-size: 11px; }
 }
 @media (max-width: 735px), (pointer: coarse) {
-  .timeline-track li { flex-basis: 44px; }
-  .timeline-track button { min-height: 44px; }
+  .timeline-track button { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 735px) {
   .match-report { padding: 50px 10px 20px; }
