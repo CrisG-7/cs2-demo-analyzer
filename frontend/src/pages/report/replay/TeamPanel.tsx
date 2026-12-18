@@ -117,7 +117,9 @@ export function TeamPanel({ data, time, frame, ...props }: Props & { data: Repla
       {squads[1].panel}
     </div>
     <div className="ar-people">
-      {squads.flatMap(({ players }) => players.map(p => <Member key={p.id} {...props} player={p}/>))}
+      {squads.map(({ players }, i) => <div className="ar-squad" key={i}>
+        {players.map(p => <Member key={p.id} {...props} player={p}/>)}
+      </div>)}
     </div>
   </>
 }

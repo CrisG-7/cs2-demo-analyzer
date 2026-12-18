@@ -1,24 +1,22 @@
 import { useRef, type RefObject } from 'react'
-import { LanguageSwitch } from '@/components/LanguageSwitch'
+import { switchLocale } from '@/i18n'
 import type { Target } from './RoundViewer'
 import { useTranslation } from 'react-i18next'
 
-import { BuyTag } from '@/components/BuyTag'
 import { LoadFailed, Loading } from '@/components/Page'
-import { SideTag } from '@/components/SideTag'
-import { buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import type { RoundDetail } from '@/lib/api'
 import { eventClock, money, roundTag } from '@/lib/format'
 import { roundData } from '@/lib/routes'
 import { useApi } from '@/lib/useApi'
-import { cn } from '@/lib/utils'
 
 import { KillFeed } from './KillFeed'
+import { BuyName } from './ReportBuy'
 import type { EvidenceSource, ReportContext } from './ReportPage'
 import { outcome } from './results'
 import { RoundEvidence } from './RoundEvidence'
 import { plantLabels } from './timing'
+import './round-dialog.css'
 
 export type PanelState = { y: number; index: number; detail?: RoundDetail }
 
@@ -35,7 +33,7 @@ export function RoundDialog({ round, opener, source, onClose, watch, position, .
   const { t, i18n } = useTranslation()
   const zh = i18n.language === 'zh'
   const panel = useRef<HTMLDivElement>(null)
-  const { report, focus, focusName, opponent } = context
+  const { report, focus, focusName } = context
   // 经济入口不携带地图或选手来源。打开后不跟随背景标签变化。
   const economic = source === undefined
   const { data, error, retry } = useApi<RoundDetail>(roundData(report.id, round))
@@ -57,7 +55,7 @@ export function RoundDialog({ round, opener, source, onClose, watch, position, .
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className="report-theme max-h-[calc(100dvh-32px)] overflow-y-auto overscroll-contain"
+        className="report-theme rd-modal"
         ref={panel}
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
@@ -75,48 +73,36 @@ export function RoundDialog({ round, opener, source, onClose, watch, position, .
           if (!document.querySelector('dialog[open]')) opener.focus({ preventScroll: true })
         }}
       >
-        <div className="sticky top-0 z-10 border-b border-border-strong bg-panel px-3 pt-2 sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-          <DialogTitle className="flex min-w-0 grow items-center gap-2.5 sm:gap-4">
-            <span className="shrink-0 font-display text-score-sm leading-none font-semibold whitespace-nowrap">{roundTag(round)}</span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              <strong className={cn(
-                'px-2 py-1 font-display text-point leading-tight font-semibold wrap-anywhere sm:text-name',
-                result === 'won' ? (side === 'CT' ? 'bg-side-ct text-bg' : 'bg-side-t text-bg') : 'bg-raised text-text',
-              )}>
-                {focusName} · {t(`outcome.${result}`)}
-              </strong>
-              {detail && (
-                <span className="font-mono text-label text-text-2 sm:text-aux">
-                  {t('round.score')} {detail.score[focus]} : {detail.score[opponent]}
-                </span>
-              )}
-            </span>
-          </DialogTitle>
-          <LanguageSwitch />
-          <DialogClose
-            aria-label={t('round.close')}
-            className={cn(buttonVariants({ variant: 'secondary' }), 'size-11 shrink-0 p-0')}
-          >
-            <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 stroke-text" strokeWidth="1.75">
-              <path d="M3 3l10 10M13 3 3 13" />
-            </svg>
-          </DialogClose>
+        <div className="rd-top">
+          <div className="rd-header">
+            <DialogTitle>
+              <strong>{roundTag(round)}</strong>
+              <b data-side={side}>{focusName} · {t(`outcome.${result}`)}</b>
+              {detail && <span className="rd-score">
+                <span className="sr-only">{t('round.score')}</span>
+                A {detail.score.A} : {detail.score.B} B
+              </span>}
+            </DialogTitle>
+            <button onClick={() => switchLocale(zh ? 'en' : 'zh')}>{zh ? 'EN' : '中文'}</button>
+            <DialogClose aria-label={t('round.close')} className="rd-close">×</DialogClose>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4">
-            <span className="inline-flex min-h-11 items-center border-b-2 border-brand font-semibold">{zh ? '回合数据' : 'Round data'}</span>
-            <button className="report-link font-semibold" type="button" onClick={(event) => play(undefined, event.currentTarget)}>▶ {zh ? '2D 回放' : '2D replay'}</button>
-            <span className="ml-auto py-1 text-label text-text-3">{economic ? (zh ? '双方经济' : 'Team economy') : t('report.positions')}</span>
+          <div className="rd-tabs">
+            <b aria-current="page">{zh ? '回合数据' : 'Round data'}</b>
+            <button type="button" onClick={(event) => play(undefined, event.currentTarget)}>
+              <span aria-hidden="true">▶　</span>{zh ? '2D 回放' : '2D replay'}
+            </button>
+            <span>{economic ? (zh ? '双方经济' : 'Economy') : (zh ? '双方站位与路线' : 'Positions & routes')}</span>
           </div>
         </div>
         {detail ? (
-          <div className="flex flex-col gap-3 p-3 sm:gap-4 sm:px-5 sm:py-4">
-            <Teams detail={detail} economic={economic} {...context} />
-            {!economic && <RoundEvidence round={round} />}
+          <>
+            <div className="rd-teams">
+              <Teams detail={detail} economic={economic} {...context} />
+              {economic ? <Plant detail={detail} /> : <RoundEvidence round={round} />}
+            </div>
             <KillFeed detail={detail} watch={play} />
-            {economic && <Plant detail={detail} />}
             <Result detail={detail} {...context} />
-          </div>
+          </>
         ) : (
           <div className="p-5">{error || data ? <LoadFailed onRetry={retry} /> : <Loading />}</div>
         )}
@@ -128,56 +114,39 @@ export function RoundDialog({ round, opener, source, onClose, watch, position, .
 type DetailProps = ReportContext & { detail: RoundDetail }
 
 function Teams({ detail, focus, focusName, opponent, opponentName, economic }: DetailProps & { economic: boolean }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { teams } = detail
   const order = teams[focus].side === 'CT' ? [focus, opponent] : [opponent, focus]
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-7">
-      {order.map((id) => {
-        const team = teams[id]
-        return (
-          <section key={id} className="flex min-w-0 flex-col gap-1 sm:gap-2">
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-              <h3 className="flex min-w-0 items-center gap-1.5 text-aux wrap-anywhere">
-                <SideTag side={team.side} />
-                {id === focus ? focusName : opponentName}
-              </h3>
-              <span className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 font-mono text-label sm:text-aux">
-                <BuyTag buy={team.buy} />
-                <span><span className="sr-only">{t('round.teamValue')}</span>{money(team.equipment_total)}</span>
-              </span>
-            </div>
-            {economic && (
-              <dl className="flex flex-col gap-1 text-aux">
-                <div className="flex flex-wrap justify-between gap-x-1">
-                  <dt className="text-text-3">{t('round.averageValue')}</dt><dd className="font-mono">{money(team.equipment)}</dd>
-                </div>
-                <div className="flex flex-wrap justify-between gap-x-1">
-                  <dt className="text-text-3">{t('round.moneyLeft')}</dt><dd className="font-mono">{money(team.money)}</dd>
-                </div>
-              </dl>
-            )}
-          </section>
-        )
-      })}
-    </div>
-  )
+  const zh = i18n.language === 'zh'
+  return <div className="rd-columns">
+    {order.map(id => {
+      const team = teams[id]
+      return <section key={id}>
+        <div className="rd-summary">
+          <h3 data-side={team.side}><span>{team.side}</span>{id === focus ? focusName : opponentName}</h3>
+          <span><BuyName value={team.buy}/></span>
+          <span className="rd-money"><span className="sr-only">{t('round.teamValue')}</span>{money(team.equipment_total)}</span>
+        </div>
+        {economic && <dl>
+          <div className="rd-line"><dt>{zh ? '人均装备' : 'Avg. gear'}</dt><dd>{money(team.equipment)}</dd></div>
+          <div className="rd-line"><dt>{zh ? '人均剩余' : 'Avg. cash'}</dt><dd>{money(team.money)}</dd></div>
+        </dl>}
+      </section>
+    })}
+  </div>
 }
 
 function Plant({ detail }: { detail: RoundDetail }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { site, time, marker } = plantLabels(detail, t)
-  return (
-    <div className="flex flex-wrap justify-between gap-1 text-aux">
-      <span>{t('round.site')} · {site}</span>
-      {time !== null && (
-        <span>
-          {t('round.plantTime')} · <span className="font-mono whitespace-nowrap">{time}</span>
-          {marker && ` · ${marker}`}
-        </span>
-      )}
-    </div>
-  )
+  return <dl className="rd-info">
+    <dt data-side="T">{i18n.language === 'zh' ? '下包' : 'Plant'}</dt>
+    <dd>
+      <span className="sr-only">{t('round.site')}</span>{site}
+      {time !== null && <> · <span className="sr-only">{t('round.plantTime')}</span>
+        <span className="whitespace-nowrap">{time}</span>{marker && ` · ${marker}`}</>}
+    </dd>
+  </dl>
 }
 
 function Result({ detail, focus, focusName, opponentName }: DetailProps) {
@@ -185,21 +154,10 @@ function Result({ detail, focus, focusName, opponentName }: DetailProps) {
   const { winner, teams, win_reason, end_seconds } = detail
   const side = winner && teams[winner].side
   const team = winner === focus ? focusName : opponentName
-  return (
-    <section className={cn(
-      'flex items-center gap-2 border-l-3 bg-raised px-3 py-2.5 text-aux sm:gap-4',
-      !side ? 'border-border-strong' : side === 'CT' ? 'border-side-ct' : 'border-side-t',
-    )}>
-      <h3 className="shrink-0 font-semibold">{t('round.result')}</h3>
-      <div className="flex min-w-0 grow flex-col gap-x-3 gap-y-1 wrap-anywhere sm:flex-row sm:flex-wrap sm:items-center">
-        <strong className={cn('font-display text-lead leading-tight font-semibold', side && (side === 'CT' ? 'text-side-ct' : 'text-side-t'))}>
-          {side ? t('round.winner', { team, side }) : win_reason === 'round_draw' ? '—' : t('outcome.unknown')}
-        </strong>
-        <span className="text-text-2">{t(`reason.${win_reason ?? 'unknown'}`)}</span>
-      </div>
-      <span className="shrink-0 font-mono text-label whitespace-nowrap text-text-2">
-        {end_seconds == null ? t('map.missing') : eventClock(end_seconds)}
-      </span>
-    </section>
-  )
+  return <section className="rd-end">
+    <h3 className="sr-only">{t('round.result')}</h3>
+    <b data-side={side}>{side ? t('round.winner', { team, side }) : win_reason === 'round_draw' ? '—' : t('outcome.unknown')}</b>
+    <span>{t(`reason.${win_reason ?? 'unknown'}`)}</span>
+    <span className="rd-money">{end_seconds == null ? t('map.missing') : eventClock(end_seconds)}</span>
+  </section>
 }
