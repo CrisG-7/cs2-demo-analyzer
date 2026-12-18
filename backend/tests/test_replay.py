@@ -130,3 +130,51 @@ def test_c4_config_actual_complete_intervals_or_unknown(setting, explosions, exp
     events, clock = _events(demo, rounds, 10, set())
     assert "start_plant" not in events["event"]
     assert clock == {"round_time": 115, "c4_time": expected, "estimated": estimated}
+
+
+def test_untimed_uses_evidence_boundaries_without_creating_events(game):
+    row = dict(tick=None, seq=0, round_num=1, attacker_steam_id=A1, victim_steam_id=B1,
+               assister_steam_id=A3, assist_recorded=True, weapon="ak47")
+    second = row | dict(tick=11000, seq=1, victim_steam_id=B2, assister_steam_id=None)
+    kills = game / "kills.parquet"
+    pl.DataFrame([row, row, second]).write_parquet(kills)
+    path = game / "positions.parquet"
+    data = pl.read_parquet(path)
+    victim = data.filter((pl.col("steam_id") == B1) & (pl.col("round_num") == 1))
+    def frame(tick, alive):
+        return victim.with_columns(tick=pl.lit(tick), is_alive=pl.lit(alive))
+    pl.concat([data, frame(10856, True), frame(10864, False)]).write_parquet(path)
+    result = replay_data(game, 1)
+    assert "kills" in result["gaps"]
+    assert result["untimed"] == [
+        dict(player=sid, field=f, after=13.375, by=13.5, delta=1)
+        for sid, f in ((A1, 0), (A3, 2), (B1, 1))
+    ]
+    timed, = result["kills"]
+    assert timed["seconds"] == 1000 / 64 and timed["stats"][A1] == [1, 0, 0]
+    next_round = {p["id"]: p["stats"] for p in replay_data(game, 2)["roster"]}
+    assert (next_round[A1], next_round[A3], next_round[B1]) == ([2, 0, 0], [0, 0, 1], [0, 1, 0])
+
+    pl.concat([data, frame(10840, True), frame(10864, False)]).write_parquet(path)
+    assert all(c["after"] == 13.125 for c in replay_data(game, 1)["untimed"])
+    pl.DataFrame([row | dict(assister_steam_id=None, assist_recorded=False), second]).write_parquet(kills)
+    unknown = replay_data(game, 1)["untimed"]
+    assert [(c["field"], c["delta"]) for c in unknown if c["player"] == A3] == [(2, None)]
+    assert all(c["delta"] == 1 for c in unknown if c["player"] in (A1, B1))
+
+    pl.DataFrame([row, row | dict(seq=1, attacker_steam_id=A2)]).write_parquet(kills)
+    assert all(c["by"] is None for c in replay_data(game, 1)["untimed"])
+    pl.DataFrame([row | dict(tick=10863), second]).write_parquet(kills)
+    restored = replay_data(game, 1)
+    assert "untimed" not in restored and restored["kills"][0]["seconds"] == 13.484375
+    assert restored["kills"][1]["stats"][A1] == [2, 0, 0]
+
+
+def test_c4_sequence_only_from_recorded_order(game):
+    row = dict(round_num=1, event="drop", tick=10017, player=A1)
+    path = game / "replay_events.parquet"
+    pl.DataFrame([row, row | dict(event="pickup")]).write_parquet(path)
+    assert all("seq" not in e for e in replay_data(game, 1)["events"])
+    pl.DataFrame([row | dict(seq=0), row | dict(event="pickup", seq=1),
+                  row | dict(seq=None), row | dict(seq=-1)]).write_parquet(path)
+    assert [e.get("seq") for e in replay_data(game, 1)["events"]] == [0, 1, None, None]

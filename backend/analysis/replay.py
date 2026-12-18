@@ -108,11 +108,43 @@ def _samples(radar, row, hz, tracks, state, roster, period):
     return frames, kit, (start - zero) / hz, available, gaps
 
 
-def _deaths(directory, rounds, meta, row, radar, teams):
+def _untimed_stats(events, samples, teams, assists):
+    """无时刻的记录只返回战绩贡献与证据边界，不生成用于定位的事件。"""
+    changes = []
+    for e in events:
+        if e["tick"] is not None or e["round_num"] is None:
+            continue
+        victim = e["victim_steam_id"]
+        frames = samples.get(victim, ())
+        alive = max((p[0] for p in frames if p[-1] is True), default=None)
+        dead = next((p[0] for p in frames if p[-1] is False), None)
+        if dead is not None and alive is not None and dead <= alive:
+            # 存活与阵亡采样冲突，不能凭任一采样判定这笔事件发生与否。
+            alive = dead = None
+        if not victim or sum(r["victim_steam_id"] == victim for r in events) != 1:
+            # 多条阵亡记录不能共用一个状态变化给不同的人加分。
+            dead = None
+
+        # 单独核对这一笔，不能把缺时刻的贡献混入下一条有时刻事件的累计快照。
+        totals = {sid: dict(k=0, d=0, a=0, sniper_kills=0) for sid in teams}
+        missing = defaultdict(set)
+        possible = {e["seq"]: set(teams)} if not victim else {}
+        record_events([e], teams, teams, totals, possible, missing)
+        for sid, values in totals.items():
+            for field, key in enumerate(("k", "d", "a")):
+                if key == "a" and not assists:
+                    continue
+                delta = None if sid in missing[key] else values[key]
+                if delta != 0:
+                    changes.append({"player": sid, "field": field, "after": alive, "by": dead, "delta": delta})
+    return changes
+
+
+def _deaths(directory, rounds, meta, row, radar, teams, samples):
     """复用选手数据 K/D/A 口径。存局前值与本局每条事件导致的变化，回拖可逆。"""
     table = read_deaths(directory)
     if table is None:
-        return dict.fromkeys(teams, [None] * 3), [], True
+        return dict.fromkeys(teams, [None] * 3), [], True, []
     fields = meta.get("kill_fields", {})
     assists = "assister_steam_id" in table.columns and fields.get("assists", True)
     totals = {sid: dict(k=0, d=0, a=0 if assists else None, sniper_kills=0) for sid in teams}
@@ -134,7 +166,8 @@ def _deaths(directory, rounds, meta, row, radar, teams):
     kills, partial = [], False
     at_start = {sid: stats(sid) for sid in teams}
     last = at_start.copy()
-    for e in round_events(row, grouped[row["round_num"]], meta):
+    events = list(round_events(row, grouped[row["round_num"]], meta))
+    for e in events:
         tick = e["tick"]
         if tick is None or e["round_num"] is None:
             partial = True
@@ -156,7 +189,7 @@ def _deaths(directory, rounds, meta, row, radar, teams):
             "orderUnknown": bool(e.get("order_unknown")),
             "flags": [k for k in FLAGS if e.get(k) and fields.get(k, True)],
         })
-    return at_start, kills, partial
+    return at_start, kills, partial, _untimed_stats(events, samples, teams, assists)
 
 
 def _events(radar, row, events, hz):
@@ -174,6 +207,8 @@ def _events(radar, row, events, hz):
             event.update(yaw=_number(e.get("yaw")))
         elif event["event"] == "finish_plant":
             event.update(site=e.get("site"))
+        elif event["event"] in ("pickup", "drop") and type(e.get("seq")) is int and e["seq"] >= 0:
+            event.update(seq=e["seq"])
         yield event
 
 
@@ -223,7 +258,7 @@ def replay_data(directory: Path, round_num: int) -> dict:
     )
     if not available:
         return {"unavailable": "position"}
-    scores, kills, partial = _deaths(directory, rounds, meta, row, radar, teams)
+    scores, kills, partial, untimed = _deaths(directory, rounds, meta, row, radar, teams, samples)
     if partial:
         gaps.add("kills")
     events = list(_events(radar, row, read("replay_events"), hz))
@@ -258,5 +293,6 @@ def replay_data(directory: Path, round_num: int) -> dict:
         "roster": [{"id": sid, "team": team, "side": side[team],
                     "stats": scores[sid], "samples": samples.get(sid, [])}
                    for sid, team in teams.items() if sid in players],
+        **({"untimed": untimed} if untimed else {}),
         "events": events, "kills": kills, "throws": throws, "gaps": sorted(gaps),
     }
