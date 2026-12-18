@@ -86,6 +86,7 @@
 .throws-grid .map-link { min-height: 44px; }
 .throws-modes { gap: 16px; }
 .throws-modes button {
+  min-width: 48px;
   position: relative;
   color: var(--text-2);
   font-weight: 600;
