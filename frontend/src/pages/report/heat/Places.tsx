@@ -28,15 +28,15 @@ function RecordRow({ row, mode, group }: { row: Row; mode: Mode; group: Group })
         {row.partial && <span className="font-sans text-label text-text-2">{l.recorded}</span>}
         <span className="whitespace-nowrap">{seconds === null ? t('map.missing') : eventClock(seconds)}</span>
       </span>
-      <span className="min-w-0 grow text-right font-sans text-aux text-text-2 wrap-anywhere">
+      <span className="min-w-0 grow text-right heat-opponent text-text-2 wrap-anywhere">
         {value}
         {start === null && <span className="block">{event?.outside ? l.post : l.unavailable}</span>}
       </span>
     </>
   )
-  if (start === null) return <div className="heat-row font-mono text-label">{content}</div>
+  if (start === null) return <div className="heat-row heat-record">{content}</div>
   return (
-    <button type="button" className="heat-row font-mono text-label" aria-haspopup="dialog"
+    <button type="button" className="heat-row heat-record" aria-haspopup="dialog"
       title={event ? l.earlier : l.replay}
       onClick={(e) => openReplay(round, e.currentTarget, {
         seconds: start, player: playerId,
@@ -55,9 +55,10 @@ type Props = {
   select: (group?: Group) => void
   name: (group: Group) => string
   heading: RefObject<HTMLButtonElement | null>
+  reset?: () => void
 }
 
-export function Places({ result, mode, selected, select, name, heading }: Props) {
+export function Places({ result, mode, selected, select, name, heading, reset }: Props) {
   const l = useHeatText()
   const { groups, combat, partial, count } = result
   const max = Math.max(...groups.map((g) => g.value), 0)
@@ -86,10 +87,10 @@ export function Places({ result, mode, selected, select, name, heading }: Props)
   function score(group: Group) {
     return (
       <span className="flex flex-col items-end">
-        <span className="font-display text-num leading-none font-bold whitespace-nowrap">
+        <span className="heat-score">
           {totalLabel(group.value, mode)}
           {mode === 'visits' && (
-            <small className="font-mono text-label font-normal text-text-2"> / {count - group.missing}</small>
+            <small>/{count - group.missing}</small>
           )}
         </span>
         {!!group.missing && mode === 'visits' && (
@@ -112,7 +113,7 @@ export function Places({ result, mode, selected, select, name, heading }: Props)
             </button>
             <h3 className="min-w-0 text-lead font-semibold wrap-anywhere" aria-live="polite">{name(selected)}</h3>
           </div>
-          <div className="heat-caption bg-raised">
+          <div className="heat-subtotal">
             <span>{l.units[mode]}</span>
             {score(selected)}
           </div>
@@ -124,11 +125,12 @@ export function Places({ result, mode, selected, select, name, heading }: Props)
         </div>
       )}
       {!groups.length ? (
-        <div className="m-auto flex flex-col items-center gap-3 p-3 text-text-2" role="status">
+        <div className="heat-empty" role="status">
           {empty}
+          {reset && <button type="button" onClick={reset}>{l.reset}</button>}
         </div>
       ) : (
-        <div className="relative min-h-0 flex-1">
+        <div className="heat-list">
           <div className="heat-scroll" ref={scroll} key={selected?.key ?? 'rank'}>
             {selected && rows ? rows.map((row) => (
               <RecordRow key={row.event?.seq ?? row.round} row={row} mode={mode} group={selected} />
@@ -139,10 +141,10 @@ export function Places({ result, mode, selected, select, name, heading }: Props)
                   select(g)
                 }}>
                 <span className="heat-place">{g.key === 'missing' ? '—' : String(i + 1).padStart(2, '0')}</span>
-                <span className="min-w-0 grow text-body font-semibold wrap-anywhere">
+                <span className="heat-location">
                   {name(g)}
                   {g.key !== 'missing' && (
-                    <span className="mt-2 block h-1 bg-border">
+                    <span className="heat-track">
                       <span className="heat-bar" style={{ width: (max ? g.value / max * 100 : 0) + '%' }} />
                     </span>
                   )}

@@ -3,6 +3,9 @@ import type { Mode } from './model'
 
 const labels = {
   zh: {
+    openings: { kills: '首杀', deaths: '首死' },
+    usedTitle: '道具使用', utility: { smoke: '烟雾弹', flash: '闪光弹', fire: '燃烧类', he: '高爆手雷' },
+    vs: '对方 ', rounds: ' 回合',
     data: '选手数据', heat: '个人热力图', throws: '查看道具轨迹',
     dataHint: '选一名选手，点个人热力图看他常去哪里。',
     dataHelp: '首杀与首死按本局第一笔有效对敌击杀统计。道具按本人实际投出的回合计，同类多投会标出次数。未记录的回合不进该类分母。',
@@ -22,10 +25,13 @@ const labels = {
     reupload: '重新上传原 demo',
   },
   en: {
+    openings: { kills: 'Opening kills', deaths: 'Opening deaths' },
+    usedTitle: 'Utility', utility: { smoke: 'Smoke', flash: 'Flashbang', fire: 'Fire', he: 'HE' },
+    vs: 'Vs. ', rounds: ' RDS',
     data: 'Player stats', heat: 'Heatmap', throws: 'View throws',
     dataHint: 'Select a player and open Heatmap to see where they play.',
     dataHelp: 'Opening kills and first deaths use the first confirmed enemy kill in each round. Utility is counted by round, with repeats marked. Missing rounds are excluded for that type.',
-    heatHint: 'Select a hotspot or location to see rounds, then select a record to watch the replay.',
+    heatHint: 'Select a hotspot or location, then a round to watch it.',
     heatHelp: 'Visits count once per round. Time spent counts recorded time alive. Both exclude your side’s spawn. Fight locations use the player’s own coordinates. Colors show relative density within this map. See the ranking for exact values.',
     modes: { visits: 'Visits', time: 'Time spent', kills: 'Kills', deaths: 'Deaths' },
     titles: { visits: 'Most visited', time: 'Time by location', kills: 'Kill locations', deaths: 'Death locations' },

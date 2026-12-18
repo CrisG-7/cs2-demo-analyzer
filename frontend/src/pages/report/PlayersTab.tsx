@@ -6,20 +6,19 @@ import { Button } from '@/components/ui/button'
 import { GameIcon } from '@/components/ui/game-icon'
 import type { Habit, PlayerCard, Utility } from '@/lib/advanced'
 import { roundTag } from '@/lib/format'
-import { useIsPhone } from '@/lib/useIsPhone'
-import { cn } from '@/lib/utils'
 
-import { Panel, PanelTitle } from './Panel'
+import { Panel } from './Panel'
 import { utilityCountLabel, utilityRows } from './playerRows'
 import { HeatTab } from './heat/HeatTab'
 import { useHeatText } from './heat/text'
 import { ReportHint } from './ReportHint'
 import { useReport } from './ReportPage'
 import { RoundLinks } from './RoundButton'
+import './players.css'
 
 export function PlayersTab() {
   const { t } = useTranslation()
-  const { report, playerId, selectPlayer, active, heat, setHeat } = useReport()
+  const { report, focusName, playerId, selectPlayer, active, heat, setHeat } = useReport()
   const [visited, setVisited] = useState(heat)
   const l = useHeatText()
   const tabs = useRef<HTMLDivElement>(null)
@@ -35,7 +34,6 @@ export function PlayersTab() {
     })
   }
   const { players, advanced } = report
-  const phone = useIsPhone()
   const { state } = useLocation()
   const details = useRef<HTMLDivElement>(null)
   const selected = players.find((p) => p.id === playerId)
@@ -51,88 +49,72 @@ export function PlayersTab() {
 
   if (advanced.unavailable || !selected) return <p className="text-text-2">{t('player.missing')}</p>
   return (
-    <section aria-label={t('report.players')} className="flex min-w-0 flex-col gap-5">
+    <section aria-label={t('report.players')} className="players-view">
       {heat ? <ReportHint key="heat" name="heat" text={l.heatHint} help={l.heatHelp} />
         : <ReportHint key="players" name="players" text={l.dataHint} help={l.dataHelp} />}
-      <div className="flex flex-wrap items-center justify-between gap-2 scroll-mt-4" ref={tabs}>
-        <div role="group" aria-label={t('report.players')} className="map-segment players-tabs">
+      <div className="players-nav" ref={tabs}>
+        <div role="group" aria-label={t('report.players')} className="players-tabs">
           <Button variant="segment" className="min-h-11" aria-pressed={!heat}
             onClick={() => setHeat(false)}>{l.data}</Button>
           <Button variant="segment" className="min-h-11" aria-pressed={heat}
             onClick={() => setHeat(true)}>{l.heat}</Button>
         </div>
-        <span className="font-mono text-aux wrap-anywhere">{selected.name}</span>
+        <span className="players-current">{selected.name}</span>
       </div>
       {(heat || visited) && <div className={heat ? 'contents' : 'hidden'}><HeatTab /></div>}
       {!heat && (
-        <>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
-            {players.map((player) => {
-              const picked = player.id === playerId
-              return (
-                <button
-                  key={player.id}
-                  type="button"
-                  aria-pressed={picked}
-                  aria-controls={active ? "player-detail" : undefined}
-                  title={player.name}
-                  className={cn(
-                    'grid min-w-0 cursor-pointer gap-2.5 border border-t-3 p-3.5 text-left wrap-anywhere',
-                    'hover:border-brand hover:bg-raised motion-safe:transition-colors motion-safe:duration-150',
-                    'md:row-span-3 md:grid-rows-subgrid lg:px-3 xl:px-4',
-                    picked ? 'border-brand bg-raised' : 'border-border bg-panel',
-                  )}
-                  onClick={() => {
-                    selectPlayer(player.id)
-                    if (phone) requestAnimationFrame(reveal)
-                  }}
-                >
-                  <PlayerSummary player={player} />
-                </button>
-              )
-            })}
-          </div>
-          <div
-            id={active ? "player-detail" : undefined}
-            ref={details}
-            tabIndex={-1}
-            className="grid scroll-mt-4 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]"
-          >
+        <div className="players-grid">
+          <Panel className="players-list">
+            <header className="players-heading">
+              <h2>{focusName}</h2>
+              <span className="players-kda">K / D / A</span>
+            </header>
+            {players.map((player) => (
+              <button
+                key={player.id}
+                type="button"
+                aria-pressed={player.id === playerId}
+                aria-controls={active ? 'player-detail' : undefined}
+                title={player.name}
+                className="players-row"
+                onClick={() => {
+                  selectPlayer(player.id)
+                  if (window.matchMedia('(width < 736px)').matches) requestAnimationFrame(reveal)
+                }}
+              >
+                <span className="players-line">
+                  <strong>{player.name}</strong>
+                  <span className="players-kda"><RecordValue player={player} /></span>
+                </span>
+                <span className="players-summary">
+                  <Metrics player={player} />
+                </span>
+              </button>
+            ))}
+            {players.some((p) => p.a == null) && <p className="p-3 text-aux text-text-3">{t('player.noAssists')}</p>}
+          </Panel>
+          <div id={active ? 'player-detail' : undefined} ref={details} tabIndex={-1} className="players-detail">
             <PlayerDetails key={selected.id} player={selected} habit={advanced.habits[selected.id]} showHeat={showHeat} />
           </div>
-          {players.some((p) => p.a == null) && <p className="text-aux text-text-3">{t('player.noAssists')}</p>}
-        </>
+        </div>
       )}
     </section>
   )
 }
 
-function PlayerSummary({ player }: { player: PlayerCard }) {
+function RecordValue({ player }: { player: PlayerCard }) {
   const { t } = useTranslation()
-  const stats = [
-    ['player.kills', player.kills],
-    ['player.deaths', player.deaths],
-    ['player.sniper', player.sniper_kills],
-  ] as const
+  return <>{player.k ?? t('map.missing')} / {player.d ?? t('map.missing')} / {player.a ?? '—'}</>
+}
+
+function Metrics({ player }: { player: PlayerCard }) {
+  const l = useHeatText()
+  const { t } = useTranslation()
   return (
     <>
-      <strong className="font-display text-card leading-tight font-semibold uppercase">{player.name}</strong>
-      <span className="flex flex-wrap items-center justify-between gap-1.5">
-        <span className="font-mono text-label text-text-3">K / D / A</span>
-        <span className="font-display text-num leading-tight font-semibold">
-          {player.k ?? t('map.missing')} / {player.d ?? t('map.missing')} / {player.a ?? '—'}
-        </span>
-      </span>
-      <span className="grid grid-cols-[1fr_1fr_1.35fr] gap-1 border-y border-border-strong py-2.5">
-        {stats.map(([id, value]) => (
-          <span key={id} className="flex flex-col justify-between gap-1">
-            <span className="text-label leading-tight text-text-2">{t(id)}</span>
-            <strong className={value == null ? 'text-label text-text-3' : 'font-display text-num leading-tight font-semibold'}>
-              {value ?? t('map.missing')}
-            </strong>
-          </span>
-        ))}
-      </span>
+      <span>{l.openings.kills} <b>{player.kills ?? t('map.missing')}</b></span>
+      <span>{l.openings.deaths} <b>{player.deaths ?? t('map.missing')}</b></span>
+      <span>{t('player.sniper')} <b>{player.sniper_kills ?? t('map.missing')}</b></span>
     </>
   )
 }
@@ -157,57 +139,47 @@ function PlayerDetails({ player, habit, showHeat }: { player: PlayerCard; habit?
   }
 
   return (
-    <>
-      <Panel>
-        <PanelTitle note={
-          <button className="report-link" type="button" onClick={showHeat}>{l.heat} ↗</button>
-        }>{player.name}</PanelTitle>
-        {(['kills', 'deaths'] as const).map((key) => (
-          <div key={key} className="grid gap-2 border-b border-border p-4 last:border-b-0">
-            <h3 className="flex items-center justify-between gap-2">
-              <strong>{t(`player.${key}`)}</strong>
-              <span className="font-mono text-label text-text-3">
-                {player[key] === null ? t('map.missing') : t('map.rounds', { count: player[key] })}
-              </span>
+    <Panel className="players-info">
+      <header className="players-heading">
+        <h2 className="players-name">{player.name}</h2>
+        <Button variant="secondary" onClick={showHeat}>{l.heat}　↗</Button>
+      </header>
+      <div className="players-metrics">
+        <span>K / D / A <b><RecordValue player={player} /></b></span>
+        <Metrics player={player} />
+      </div>
+      {(['kills', 'deaths'] as const).map((key) => (
+        <div key={key} className="players-section">
+          <h3>{l.openings[key]} <span className="players-total">{player[key] ?? t('map.missing')}</span></h3>
+          <RoundLinks rounds={habit[key].toSorted((a, b) => a - b)} source="player" />
+        </div>
+      ))}
+      <header className="players-heading players-utility">
+        <h2>{l.usedTitle}</h2>
+        <Button variant="primary" onClick={(e) => openThrows(player.id, e.currentTarget)}>{l.throws} ↗</Button>
+      </header>
+      {utilityRows(habit, player.recorded).map(({ type, total, rounds, missing }) => (
+        <div key={type} className="players-section">
+          <div className="players-line">
+            <h3>
+              {utilityIcons[type].map((asset) => (
+                <GameIcon key={asset} asset={asset} label={t(`gear.${asset}`)} className="h-[23px] w-[15px]" />
+              ))}
+              {l.utility[type]}
             </h3>
-            <RoundLinks rounds={habit[key].toSorted((a, b) => a - b)} source="player" />
+            <span className="players-kda" title={t('player.used')}>
+              {total > 0 ? `${rounds.length} / ${total}` : missing.length ? `${t('map.known')} 0` : '—'}
+            </span>
           </div>
-        ))}
-      </Panel>
-      <Panel>
-        <PanelTitle note={
-          <button className="report-link" type="button"
-            onClick={(e) => openThrows(player.id, e.currentTarget)}>{l.throws} ↗</button>
-        }>{t('player.utility')} <span className="font-sans text-label font-normal text-text-3">{t('player.used')}</span></PanelTitle>
-        {utilityRows(habit, player.recorded).map(({ type, total, rounds, missing }) => (
-          <div key={type} className="grid gap-3 border-b border-border p-4 last:border-b-0 md:grid-cols-[136px_minmax(0,1fr)]">
-            <div className="flex items-start gap-2">
-              <span className="flex w-9 items-center justify-center gap-0.5">
-                {utilityIcons[type].map((asset) => (
-                  <GameIcon key={asset} asset={asset} label={t(`gear.${asset}`)} className="h-6 w-4" />
-                ))}
-              </span>
-              <div>
-                <h3 className="font-semibold">{t(`player.types.${type}`)}</h3>
-                <span className="font-mono text-label text-text-3">
-                  {total > 0 && (missing.length ? `${rounds.length} / ${total}` : t('map.rounds', { count: rounds.length }))}
-                  {total === 0 && (missing.length ? `${t('map.known')} 0` : '—')}
-                </span>
-              </div>
+          <RoundLinks rounds={rounds} source="player" label={(n) => label(n, type)} />
+          {!!missing.length && (
+            <div className="flex flex-wrap items-center gap-1.5 text-aux text-text-3">
+              <span>{t('player.missingRounds', { count: missing.length })}</span>
+              {missing.map((n) => <span key={n} className="font-mono text-label">{roundTag(n)}</span>)}
             </div>
-            <div className="flex min-w-0 flex-col gap-2">
-              <RoundLinks rounds={rounds} source="player" label={(n) => label(n, type)} />
-              {!!missing.length && (
-                <div className="flex flex-wrap items-center gap-1.5 text-aux text-text-3">
-                  <span>{t('player.missingRounds', { count: missing.length })}</span>
-                  {/* 记录不完整的回合仅作标注，不作为确认使用的依据。 */}
-                  {missing.map((n) => <span key={n} className="font-mono text-label">{roundTag(n)}</span>)}
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-      </Panel>
-    </>
+          )}
+        </div>
+      ))}
+    </Panel>
   )
 }

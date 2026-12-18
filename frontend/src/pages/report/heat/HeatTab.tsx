@@ -4,14 +4,14 @@ import { Button } from '@/components/ui/button'
 import { eventClock, mapTitle, roundTag } from '@/lib/format'
 import { heatData } from '@/lib/routes'
 import { useApi } from '@/lib/useApi'
-import { useTeamName } from '@/lib/useTeamName'
+import { FilterIcon } from '../FilterIcon'
 import { Panel } from '../Panel'
 import { useReport } from '../ReportPage'
 import { useMap } from '../positions/MapPanel'
 import { useLabel } from '../positions/shared'
 import { HeatCanvas } from './HeatCanvas'
 import { Places } from './Places'
-import { defaults, filterRounds, groupLabel, rank, totalLabel, type Filters, type Group, type HeatData } from './model'
+import { defaults, resetFilters, filterRounds, groupLabel, rank, totalLabel, type Filters, type Group, type HeatData } from './model'
 import { modes, useHeatText } from './text'
 import './heat.css'
 
@@ -21,14 +21,13 @@ function Controls({ filters, change }: { filters: Filters; change: Change }) {
   const { report, roster, playerId, selectHeatPlayer } = useReport()
   const { t } = useTranslation()
   const l = useHeatText()
-  const teamName = useTeamName()
   const { round, side, buy, more } = filters
   const buys: Record<Filters['buy'], string> = {
     all: t('map.all'), pistol: t('buy.pistol'), eco: t('buy.eco'), limited: t('map.force'), full: t('buy.full'),
   }
   const applied = [
     round ? { label: roundTag(round), clear: () => change({ round: 0 }) } : null,
-    buy !== 'all' ? { label: l.buy + ' · ' + buys[buy], clear: () => change({ buy: 'all' }) } : null,
+    buy !== 'all' ? { label: l.vs + buys[buy], clear: () => change({ buy: 'all' }) } : null,
   ]
   return (
     <>
@@ -39,7 +38,7 @@ function Controls({ filters, change }: { filters: Filters; change: Change }) {
             if (person) selectHeatPlayer(person.id, person.team)
           }}>
           {roster.map((p) => (
-            <option key={p.id} value={p.id}>{teamName(report.teams, p.team)} · {p.name}</option>
+            <option key={p.id} value={p.id}>{report.teams[p.team]?.name ?? p.team} · {p.name}</option>
           ))}
         </select>
         <div className="map-segment" role="group" aria-label={t('map.side')}>
@@ -50,10 +49,10 @@ function Controls({ filters, change }: { filters: Filters; change: Change }) {
           ))}
         </div>
         <Button variant="secondary" aria-expanded={more} onClick={() => change({ more: !more })}
-          className="min-h-11 sm:ml-auto">{more ? l.less : l.more}</Button>
+          className="heat-refine"><FilterIcon />{more ? l.less : l.more}</Button>
         {(round !== 0 || side !== 'all' || buy !== 'all') && (
-          <button type="button" className="min-h-11 cursor-pointer text-aux text-text-2 hover:text-text"
-            onClick={() => change({ round: 0, side: 'all', buy: 'all' })}><span aria-hidden="true">↺ </span>{l.reset}</button>
+          <button type="button" className="heat-reset"
+            onClick={() => change(resetFilters)}><span aria-hidden="true">↺ </span>{l.reset}</button>
         )}
       </div>
       {more ? (
@@ -71,10 +70,10 @@ function Controls({ filters, change }: { filters: Filters; change: Change }) {
           </label>
         </div>
       ) : applied.some(Boolean) && (
-        <div className="flex flex-wrap gap-2">
+        <div className="heat-tags">
           {applied.map((f) => f && (
             <Button key={f.label} variant="secondary" className="min-h-11" onClick={f.clear}
-              aria-label={l.clear + f.label}>{f.label} ×</Button>
+              aria-label={l.clear + f.label}>{f.label}　×</Button>
           ))}
         </div>
       )}
@@ -111,7 +110,7 @@ function HeatPanel({ data, filters, change }: { data: HeatData; filters: Filters
     if (group?.floor) setFloor(group.floor)
     if (group) requestAnimationFrame(() => {
       heading.current?.focus({ preventScroll: true })
-      if (window.matchMedia('(max-width: 767.98px)').matches) {
+      if (window.matchMedia('(width < 736px)').matches) {
         heading.current?.scrollIntoView({ block: 'start' })
       }
     })
@@ -129,8 +128,8 @@ function HeatPanel({ data, filters, change }: { data: HeatData; filters: Filters
                 </button>
               ))}
             </div>
-            <span aria-live="polite" className="font-mono text-label text-text-2 whitespace-nowrap">
-              {t('map.rounds', { count })}
+            <span aria-live="polite" className="heat-count">
+              {count}{l.rounds}
             </span>
           </div>
           {data.radar && radar && radar.floors.length > 1 && (
@@ -163,21 +162,21 @@ function HeatPanel({ data, filters, change }: { data: HeatData; filters: Filters
                   <HeatCanvas dots={dots} mode={mode} selected={selected} floor={floor} label={l.modes[mode]}
                     onSelect={select} tooltip={(g) => name(g) + ' · ' + totalLabel(g.value, mode)
                       + (mode === 'visits' ? ' / ' + (count - g.missing) : '')} />
-                  <svg className="map-layer pointer-events-none" aria-hidden="true" viewBox="0 0 1024 1024">
-                    {radar.sites.filter((s) => s.floor === floor).map(({ site, point }) => (
-                      <text key={site} className="map-site" x={point[0]} y={point[1]}>{site}</text>
-                    ))}
-                  </svg>
+                  {radar.sites.filter((s) => s.floor === floor).map(({ site, point }) => (
+                    <b key={site} className="heat-site" aria-hidden="true"
+                      style={{ left: point[0] / 10.24 + '%', top: point[1] / 10.24 + '%' }}>{site}</b>
+                  ))}
                 </>
               )}
             </div>
           )}
           <div className="heat-caption border-t border-border">
-            <div className="flex shrink-0 items-center gap-1">{l.low}<i className="heat-scale" />{l.high}</div>
+            <div className="heat-scale-label">{l.low}<i className="heat-scale" />{l.high}</div>
             <span className="text-right">{l.legend[mode]}</span>
           </div>
         </Panel>
-        <Places result={result} mode={mode} selected={selected} select={select} name={name} heading={heading} />
+        <Places result={result} mode={mode} selected={selected} select={select} name={name} heading={heading}
+          reset={round || side !== 'all' || buy !== 'all' ? () => change(resetFilters) : undefined} />
       </div>
       {(partial.length > 0 || missingLocation) && (
         <div className="flex flex-wrap items-start justify-between gap-3 border border-border bg-panel p-3 text-aux text-text-2">

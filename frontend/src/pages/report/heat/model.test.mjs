@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { defaults, filterRounds, groupLabel, rank, replayAt, totalLabel } from './model.ts'
+import { defaults, resetFilters, filterRounds, groupLabel, rank, replayAt, totalLabel } from './model.ts'
 
 const visit = (place, dt, seconds = 3) => ({
   place, area: 'Middle', floor: 'upper', seconds, samples: [[20, 20, dt / 2], [25, 30, dt / 2]],
@@ -69,4 +69,11 @@ test('H10 缺地名时仅扣除可能且没有其他到访证据的点位，注�
   assert.deepEqual(groups.map((g) => [g.place, g.value, count - g.missing, g.missingRounds]), [
     ['a', 1, 2, []], ['b', 1, 1, [1]], ['c', 1, 2, []],
   ])
+})
+
+test('H13 空结果重置同时清除三个条件，保留当前模式和展开状态', () => {
+  const filters = { mode: 'kills', side: 'T', round: 2, buy: 'limited', more: true }
+  const restored = { ...filters, ...resetFilters }
+  assert.deepEqual(restored, { mode: 'kills', side: 'all', round: 0, buy: 'all', more: true })
+  assert.equal(filterRounds({ rounds: sample, team: 'B' }, [], restored).length, sample.length)
 })
