@@ -48,11 +48,11 @@ function Member({ player: p, numbers, selected, onSelect }: Omit<Props, 'frame'>
   const tx = useWords()
   const { name, no } = numbers[p.id]
   const stats = p.stats.map(s => s ?? '—').join('/')
-  const seconds = Math.max(0.1, p.flash).toFixed(1) + 's'
+  const seconds = Math.max(.1, Math.round(p.flash * 10) / 10).toFixed(1) + 's'
   const blind = tx('被闪白', 'Blinded') + ' · ' + seconds
   return <button type="button" className="ar-member" onClick={() => onSelect(p.id)}
     aria-pressed={selected === p.id} data-side={p.side} data-dead={p.dead || undefined}>
-    {p.flash > 0 && <span className="ar-glare" style={{ opacity: Math.min(.65, p.flash / 2) }}/>}
+    {p.flash > 0 && <span className="ar-glare" style={{ width: Math.round(38 + p.light * 62) + '%', opacity: p.light }}/>}
     <span className="ar-id">{no}</span>
     <span className="ar-person">
       <span className="ar-line">
@@ -117,7 +117,9 @@ export function TeamPanel({ data, time, frame, ...props }: Props & { data: Repla
       {squads[1].panel}
     </div>
     <div className="ar-people">
-      {squads.flatMap(({ players }) => players.map(p => <Member key={p.id} {...props} player={p}/>))}
+      {squads.map(({ players }, i) => <div className="ar-squad" key={i}>
+        {players.map(p => <Member key={p.id} {...props} player={p}/>)}
+      </div>)}
     </div>
   </>
 }

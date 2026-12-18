@@ -33,7 +33,9 @@ function ControlsHelp() {
   ].map(([text, key]) => <div className="ar-key" key={key}>{text}<kbd>{key}</kbd></div>)
 }
 
-function LogEntry({ event, numbers, jump }: { event: Highlight; numbers: Numbering; jump: () => void }) {
+function LogEntry({ event, numbers, current, jump }: {
+  event: Highlight; numbers: Numbering; current: boolean; jump: () => void
+}) {
   const tx = useWords()
   const { t } = useTranslation()
   const { openThrows } = useReport()
@@ -42,14 +44,17 @@ function LogEntry({ event, numbers, jump }: { event: Highlight; numbers: Numberi
   const player = who ? numbers[who] : null
   const pathLabel = tx('查看道具轨迹', 'View utility trajectory')
   return <div className="ar-log-row">
-    <button type="button" onClick={jump}>
+    <button type="button" onClick={jump} aria-current={current ? 'time' : undefined}>
       <span className="ar-time">{clock(event.seconds)}</span>
       {player && <b data-side={player.side} title={player.name}>{player.no}</b>}
       {event.type === 'kill' && <>
         {event.death.orderUnknown && <span>{t('round.orderUnknown')}</span>}
         <DeathLine event={event.death} numbers={numbers} />
       </>}
-      {event.type === 'blind' && <span>{tx('闪白人数', 'Blinded')} ×{event.people.size}</span>}
+      {event.type === 'blind' && <>
+        <Equipment name="flashbang" className="size-4.5"/>
+        <span>{t('viewer.blinded', { count: event.people.size })}</span>
+      </>}
       {item && <><Equipment name={item.weapon ?? 'fire'} className="size-5" />
         {item.weapon ? t(`gear.${item.weapon}`) : null}</>}
     </button>
@@ -127,7 +132,7 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
     if (!data) return
     const value = Math.max(data.start, Math.min(time + offset, data.end))
     setTime(value)
-    if (value === data.end || value === data.start) setPlaying(false)
+    if (value === data.end) setPlaying(false)
   }
   function change(n?: number) {
     if (n === undefined || n === round) return
@@ -216,8 +221,8 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
     events: tx('开火、受闪和 C4 事件未记录', 'Shots, flash effects and C4 events unavailable'),
     kills: t('round.partial'), freeze: tx('冻结期未记录', 'Freeze time unavailable'),
   }
-  const playTitle = done ? tx('重播', 'Replay') : playing ? tx('暂停', 'Pause') : tx('播放', 'Play')
-  const eventTitle = tx('关键事件', 'Key events')
+  const playTitle = done ? t('viewer.replay') : playing ? t('viewer.pause') : t('viewer.play')
+  const eventTitle = t('viewer.events')
   const helpTitle = tx('快捷键帮助', 'Keyboard shortcuts')
   const language = i18n.language === 'zh'
   const reimport = report.id !== 'example' && <button type="button" className="ar-link" onClick={reupload}>
@@ -227,22 +232,26 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
     <header className="ar-head">
       <button type="button" className="ar-back" aria-label={tx('返回', 'Back')} onClick={onBack}>←</button>
       <b className="ar-brand"><i aria-hidden="true"/>{mapTitle(report.map)}</b>
-      <button type="button" onClick={e => onData(e.currentTarget)}>{tx('回合数据', 'Round data')}</button>
-      <strong aria-current="page">{tx('2D 回放', '2D replay')}</strong>
+      <button type="button" onClick={e => onData(e.currentTarget)}>{t('viewer.details')}</button>
+      <strong aria-current="page">{t('viewer.replayHeading')}</strong>
       <select aria-label={tx('选择回合', 'Select round')} value={round} onChange={e => change(Number(e.target.value))}>
         {report.rounds.map(r => <option key={r.round} value={r.round}>{roundTag(r.round)}</option>)}
       </select>
-      {focus && <button type="button" className="ar-link" onClick={e => {
+      {focus && <button type="button" className="ar-heat" aria-label={t('viewer.playerHeatmap', { name: numbers[focus.id].name })} onClick={e => {
         setPlaying(false)
         openHeat(focus.id, focus.team, e.currentTarget)
-      }}>{tx('查看个人热力图', 'View player heatmap')} ↗</button>}
+      }}>P{numbers[focus.id].no} {t('viewer.heatmap')} ↗</button>}
       <button type="button" className="ar-events" disabled={!data} onClick={e => openPopup('events', e.currentTarget)}
-        aria-expanded={popup === 'events'}>{eventTitle}</button>
-      <button type="button" onClick={() => switchLocale(language ? 'en' : 'zh')}>{language ? 'EN' : '中文'}</button>
+        aria-expanded={popup === 'events'}>
+        <svg aria-hidden="true" width="18" height="16" viewBox="0 0 18 16" stroke="currentColor" strokeWidth="1.4">
+          <path d="M1 3h2m3 0h11M1 8h2m3 0h11M1 13h2m3 0h11"/>
+        </svg>
+        {eventTitle}
+      </button>
+      <button type="button" onClick={() => switchLocale(language ? 'en' : 'zh')}>{t(language ? 'language.enShort' : 'language.zhName')}</button>
     </header>
     {hint && !playing && !popup && data && <div className="ar-notice">
-      <span>{tx('点地图或按空格播放和暂停。点选手跟踪位置，点「关键事件」跳到交火或投掷。',
-        'Click the map or press Space to play or pause. Select a player to highlight them or use Key events to jump to a fight or throw.')}</span>
+      <span>{t('viewer.playbackHint')}</span>
       <button onClick={acknowledge} aria-label={t('round.close')}>×</button>
     </div>}
     {data && frame ? <>
@@ -258,24 +267,38 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
           <div className="ar-controls">
             <div className="ar-timebar">
               <span className="ar-time">{clock(time)}</span>
-              <Scrubber key={round} data={data} time={time} events={events}
+              <Scrubber key={round} data={data} time={time} events={events} sides={numbers}
                 label={tx('回放进度', 'Replay position')} valueText={clock(time)}
                 pause={() => setPlaying(false)} seek={t => { setPlaying(false); setTime(t) }}
                 jump={jump} showEvents={source => openPopup('events', source)} />
               <span className="ar-time">{clock(data.end)}</span>
             </div>
             <div className="ar-transport">
-              <button type="button" className="ar-start" onClick={toggle} title={playTitle} aria-label={playTitle}>{done ? '↻' : playing ? 'Ⅱ' : '▶'}</button>
-              <button disabled={!previous} onClick={() => change(previous)} aria-label={tx('上一局', 'Previous round')}>◀<span>{tx('上一局', 'Prev')}</span></button>
+              <button type="button" className="ar-start" onClick={toggle} title={playTitle} aria-label={playTitle}>
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                  <path d={playing && !done ? 'M4 3h4v14H4ZM12 3h4v14h-4Z' : 'M5 2l13 8-13 8Z'}/>
+                </svg>
+              </button>
+              <button disabled={!previous} onClick={() => change(previous)} aria-label={t('viewer.previousRound')}>
+                <svg aria-hidden="true" width="14" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h2v12H2zM5 8l9-6v12z"/></svg>
+                <span>{t('viewer.previousShort')}</span>
+              </button>
               <button onClick={() => step(-5)} aria-label={tx('后退 5 秒', 'Back 5s')}>−5s</button>
               <button onClick={() => step(5)} aria-label={tx('前进 5 秒', 'Forward 5s')}>+5s</button>
-              <button disabled={!next} onClick={() => change(next)} aria-label={tx('下一局', 'Next round')}><span>{tx('下一局', 'Next')}</span>▶</button>
+              <button disabled={!next} onClick={() => change(next)} aria-label={t('viewer.nextRound')}>
+                <span>{t('viewer.nextShort')}</span>
+                <svg aria-hidden="true" width="14" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M12 2h2v12h-2zM11 8L2 2v12z"/></svg>
+              </button>
               <select aria-label={tx('倍速', 'Playback speed')} value={speed} onChange={e => setSpeed(Number(e.target.value))}>
                 {speeds.map(s => <option value={s} key={s}>{s}×</option>)}
               </select>
               <button aria-pressed={names} onClick={() => setNames(!names)}>{tx('昵称', 'Names')}</button>
               <button aria-label={helpTitle} title={helpTitle} aria-expanded={popup === 'help'}
-                onClick={e => openPopup('help', e.currentTarget)}>?</button>
+                onClick={e => openPopup('help', e.currentTarget)}>
+                <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.5" fill="none">
+                  <circle cx="10" cy="10" r="8.2"/><path d="M7.4 7a2.6 2.6 0 1 1 3.9 2.2q-1.3.6-1.3 2.4M10 13.2v1.7"/>
+                </svg>
+              </button>
             </div>
           </div>
           {popup && <section className={'ar-pop ar-popup-' + popup} key={popup} ref={pop}>
@@ -283,8 +306,9 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
               <button onClick={closePopup} aria-label={t('round.close')}>×</button>
             </div>
             {popup === 'events' ? <>
-              <button className="ar-key" onClick={() => jump({ seconds: 0 })}><span className="ar-time">00:00.00</span>{tx('冻结结束', 'Freeze time ends')}</button>
-              {events.map((h, i) => <LogEntry key={i} numbers={numbers} event={h} jump={() => jump(locate(data, h))} />)}
+              <button className="ar-key" aria-current={time === 0 ? 'time' : undefined} onClick={() => jump({ seconds: 0 })}><span className="ar-time">00:00.00</span>{t('viewer.freezeEnd')}</button>
+              {events.map((h, i) => <LogEntry key={i} numbers={numbers} event={h}
+                current={Math.abs(h.seconds - time) < 1 / data.rate} jump={() => jump(locate(data, h))} />)}
             </> : <ControlsHelp />}
           </section>}
         </div>

@@ -10,7 +10,8 @@ export type Filters = {
   buy: 'all' | 'pistol' | 'eco' | 'limited' | 'full'
   more: boolean
 }
-export const defaults: Filters = { mode: 'visits', side: 'all', round: 0, buy: 'all', more: false }
+export const resetFilters = { side: 'all', round: 0, buy: 'all' } as const
+export const defaults: Filters = { ...resetFilters, mode: 'visits', more: false }
 type Place = { floor: string | null; area: string | null; place: string | null }
 type Sample = [x: number, y: number, duration: number]
 type Visit = Place & {

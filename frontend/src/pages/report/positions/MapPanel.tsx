@@ -8,7 +8,7 @@ import { useReport } from '../ReportPage'
 import { useLabel } from './shared'
 
 export function revealPanel(node: HTMLElement | null, narrowOnly = false) {
-  const narrow = window.matchMedia('(max-width: 1023.98px)').matches
+  const narrow = window.matchMedia('(max-width: 735px)').matches
   if (!node || (narrowOnly && !narrow)) return
   node.focus({ preventScroll: true })
   if (narrow) node.scrollIntoView({ block: 'start' })
@@ -30,13 +30,14 @@ type MapProps = {
   heading: ReactNode
   children: ReactNode
   legend: ReactNode
+  roster?: ReactNode
   footer?: ReactNode
 }
 
-export function MapPanel({ map, heading, children, legend, footer }: MapProps) {
+export function MapPanel({ map, heading, children, legend, roster, footer }: MapProps) {
   const { t } = useTranslation()
   const label = useLabel()
-  const { report } = useReport()
+  const { report, tab } = useReport()
   const { radar, image, floor, hidden, failed, setFailure } = map
   const [retry, setRetry] = useState(0)
   const title = t('map.radar', { name: mapTitle(report.map) })
@@ -72,18 +73,22 @@ export function MapPanel({ map, heading, children, legend, footer }: MapProps) {
               className="absolute inset-0 size-full object-contain" />
             {!hidden && loaded === image && (
               <>
-                <svg className="map-layer pointer-events-none" aria-hidden="true" viewBox="0 0 1024 1024">
+                {tab === 'positions' ? radar.sites.filter((site) => site.floor === floor).map(({ point, site }) => (
+                  <b key={site} data-landmark="" className="map-letter" aria-hidden="true"
+                    style={{ left: point[0] / 10.24 + '%', top: point[1] / 10.24 + '%' }}>{site}</b>
+                )) : <svg className="map-layer pointer-events-none" aria-hidden="true" viewBox="0 0 1024 1024">
                   {radar.sites.filter((site) => site.floor === floor).map(({ point, site }) => (
                     <text data-landmark="" key={site} x={point[0]} y={point[1]} className="map-site">{site}</text>
                   ))}
                   {radar.spawns.filter((spawn) => spawn.floor === floor).map(({ point, side }) => (
                     <text data-landmark="" key={side} x={point[0]} y={point[1]} className="map-spawn">{label(side + 'Spawn')}</text>
                   ))}
-                </svg>
+                </svg>}
                 {children}
               </>
             )}
           </div>
+          {roster}
           <div className="map-row map-legend">
             <span className="min-w-0 flex-1">{legend}</span>
             <button type="button" className="map-link" aria-pressed={hidden}
@@ -91,6 +96,7 @@ export function MapPanel({ map, heading, children, legend, footer }: MapProps) {
           </div>
         </>
       )}
+      {failed && roster}
       {footer}
     </Card>
   )

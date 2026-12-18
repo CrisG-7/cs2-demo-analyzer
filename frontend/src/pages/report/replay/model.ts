@@ -99,12 +99,17 @@ export function frameAt(data: ReplayData, time: number) {
     const alive = !dead && !!sample?.[6]
     const point = dead ? death?.point : sample?.[1]
     const stats = untimedStats(kills.findLast(k => k.stats[id])?.stats[id] ?? person.stats, data.untimed, id, time)
-    const flashEnd = elapsed.reduce((end, e) =>
-      e.event === 'blind' && e.duration != null && e.target === id ? Math.max(end, e.seconds + e.duration) : end, time)
-    const flash = alive ? Math.max(0, flashEnd - time) : 0
+    // 重叠受闪取最晚的结束时刻，亮度衰减则从仍在生效的最近一次受闪算起。
+    let flash = 0, since = Infinity
+    if (alive) for (const e of elapsed) {
+      if (e.event !== 'blind' || e.duration == null || e.target !== id || e.seconds + e.duration <= time) continue
+      flash = Math.max(flash, e.seconds + e.duration - time)
+      since = Math.min(since, time - e.seconds)
+    }
+    const light = flash ? Math.min(1, Math.max(.18, flash / 1.17), Math.max(.36, 1.32 - since * .28)) : 0
     const gear = !dead && sample?.[5] != null ? data.gear[sample[5]] : null
     const c4 = !dead && holder === id
-    return { id, team: person.team, side: person.side, point, stats, flash, gear, c4, alive, dead,
+    return { id, team: person.team, side: person.side, point, stats, flash, light, gear, c4, alive, dead,
       hp: dead ? null : sample?.[3], yaw: alive ? sample?.[2] : null, died: death?.seconds }
   })
   const shots = elapsed.filter(e => e.event === 'shot' && time - e.seconds < 0.125)

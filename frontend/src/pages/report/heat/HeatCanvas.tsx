@@ -91,21 +91,21 @@ export function HeatCanvas({ mode, dots, selected, floor, label, tooltip, onSele
   useLayoutEffect(() => {
     const ctx = overlay.current?.getContext('2d')
     if (!ctx) return
-    ctx.clearRect(0, 0, 1024, 1024)
+    ctx.clearRect(0, 0, SIZE, SIZE)
     const combat = mode === 'kills' || mode === 'deaths'
     if (!combat && !selected) return
     if (!combat) {
       ctx.fillStyle = '#ffb735'
-      for (const p of points) if (p.group === selected) ctx.fillRect(p.x - 3, p.y - 3, 6, 6)
+      for (const p of points) if (p.group === selected) ctx.fillRect(p.x * SCALE - 1, p.y * SCALE - 1, 2.5, 2.5)
     }
     for (const p of points) {
       if (!p.first || (selected && p.group !== selected)) continue
       ctx.beginPath()
-      ctx.arc(p.x, p.y, 8, 0, 2 * Math.PI)
+      ctx.arc(p.x * SCALE, p.y * SCALE, combat ? 2.6 : 2.3, 0, 2 * Math.PI)
       ctx.fillStyle = '#fff'
       ctx.fill()
-      ctx.lineWidth = 2.5
-      ctx.strokeStyle = '#090909'
+      ctx.lineWidth = 1
+      ctx.strokeStyle = '#080809'
       ctx.stroke()
     }
   }, [points, selected, mode])
@@ -130,7 +130,7 @@ export function HeatCanvas({ mode, dots, selected, floor, label, tooltip, onSele
     <>
       <canvas ref={canvas} width={SIZE} height={SIZE} className="map-layer pointer-events-none"
         aria-hidden="true" style={{ opacity: selected ? .37 : 1 }} />
-      <canvas ref={overlay} width="1024" height="1024" className="map-layer cursor-crosshair" aria-label={label}
+      <canvas ref={overlay} width={SIZE} height={SIZE} className="map-layer cursor-crosshair" aria-label={label}
         onMouseMove={(e) => setHover(nearest(e))} onMouseLeave={() => setHover(undefined)}
         onClick={(e) => {
           setHover(undefined)
@@ -138,7 +138,7 @@ export function HeatCanvas({ mode, dots, selected, floor, label, tooltip, onSele
           if (point) onSelect(point.group)
         }} />
       {hover && points.includes(hover) && (
-        <span className="pointer-events-none absolute z-10 max-w-1/2 -translate-x-1/2 border border-border-strong bg-bg px-2 py-1 text-label wrap-anywhere"
+        <span className="heat-tooltip"
           style={{ left: Math.min(74, Math.max(26, hover.x / 10.24)) + '%',
             top: hover.y / 10.24 + '%', transform: hover.y > 360 ? 'translateY(calc(-100% - 8px))' : 'translateY(8px)' }}>
           {tooltip(hover.group)}

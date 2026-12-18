@@ -1,0 +1,65 @@
+.rd-modal {
+  --rd-face: 'Saira Condensed','PingFang SC','Microsoft YaHei',sans-serif;
+  --rd-pad: 18px;
+  max-width:850px; max-height:calc(100dvh - 32px); overflow-y:auto; overscroll-behavior:contain;
+  background:#161618; color:var(--text); border-color:#404043; font-size:14px; line-height:1.48; overflow-wrap:anywhere;
+}
+.rd-modal [data-side=CT] { color:var(--ct); }
+.rd-modal [data-side=T] { color:var(--t); }
+.rd-modal button { min-height:44px; min-width:44px; font-weight:600; }
+.rd-modal button:hover { background:#242427; }
+.rd-modal button:focus-visible { outline-offset:-2px; }
+.rd-top { position:sticky; top:0; z-index:5; background:#161618; }
+.rd-header,.rd-teams { padding:8px var(--rd-pad); border-bottom:1px solid #363639; }
+.rd-header,.rd-header h2,.rd-tabs,.rd-summary,.rd-line,.rd-kill-title,.rd-end { display:flex; align-items:center; gap:10px; }
+.rd-header h2 { flex:1; min-width:0; flex-wrap:wrap; row-gap:2px; }
+.rd-header strong { font:700 30px/1.55 var(--rd-face); }
+.rd-close { font-size:22px; }
+.rd-money,.rd-score,.rd-stamp { white-space:nowrap; font:500 13px 'JetBrains Mono',monospace; }
+.rd-score { color:var(--text-2); }
+.rd-tabs { gap:22px; padding-inline:var(--rd-pad); border-bottom:1px solid #363639; }
+.rd-tabs b { border-bottom:3px solid var(--brand); line-height:46px; }
+.rd-tabs>span { margin-left:auto; font-size:12px; color:#bbb; }
+.rd-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.rd-summary,.rd-line,.rd-kill-title { justify-content:space-between; }
+.rd-summary { min-height:40px; flex-wrap:wrap; }
+.rd-summary h3 span { margin-inline-end:1em; }
+.rd-summary h3,.rd-info dt,.rd-setup { font-weight:600; }
+.rd-line { min-height:39px; gap:7px; padding:6px 0; border-bottom:1px solid #2c2c2f; font-size:13px; }
+.rd-line>span,.rd-line dt { color:#c4c4c6; }
+.rd-line>span { text-align:right; }
+.rd-line strong,.rd-line dd { font:700 17px/1.4 var(--rd-face); }
+.rd-setup { margin:10px 0 3px; font-size:13px; text-transform:uppercase; color:#c1c1c4; letter-spacing:.05em; }
+.rd-info { margin:12px 0 5px; display:grid; grid-template-columns:minmax(72px,max-content) minmax(0,1fr); gap:6px; font-size:13px; }
+.rd-kills { padding:4px var(--rd-pad) 8px; }
+.rd-kill-title { padding:8px 0; font-size:13px; color:var(--text-2); }
+.rd-kill-title h3 { font:500 12px 'JetBrains Mono',monospace; text-transform:uppercase; letter-spacing:.09em; flex-shrink:0; }
+.rd-kill-title span { text-align:right; }
+.rd-kill {
+  display:grid; grid-template-columns:65px minmax(0,1fr) 78px minmax(0,1fr) 14px;
+  align-items:center; gap:14px; width:100%; min-height:44px; padding:4px 0; border-bottom:1px solid #2c2c2f;
+}
+.rd-fighter { font:700 18px/1.25 var(--rd-face); }
+.rd-icons { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:3px; }
+.rd-weapon { width:48px; height:21px; }
+.rd-icons:has(:nth-child(3)) .rd-weapon { width:32px; }
+.rd-play { color:#bbb; text-align:right; }
+.rd-end { border-top:1px solid #434345; padding:15px var(--rd-pad); flex-wrap:wrap; background:#202023; }
+.rd-end .rd-money { margin-left:auto; }
+@media (max-width:620px) {
+  .rd-modal { --rd-pad:10px; }
+  .rd-header,.rd-header h2,.rd-summary { gap:5px; }
+  .rd-header h2,.rd-summary,.rd-line,.rd-kill-title { font-size:12px; }
+  .rd-header strong { font-size:24px; }
+  .rd-summary h3 span { margin-inline-end:6px; }
+  .rd-summary { column-gap:3px; }
+  .rd-score,.rd-money,.rd-stamp { font-size:11px; }
+  .rd-tabs>span { display:none; }
+  .rd-columns { gap:9px; }
+  .rd-line { align-items:flex-start; flex-direction:column; gap:2px; }
+  .rd-line>span { text-align:left; }
+  .rd-kill { grid-template-columns:54px minmax(0,1fr) 53px minmax(0,1fr) 12px; gap:5px; }
+  .rd-fighter { font-size:15px; }
+  .rd-weapon { width:34px; }
+  .rd-icons img:not(.rd-weapon) { width:16px; height:16px; }
+}

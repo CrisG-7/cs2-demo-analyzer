@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { GameIcon } from '@/components/ui/game-icon'
@@ -7,6 +7,8 @@ import { useTeamName } from '@/lib/useTeamName'
 
 import { useReport } from '../ReportPage'
 import type { ThrowDetail } from '../throws/types'
+import { labelPositions } from './labels'
+import { effectAt } from './effects'
 import type { Death, Frame, Highlight, ReplayData } from './model'
 import { Equipment, type Numbering, useWords } from './TeamPanel'
 
@@ -29,15 +31,25 @@ export function DeathLine({ event, numbers }: { event: Death; numbers: Numbering
 
 const at = (x: number, y: number) => ({ left: x / 10.24 + '%', top: y / 10.24 + '%' })
 
-function Flight({ item, time, floor }: { item: ThrowDetail; time: number; floor: string }) {
+const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+function watchMotion(notify: () => void) {
+  motion.addEventListener('change', notify)
+  return () => motion.removeEventListener('change', notify)
+}
+const reduceMotion = () => motion.matches
+
+type FlightProps = { item: ThrowDetail; time: number; floor: string }
+
+function Flight({ item, time, floor, reduced }: FlightProps & { reduced: boolean }) {
   const end = item.end
   if (end && time >= end.seconds) {
-    if (!item.confirmed || end.floor !== floor) return null
-    const linger = item.kind === 'smoke' || item.kind === 'fire'
-    const until = linger ? item.expires : end.seconds + .45
-    if (until == null || time >= until) return null
-    const alpha = linger ? Math.min(1, (until - time) / 1.5) : (until - time) / .45
-    return <i className={'ar-fx ar-' + item.kind} style={{ ...at(end.x, end.y), opacity: alpha }}/>
+    const fx = effectAt(item, time, floor, reduced)
+    if (!fx) return null
+    return <span className={'ar-fx ar-' + item.kind} aria-hidden="true" style={{
+      ...at(end.x, end.y), opacity: fx.opacity, transform: 'translate(-50%,-50%) scale(' + fx.scale + ')',
+    }}>
+      {fx.parts.map((style, i) => <i key={i} style={style}/>)}
+    </span>
   }
   const segment = item.segments.find(s => s[0]?.floor === floor && s[0].seconds <= time && s[s.length - 1].seconds >= time)
   if (!segment) return null
@@ -49,12 +61,37 @@ function Flight({ item, time, floor }: { item: ThrowDetail; time: number; floor:
   const tail = segment.slice(Math.max(0, index - 11), index + 1).map(s => s.x + ',' + s.y)
   return <>
     <svg className="ar-tail" viewBox="0 0 1024 1024" aria-hidden="true">
-      <polyline fill="none" points={tail.join(' ') + ' ' + x + ',' + y} stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <polyline fill="none" points={tail.join(' ') + ' ' + x + ',' + y} stroke="#f6f6f6" strokeWidth="3" opacity=".84" strokeLinecap="round" />
     </svg>
     <span className="ar-flight" data-weapon={item.weapon} style={at(x, y)}>
       <Equipment name={item.weapon ?? 'fire'} />
     </span>
   </>
+}
+
+
+// 读取一次真实像素宽度再批量写入偏移。字体加载和窗口变化也会触发重新排布。
+function placeNames(map: HTMLElement) {
+  const box = map.getBoundingClientRect()
+  const labels = [...map.querySelectorAll<HTMLElement>('.ar-pin')].map(pin => {
+    const node = pin.querySelector<HTMLElement>('.ar-alias')
+    const rect = pin.getBoundingClientRect()
+    return { x: rect.x - box.x, y: rect.y - box.y, node, width: node?.offsetWidth ?? 0 }
+  })
+  const obstacles = [...map.querySelectorAll('.ar-c4')].map(c4 => {
+    const rect = c4.getBoundingClientRect()
+    return { left: rect.left - box.x, top: rect.top - box.y, right: rect.right - box.x, bottom: rect.bottom - box.y }
+  })
+  const positions = labelPositions(labels, box.width, obstacles)
+  labels.forEach(({ node }, index) => {
+    if (!node) return
+    const pos = positions[index]
+    node.style.visibility = pos ? 'visible' : 'hidden'
+    if (pos) {
+      node.style.left = pos.dx + 'px'
+      node.style.top = pos.dy + 'px'
+    }
+  })
 }
 
 type Props = {
@@ -67,22 +104,40 @@ export function Arena({ data, time, frame, floor, numbers, names, selected, play
   const { t } = useTranslation()
   const tx = useWords()
   const teamName = useTeamName()
+  const reduced = useSyncExternalStore(watchMotion, reduceMotion)
   const radar = report.advanced.radar
   const image = radar?.floors.find(f => f.id === floor)?.image
   const [loaded, setLoaded] = useState<string>()
   const [failed, setFailed] = useState<string>()
   const [retry, setRetry] = useState(0)
   const done = time >= data.end
-  const action = done ? tx('重播', 'Replay') : playing ? tx('暂停', 'Pause') : tx('播放', 'Play')
+  const action = done ? t('viewer.replay') : playing ? t('viewer.pause') : t('viewer.play')
   const win = report.rounds.find(r => r.round === data.round)!
   const bomb = frame.bomb
-  const taken: Array<[number, number]> = []
+  const map = useRef<HTMLButtonElement>(null)
+  const showNames = names || !!selected
+  useLayoutEffect(() => {
+    if (showNames && map.current) placeNames(map.current)
+  })
+  useLayoutEffect(() => {
+    const node = map.current
+    if (!node || !showNames) return
+    const resize = () => placeNames(node)
+    const observer = new ResizeObserver(resize)
+    observer.observe(node)
+    document.fonts.addEventListener('loadingdone', resize)
+    return () => {
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', resize)
+    }
+  }, [showNames, image, failed])
+  const layer = (p: Frame['players'][number]) => p.id === selected ? 19 : p.dead ? 5 : p.c4 ? 10 : 6
   const visible = frame.players.filter(p => p.point?.[2] === floor)
-    .sort((a,b) => Number(b.id === selected) - Number(a.id === selected))
+    .sort((a, b) => layer(b) - layer(a))
   return <div className="ar-field">
     {!image || failed === image ? <div className="ar-failure">
       {t('map.unavailable')}{image && <button onClick={() => { setFailed(undefined); setRetry(retry + 1) }}>{t('common.retry')}</button>}
-    </div> : <button type="button" className="ar-map" title={action} aria-label={action} onClick={toggle}>
+    </div> : <button ref={map} type="button" className="ar-map" title={action} aria-label={action} onClick={toggle}>
       <img key={image} src={image + (retry ? '?retry=' + retry : '')} alt={mapTitle(report.map)} className="ar-radar"
         onLoad={() => setLoaded(image)} onError={() => setFailed(image)} />
       <span className="ar-col" aria-hidden="true">{Array.from('ABCDEFGHIJKLMNOP', c => <span key={c}>{c}</span>)}</span>
@@ -90,24 +145,26 @@ export function Arena({ data, time, frame, floor, numbers, names, selected, play
       {loaded === image && <>
         {radar?.sites.filter(s => s.floor === floor).map(s =>
           <b key={s.site} className="ar-site" style={at(...s.point)}>{s.site}</b>)}
-        {data.throws.map(g => <Flight key={g.id} item={g} time={time} floor={floor}/>)}
+        {data.throws.map(g => <Flight key={g.id} item={g} time={time} floor={floor} reduced={reduced}/>)}
+        {visible.map(p => p.yaw != null && <i key={p.id} className="ar-cone" data-side={p.side} style={{
+          ...at(p.point![0], p.point![1]), transform: 'rotate(' + -p.yaw + 'deg)',
+          opacity: selected && p.id !== selected ? .42 : 1,
+        }}/>)}
+        {visible.map(p => p.light > 0 && <i key={p.id} className="ar-halo" aria-hidden="true"
+          style={{ ...at(p.point![0], p.point![1]), opacity: p.light * (selected && p.id !== selected ? .32 : 1) }}/>)}
         {frame.shots.map((s,i) => s.point?.[2] === floor && s.yaw != null && <i className="ar-shot" key={i}
-          style={{ ...at(s.point[0], s.point[1]), transform: 'rotate(' + -s.yaw + 'deg)', opacity: 1 - (time - s.seconds) * 8 }}/>)}
+          style={{ ...at(s.point[0], s.point[1]), transform: 'rotate(' + -s.yaw + 'deg)', opacity: 1 - (time - s.seconds) * 64 / 9 }}/>)}
         {visible.map(p => {
           const [x, y] = p.point!
           const pick = p.id === selected
-          const light = Math.min(1, p.flash / .9)
-          const label = (names || pick) && !taken.some(([u, v]) => Math.abs(x-u) < 190 && Math.abs(y-v) < 50)
-          if (label) taken.push([x, y])
           return <span key={p.id} className="ar-pin" data-side={p.side} data-selected={pick || undefined}
-            style={{ ...at(x, y), opacity: !selected || pick ? 1 : .4, zIndex: pick ? 19 : p.dead ? 2 : p.c4 ? 10 : 6 }}>
-            {p.yaw != null && <i className="ar-cone" style={{ transform: 'rotate(' + -p.yaw + 'deg)' }} />}
+            style={{ ...at(x, y), opacity: !selected || pick ? 1 : .42, zIndex: layer(p) }}>
             {p.dead ? <span className="ar-x">×</span> : <span className="ar-pawn" style={{
-              background: 'color-mix(in srgb, var(--side-color), white ' + 100 * light + '%)',
-              boxShadow: p.flash > 0 ? '0 0 ' + (6 + 14 * light) + 'px 5px rgb(255 255 255 / ' + light + ')' : undefined,
+              background: 'color-mix(in srgb, var(--side-color), white ' + 100 * Math.min(1, p.light * 1.3) + '%)',
+              boxShadow: p.flash > 0 ? '0 0 0 1.5px var(--side-color),0 0 5px 1px rgba(255,255,255,' + p.light + ')' : undefined,
             }}>{numbers[p.id].no}</span>}
             {p.c4 && <b className="ar-c4">C4</b>}
-            {label && <span className="ar-alias" style={{ left: x > 770 ? 'auto' : '2.5cqw', right: x > 770 ? '2.5cqw' : 'auto' }}>
+            {(pick || (names && p.alive)) && <span className="ar-alias" title={numbers[p.id].name}>
               {numbers[p.id].name}
             </span>}
           </span>
@@ -116,7 +173,7 @@ export function Arena({ data, time, frame, floor, numbers, names, selected, play
           <b className="ar-c4 ar-drop" style={at(bomb.point[0], bomb.point[1])}>C4</b>}
       </>}
     </button>}
-    {done && <span className="ar-result">
+    {done && <span className="ar-result" data-side={win.winner && win.teams[win.winner].side}>
       {win.winner ? t('round.winner', { team: teamName(report.teams, win.winner), side: win.teams[win.winner].side })
         : win.win_reason === 'round_draw' ? tx('平局', 'Draw') : tx('回合结束', 'Round over')}
     </span>}

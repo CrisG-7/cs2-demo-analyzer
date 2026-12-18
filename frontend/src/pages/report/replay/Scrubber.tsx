@@ -6,6 +6,7 @@ type Props = {
   data: ReplayData
   time: number
   events: Highlight[]
+  sides: Record<string, { side: string }>
   label: string
   valueText: string
   jump: (target: Target) => void
@@ -35,7 +36,7 @@ function marks(events: Highlight[], scale: number) {
 
 type Gesture = { id: number; x: number; y: number; dragging: boolean }
 
-export function Scrubber({ data, time, events, label, valueText, jump, seek, pause, showEvents }: Props) {
+export function Scrubber({ data, time, events, sides, label, valueText, jump, seek, pause, showEvents }: Props) {
   const rail = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const [width, setWidth] = useState(0)
@@ -97,6 +98,7 @@ export function Scrubber({ data, time, events, label, valueText, jump, seek, pau
       </div>
       {ticks.map(({ event, seconds, lane }, i) =>
         <span key={i} className={'ar-mark ' + (event ? 'ar-mark-' + event.type : 'ar-live')}
+          data-side={event?.type === 'kill' && event.death.killer ? sides[event.death.killer]?.side : undefined}
           data-lane={lane} style={{ left: pct(seconds) }} />)}
     </div>
     <input type="range" min={data.start} max={data.end} step="any" aria-label={label}

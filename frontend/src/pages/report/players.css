@@ -1,0 +1,129 @@
+.players-view {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+
+.players-view > .report-tip { margin-bottom: 12px; }
+.players-nav, .players-heading, .players-line, .players-metrics {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.players-nav { flex-wrap: wrap; gap: 8px; margin-bottom: 14px; scroll-margin-top: 16px; }
+.players-tabs { position: relative; display: flex; padding-inline: 1px; background: #151517; }
+.players-tabs::after { content: ''; position: absolute; inset: 0; border: 1px solid #424245; pointer-events: none; }
+.players-tabs button {
+  min-height: 44px;
+  padding-inline: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.players-tabs button:hover, .players-row:hover { background: #262628; }
+.players-tabs button[aria-pressed=true] { background: #f8f8f7; color: #101012; }
+.players-current, .players-kda, .players-total { font: 13px var(--font-mono); }
+.players-current { min-width: 0; margin-left: auto; }
+.players-kda { flex: none; white-space: nowrap; }
+.players-row .players-line { flex-wrap: wrap; row-gap: 4px; }
+.players-row .players-line strong { min-width: 0; flex: 1 1 130px; }
+.players-row .players-kda { margin-left: auto; font-weight: 600; }
+
+.players-grid {
+  display: grid;
+  grid-template-columns: minmax(0, .93fr) minmax(0, 1.23fr);
+  align-items: start;
+  gap: 16px;
+}
+.players-list, .players-info { background: var(--match-surface); border-color: #323235; }
+.players-heading {
+  min-height: 54px;
+  padding: 5px 16px;
+  border-bottom: 1px solid var(--match-border);
+}
+.players-heading h2 { font-size: 17px; font-weight: 700; }
+.players-row {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+  padding: 12px 16px;
+  border-bottom: 1px solid #343437;
+  text-align: left;
+  cursor: pointer;
+}
+.players-row[aria-pressed=true] { background: #232326; color: white; box-shadow: inset 3px 0 var(--brand); }
+.players-line strong, .players-name { font: 700 22px/1.12 var(--font-display); }
+.players-summary, .players-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  color: var(--match-muted);
+  font-size: 12px;
+}
+.players-summary, .players-summary b { font-weight: 600; }
+.players-detail { min-width: 0; scroll-margin-top: 16px; }
+.players-heading button {
+  background: #262628;
+  border: none;
+  padding: 0 11px;
+  min-height: 44px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+  color: white;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.players-heading button:hover { background: #39393d; }
+.players-metrics { align-items: start; padding: 14px 16px; gap: 10px; background: #1c1c1f; }
+.players-metrics > span { line-height: calc(14px * 1.48); }
+.players-metrics b {
+  display: block;
+  margin-top: 3px;
+  font: 700 24px var(--font-display);
+  color: var(--text);
+}
+.players-section { display: grid; gap: 10px; padding: 12px 16px 16px; border-bottom: 1px solid #343437; }
+.players-section h3 { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.players-total { margin-left: 6px; color: var(--match-muted); }
+.players-section button {
+  min-height: 44px;
+  padding: 0 9px;
+  font: 13px var(--font-mono);
+  background: #222225;
+  border-color: #424245;
+  color: #f1f1f3;
+  white-space: nowrap;
+}
+.players-section button:hover { background: #39393d; }
+.players-utility { padding-top: 10px; }
+.players-utility button { padding-inline: 12px; background: #d32926; font-size: 14px; }
+.players-utility button:hover { background: #ae2625; }
+
+@media (max-width: 1040px) {
+  .players-grid { gap: 10px; }
+  .players-heading { min-height: 50px; padding: 3px 11px; }
+  .players-heading h2 { font-size: 15px; }
+  .players-metrics { padding: 12px; gap: 8px; }
+  .players-section { padding: 10px; }
+  .players-utility { padding-top: 10px; }
+}
+@media (max-width: 890px) {
+  .players-tabs button { font-size: 13px; padding-inline: 10px; }
+}
+@media (width < 736px) {
+  .players-grid { grid-template-columns: minmax(0, 1fr); }
+  .players-nav { gap: 5px; }
+  .players-tabs button { font-size: 12px; }
+  .players-current, .players-kda, .players-total { font-size: 12px; }
+  .players-row { padding: 8px 10px; }
+  .players-line strong { font-size: 18px; }
+  .players-metrics { font-size: 11px; }
+  .players-metrics b { font-size: 22px; }
+}
