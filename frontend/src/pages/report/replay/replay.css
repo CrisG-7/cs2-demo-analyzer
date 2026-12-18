@@ -53,15 +53,28 @@
 .ar-flight img { height:100%; width:auto; }
 /* 高爆原图的 33 单位画布只有 32 单位可见，其他四种的可见高度均为 32 / 32。 */
 .ar-flight[data-weapon="hegrenade"] img { height:calc(100% * 33 / 32); }
-.ar-tail { z-index:20; color:var(--text); }
-.ar-fx { width:13%; aspect-ratio:1; background:radial-gradient(circle, #c8d1dbed 15%,#b1c7dd99 45%,transparent 72%); }
-.ar-fire { background:radial-gradient(ellipse,#ffa700 10%,#f43c00aa 40%,transparent 70%); }
-.ar-flash { width:9%; background:radial-gradient(circle,white 8%,#ffffcab2 25%,transparent 69%); }
-.ar-he { width:9%; background:radial-gradient(circle,#ffeda4, #dc4b32 30%,transparent 68%); }
+.ar-tail { z-index:3; }
+.ar-fx { aspect-ratio:1; pointer-events:none; }
+.ar-fx i { position:absolute; border-radius:50%; }
+.ar-fire { z-index:1; width:10.7%; background:radial-gradient(#ffec50,#ff6d00f2 31%,#fc310080 46%,transparent 68%); }
+.ar-fire i { opacity:.94; background:radial-gradient(ellipse at 50% 65%,#fffccd 3%,#ffbc26 26%,#fa5402cd 51%,transparent 73%); }
+.ar-smoke { width:13.6%; background:radial-gradient(#cfd1d6bd,#7c838b99 47%,transparent 69%); }
+.ar-smoke i { opacity:.64; background:radial-gradient(ellipse,#e9ebefcc 3%,#b7bbc0b0 35%,#90969e44 56%,transparent 70%); }
+.ar-flash { z-index:2; width:16%; background:radial-gradient(white 12%,#ffffffac 28%,#ffffff24 55%,transparent 70%); }
+.ar-he { z-index:2; width:14%; background:radial-gradient(#fffbc0 5%,#ffb324 22%,#ff5d0099 42%,transparent 70%); }
+.ar-halo {
+  position:absolute; z-index:4; transform:translate(-50%,-50%); width:clamp(38px,11cqw,82px); aspect-ratio:1;
+  background:radial-gradient(circle,white 13%,#fffffff5 23%,#ffffff7a 38%,#ffffff30 53%,transparent 72%); pointer-events:none;
+}
+.ar-halo::before,.ar-halo::after {
+  content:""; position:absolute; left:-12%; top:calc(50% - 1px); width:124%; height:2px;
+  background:linear-gradient(90deg,transparent,white,transparent); transform:rotate(-24deg);
+}
+.ar-halo::after { transform:rotate(66deg); opacity:.72; }
 .ar-pin,.ar-shot,.ar-cone,.ar-c4,.ar-alias { position:absolute; }
-.ar-shot,.ar-cone { z-index:1; transform-origin:left center; }
+.ar-shot,.ar-cone { z-index:4; transform-origin:left center; }
 .ar-shot { height:2px; width:10%; background:linear-gradient(to right,#ffdc85,white 30%,transparent); }
-.ar-cone { width:9cqw; height:6.4cqw; margin-top:-3.2cqw; clip-path:polygon(0 50%,100% 0,100% 100%); background:linear-gradient(to right,var(--side-color),transparent); }
+.ar-cone { width:9cqw; height:6.4cqw; margin-top:-3.2cqw; clip-path:polygon(0 50%,100% 0,100% 100%); background:linear-gradient(to right,var(--side-color),color-mix(in srgb,var(--side-color) 63%,transparent) 48%,transparent); }
 .ar-pin { width:0; height:0; color:var(--side-color); }
 .ar-pawn { z-index:2; aspect-ratio:1; width:clamp(16px,3.85cqw,35px); border-radius:50%; border:1.5px solid var(--bg); color:var(--bg); font:700 clamp(11px,2.25cqw,18px)/1 var(--ar-face); }
 .ar-pin[data-selected] .ar-pawn { outline:2px solid white; }
@@ -147,7 +160,11 @@
 .ar-armor { display:grid; place-items:center; width:17px; height:23px; }
 .ar-armor img { max-width:100%; max-height:100%; }
 .ar-blind { color:white; }
-.ar-glare { position:absolute; pointer-events:none; inset:0; background:linear-gradient(to right,#fff9,transparent); }
+.ar-glare { position:absolute; pointer-events:none; inset:0 auto 0 0; background:linear-gradient(90deg,#ffffff3d,#ffffff15 66%,transparent); }
+@media (prefers-reduced-motion:reduce) {
+  .ar-halo { display:none; }
+  .ar-glare { opacity:.45 !important; }
+}
 @container (max-width:300px) {
   .ar-root button.ar-member { padding-inline:7px; gap:7px; }
 }

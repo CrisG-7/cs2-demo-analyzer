@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { GameIcon } from '@/components/ui/game-icon'
@@ -7,6 +7,7 @@ import { useTeamName } from '@/lib/useTeamName'
 
 import { useReport } from '../ReportPage'
 import type { ThrowDetail } from '../throws/types'
+import { effectAt } from './effects'
 import type { Death, Frame, Highlight, ReplayData } from './model'
 import { Equipment, type Numbering, useWords } from './TeamPanel'
 
@@ -29,15 +30,25 @@ export function DeathLine({ event, numbers }: { event: Death; numbers: Numbering
 
 const at = (x: number, y: number) => ({ left: x / 10.24 + '%', top: y / 10.24 + '%' })
 
-function Flight({ item, time, floor }: { item: ThrowDetail; time: number; floor: string }) {
+const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+function watchMotion(notify: () => void) {
+  motion.addEventListener('change', notify)
+  return () => motion.removeEventListener('change', notify)
+}
+const reduceMotion = () => motion.matches
+
+type FlightProps = { item: ThrowDetail; time: number; floor: string }
+
+function Flight({ item, time, floor, reduced }: FlightProps & { reduced: boolean }) {
   const end = item.end
   if (end && time >= end.seconds) {
-    if (!item.confirmed || end.floor !== floor) return null
-    const linger = item.kind === 'smoke' || item.kind === 'fire'
-    const until = linger ? item.expires : end.seconds + .45
-    if (until == null || time >= until) return null
-    const alpha = linger ? Math.min(1, (until - time) / 1.5) : (until - time) / .45
-    return <i className={'ar-fx ar-' + item.kind} style={{ ...at(end.x, end.y), opacity: alpha }}/>
+    const fx = effectAt(item, time, floor, reduced)
+    if (!fx) return null
+    return <span className={'ar-fx ar-' + item.kind} aria-hidden="true" style={{
+      ...at(end.x, end.y), opacity: fx.opacity, transform: 'translate(-50%,-50%) scale(' + fx.scale + ')',
+    }}>
+      {fx.parts.map((style, i) => <i key={i} style={style}/>)}
+    </span>
   }
   const segment = item.segments.find(s => s[0]?.floor === floor && s[0].seconds <= time && s[s.length - 1].seconds >= time)
   if (!segment) return null
@@ -49,7 +60,7 @@ function Flight({ item, time, floor }: { item: ThrowDetail; time: number; floor:
   const tail = segment.slice(Math.max(0, index - 11), index + 1).map(s => s.x + ',' + s.y)
   return <>
     <svg className="ar-tail" viewBox="0 0 1024 1024" aria-hidden="true">
-      <polyline fill="none" points={tail.join(' ') + ' ' + x + ',' + y} stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <polyline fill="none" points={tail.join(' ') + ' ' + x + ',' + y} stroke="#f6f6f6" strokeWidth="3" opacity=".84" strokeLinecap="round" />
     </svg>
     <span className="ar-flight" data-weapon={item.weapon} style={at(x, y)}>
       <Equipment name={item.weapon ?? 'fire'} />
@@ -67,6 +78,7 @@ export function Arena({ data, time, frame, floor, numbers, names, selected, play
   const { t } = useTranslation()
   const tx = useWords()
   const teamName = useTeamName()
+  const reduced = useSyncExternalStore(watchMotion, reduceMotion)
   const radar = report.advanced.radar
   const image = radar?.floors.find(f => f.id === floor)?.image
   const [loaded, setLoaded] = useState<string>()
@@ -90,21 +102,25 @@ export function Arena({ data, time, frame, floor, numbers, names, selected, play
       {loaded === image && <>
         {radar?.sites.filter(s => s.floor === floor).map(s =>
           <b key={s.site} className="ar-site" style={at(...s.point)}>{s.site}</b>)}
-        {data.throws.map(g => <Flight key={g.id} item={g} time={time} floor={floor}/>)}
+        {data.throws.map(g => <Flight key={g.id} item={g} time={time} floor={floor} reduced={reduced}/>)}
+        {visible.map(p => p.yaw != null && <i key={p.id} className="ar-cone" data-side={p.side} style={{
+          ...at(p.point![0], p.point![1]), transform: 'rotate(' + -p.yaw + 'deg)',
+          opacity: selected && p.id !== selected ? .42 : 1,
+        }}/>)}
+        {visible.map(p => p.light > 0 && <i key={p.id} className="ar-halo" aria-hidden="true"
+          style={{ ...at(p.point![0], p.point![1]), opacity: p.light * (selected && p.id !== selected ? .32 : 1) }}/>)}
         {frame.shots.map((s,i) => s.point?.[2] === floor && s.yaw != null && <i className="ar-shot" key={i}
           style={{ ...at(s.point[0], s.point[1]), transform: 'rotate(' + -s.yaw + 'deg)', opacity: 1 - (time - s.seconds) * 8 }}/>)}
         {visible.map(p => {
           const [x, y] = p.point!
           const pick = p.id === selected
-          const light = Math.min(1, p.flash / .9)
           const label = (names || pick) && !taken.some(([u, v]) => Math.abs(x-u) < 190 && Math.abs(y-v) < 50)
           if (label) taken.push([x, y])
           return <span key={p.id} className="ar-pin" data-side={p.side} data-selected={pick || undefined}
-            style={{ ...at(x, y), opacity: !selected || pick ? 1 : .4, zIndex: pick ? 19 : p.dead ? 2 : p.c4 ? 10 : 6 }}>
-            {p.yaw != null && <i className="ar-cone" style={{ transform: 'rotate(' + -p.yaw + 'deg)' }} />}
+            style={{ ...at(x, y), opacity: !selected || pick ? 1 : .42, zIndex: pick ? 19 : p.dead ? 5 : p.c4 ? 10 : 6 }}>
             {p.dead ? <span className="ar-x">×</span> : <span className="ar-pawn" style={{
-              background: 'color-mix(in srgb, var(--side-color), white ' + 100 * light + '%)',
-              boxShadow: p.flash > 0 ? '0 0 ' + (6 + 14 * light) + 'px 5px rgb(255 255 255 / ' + light + ')' : undefined,
+              background: 'color-mix(in srgb, var(--side-color), white ' + 100 * Math.min(1, p.light * 1.3) + '%)',
+              boxShadow: p.flash > 0 ? '0 0 0 1.5px var(--side-color),0 0 5px 1px rgba(255,255,255,' + p.light + ')' : undefined,
             }}>{numbers[p.id].no}</span>}
             {p.c4 && <b className="ar-c4">C4</b>}
             {label && <span className="ar-alias" style={{ left: x > 770 ? 'auto' : '2.5cqw', right: x > 770 ? '2.5cqw' : 'auto' }}>
