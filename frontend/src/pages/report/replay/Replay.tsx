@@ -11,6 +11,7 @@ import { useLabel } from '../positions/shared'
 import { Arena, DeathLine } from './Arena'
 import { Equipment, type Numbering, TeamPanel, useWords } from './TeamPanel'
 import { focusAt, frameAt, highlights, locate, type Highlight, type ReplayData, type Target } from './model'
+import { Scrubber } from './Scrubber'
 import './replay.css'
 
 type Props = {
@@ -218,7 +219,6 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
   const playTitle = done ? tx('重播', 'Replay') : playing ? tx('暂停', 'Pause') : tx('播放', 'Play')
   const eventTitle = tx('关键事件', 'Key events')
   const helpTitle = tx('快捷键帮助', 'Keyboard shortcuts')
-  const pct = (seconds: number) => data ? (seconds - data.start) * 100 / (data.end - data.start || 1) + '%' : '0%'
   const language = i18n.language === 'zh'
   const reimport = report.id !== 'example' && <button type="button" className="ar-link" onClick={reupload}>
     {tx('重新上传原 demo', 'Re-upload original demo')}
@@ -258,19 +258,10 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
           <div className="ar-controls">
             <div className="ar-timebar">
               <span className="ar-time">{clock(time)}</span>
-              <div className="ar-range">
-                <div className="ar-linebar">
-                  <div style={{ width: pct(0) }} />
-                  <b style={{ width: pct(time) }} />
-                </div>
-                <input type="range" min={data.start} max={data.end} step="any" aria-label={tx('回放进度', 'Replay position')}
-                  aria-valuetext={clock(time)} value={time} onPointerDown={() => setPlaying(false)}
-                  onChange={e => { setPlaying(false); setTime(e.currentTarget.valueAsNumber) }} />
-                <button className="ar-mark ar-live" style={{ left: pct(0) }} tabIndex={-1}
-                  title={tx('冻结结束', 'Freeze time ends')} onClick={() => jump({ seconds: 0 })}/>
-                {events.map((h, i) => <button key={i} className={'ar-mark ar-mark-' + h.type} style={{ left: pct(h.seconds) }}
-                  tabIndex={-1} title={clock(h.seconds)} onClick={() => jump(locate(data, h))} />)}
-              </div>
+              <Scrubber key={round} data={data} time={time} events={events}
+                label={tx('回放进度', 'Replay position')} valueText={clock(time)}
+                pause={() => setPlaying(false)} seek={t => { setPlaying(false); setTime(t) }}
+                jump={jump} showEvents={source => openPopup('events', source)} />
               <span className="ar-time">{clock(data.end)}</span>
             </div>
             <div className="ar-transport">

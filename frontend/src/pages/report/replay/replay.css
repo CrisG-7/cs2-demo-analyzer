@@ -70,19 +70,22 @@
 .ar-controls { padding:0 10px 6px; border-top:1px solid var(--border-strong); background:var(--bg-hero); }
 .ar-timebar,.ar-transport { display:flex; gap:8px; align-items:center; justify-content:space-between; }
 .ar-time { font:12px/1.4 var(--ar-mono); color:var(--text-2); white-space:nowrap; }
-.ar-range { flex:1; position:relative; height:44px; }
+.ar-range { flex:1; position:relative; height:44px; min-width:44px; }
+.ar-rail { position:absolute; inset:0 6.5px; pointer-events:none; }
 .ar-linebar { position:absolute; left:0; top:20px; width:100%; height:4px; background:var(--border-strong); }
 .ar-linebar div,.ar-linebar b { position:absolute; inset:0; background:var(--text-dim); }
 .ar-linebar b { background:var(--brand); }
-.ar-range input { position:absolute; inset:0; width:100%; height:44px; appearance:none; background:none; margin:0; cursor:pointer; }
+.ar-range input { touch-action:none; position:absolute; inset:0; width:100%; height:44px; appearance:none; background:none; margin:0; cursor:pointer; }
 .ar-range input::-webkit-slider-thumb { appearance:none; width:13px; height:13px; border-radius:50%; background:var(--text); }
 .ar-range input::-moz-range-thumb { width:13px; height:13px; border-radius:50%; background:var(--text); border:none; }
-.ar-root button.ar-mark { min-height:0; min-width:0; position:absolute; top:4px; width:7px; height:12px; transform:translateX(-50%); background:transparent; }
-.ar-root button.ar-mark::after { content:''; display:block; width:3px; height:100%; margin:auto; background:var(--text-3); }
-.ar-root button.ar-mark-kill::after { background:var(--brand); }
-.ar-root button.ar-mark-throw,.ar-root button.ar-mark-blind { top:29px; height:9px; }
-.ar-root button.ar-mark-blind::after,.ar-root button.ar-live::after { background:white; }
-.ar-root button.ar-live { height:14px; }
+.ar-mark { position:absolute; top:3px; width:3px; height:14px; transform:translateX(-50%); background:var(--text-3); }
+.ar-mark-kill { background:var(--brand); }
+.ar-mark-throw,.ar-mark-blind { top:28px; height:13px; }
+.ar-mark-blind,.ar-live { background:white; }
+.ar-mark[data-lane] { height:8px; top:1px; }
+.ar-mark[data-lane="1"] { top:10px; }
+:is(.ar-mark-throw,.ar-mark-blind)[data-lane="0"] { top:26px; }
+:is(.ar-mark-throw,.ar-mark-blind)[data-lane="1"] { top:35px; }
 .ar-transport { gap:2px; flex-wrap:wrap; }
 .ar-transport button { padding:0 6px; }
 .ar-transport button span { margin-inline:3px; }
