@@ -59,7 +59,8 @@ export function PositionsTab() {
           </Button>
         </div>
       </div>
-      {more && <label className="map-filter-options">
+      {/* 让 WebKit 将标签边缘的触摸交给选择框，避免误点上方按钮。键盘仍直接到选择框。 */}
+      {more && <label className="map-filter-options" tabIndex={-1}>
         <span className="map-note">{label}</span>
         <select value={buy} onChange={(e) => change({ buy: e.target.value as Filter['buy'] })}>
           {(['all', 'eco', 'force', 'full'] as const).map(value =>

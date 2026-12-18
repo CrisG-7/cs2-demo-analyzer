@@ -85,7 +85,7 @@
   min-width: 0;
 }
 .map-filters { margin-left: auto; }
-.map-filter-options { margin-top: -5px; background: #151517; padding: 10px; border: 1px solid #353537; }
+.map-filter-options { margin-top: -5px; background: #151517; padding: 10px; border: 1px solid #353537; cursor: pointer; }
 .map-filters button, .map-filter-options select {
   min-height: 44px;
   padding: 0 12px;
@@ -97,6 +97,18 @@
   font-size: 13px;
   gap: 8px;
   cursor: pointer;
+}
+.map-filter-options select {
+  /* WebKit 的原生外观会把选择框压到 23px，保留原生交互并自绘箭头。 */
+  appearance: none;
+  color-scheme: dark;
+  height: 44px;
+  padding-inline: 12px 24px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 10px center, right 5px center;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
 }
 .map-analysis .map-segment { border-color: #424245; background: #151517; }
 .map-analysis .map-segment button, .map-analysis .map-action {
