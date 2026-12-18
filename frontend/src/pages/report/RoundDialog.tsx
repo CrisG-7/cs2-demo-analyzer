@@ -83,15 +83,15 @@ export function RoundDialog({ round, opener, source, onClose, watch, position, .
                 A {detail.score.A} : {detail.score.B} B
               </span>}
             </DialogTitle>
-            <button onClick={() => switchLocale(zh ? 'en' : 'zh')}>{zh ? 'EN' : '中文'}</button>
+            <button onClick={() => switchLocale(zh ? 'en' : 'zh')}>{t(zh ? 'language.enShort' : 'language.zhName')}</button>
             <DialogClose aria-label={t('round.close')} className="rd-close">×</DialogClose>
           </div>
           <div className="rd-tabs">
-            <b aria-current="page">{zh ? '回合数据' : 'Round data'}</b>
+            <b aria-current="page">{t('viewer.roundData')}</b>
             <button type="button" onClick={(event) => play(undefined, event.currentTarget)}>
-              <span aria-hidden="true">▶　</span>{zh ? '2D 回放' : '2D replay'}
+              <span aria-hidden="true">▶　</span>{t('viewer.replayTab')}
             </button>
-            <span>{economic ? (zh ? '双方经济' : 'Economy') : (zh ? '双方站位与路线' : 'Positions & routes')}</span>
+            <span>{t(economic ? 'viewer.economy' : 'viewer.positions')}</span>
           </div>
         </div>
         {detail ? (
@@ -114,10 +114,9 @@ export function RoundDialog({ round, opener, source, onClose, watch, position, .
 type DetailProps = ReportContext & { detail: RoundDetail }
 
 function Teams({ detail, focus, focusName, opponent, opponentName, economic }: DetailProps & { economic: boolean }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { teams } = detail
   const order = teams[focus].side === 'CT' ? [focus, opponent] : [opponent, focus]
-  const zh = i18n.language === 'zh'
   return <div className="rd-columns">
     {order.map(id => {
       const team = teams[id]
@@ -128,8 +127,8 @@ function Teams({ detail, focus, focusName, opponent, opponentName, economic }: D
           <span className="rd-money"><span className="sr-only">{t('round.teamValue')}</span>{money(team.equipment_total)}</span>
         </div>
         {economic && <dl>
-          <div className="rd-line"><dt>{zh ? '人均装备' : 'Avg. gear'}</dt><dd>{money(team.equipment)}</dd></div>
-          <div className="rd-line"><dt>{zh ? '人均剩余' : 'Avg. cash'}</dt><dd>{money(team.money)}</dd></div>
+          <div className="rd-line"><dt>{t('brief.avgGear')}</dt><dd>{money(team.equipment)}</dd></div>
+          <div className="rd-line"><dt>{t('viewer.averageCash')}</dt><dd>{money(team.money)}</dd></div>
         </dl>}
       </section>
     })}
@@ -137,10 +136,10 @@ function Teams({ detail, focus, focusName, opponent, opponentName, economic }: D
 }
 
 function Plant({ detail }: { detail: RoundDetail }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { site, time, marker } = plantLabels(detail, t)
   return <dl className="rd-info">
-    <dt data-side="T">{i18n.language === 'zh' ? '下包' : 'Plant'}</dt>
+    <dt data-side="T">{t('viewer.plant')}</dt>
     <dd>
       <span className="sr-only">{t('round.site')}</span>{site}
       {time !== null && <> · <span className="sr-only">{t('round.plantTime')}</span>

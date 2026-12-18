@@ -1,4 +1,5 @@
 import { useState, type PointerEvent, type MouseEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import { GameIcon } from '@/components/ui/game-icon'
 import { useReport } from '../ReportPage'
 import { closest, distance, grid, inCircle, type Labels, type Mode } from './model'
@@ -8,7 +9,6 @@ import './throw-map.css'
 type MapProps = {
   items: Throw[]
   floor: string
-  labels: Labels
   mode: Mode
   pin: Origin | null
   hover?: Throw
@@ -38,7 +38,8 @@ function Ring({ point, radius }: { point: Origin; radius: number }) {
 }
 
 // 所有距离都在原始 1024 雷达空间内求值，不按格号或屏幕像素圈选。
-export function Distribution({ items, floor, labels, mode, pin, hover, onPin, onOpen }: MapProps) {
+export function Distribution({ items, floor, mode, pin, hover, onPin, onOpen }: MapProps) {
+  const { t } = useTranslation()
   const [over, setOver] = useState<Throw>()
   const hit = (e: PointerEvent<SVGSVGElement> | MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -81,7 +82,7 @@ export function Distribution({ items, floor, labels, mode, pin, hover, onPin, on
       {over && point?.floor === floor && (
         <span className="throws-tip" style={{ left: Math.max(26, Math.min(74, point.x / 10.24)) + '%',
           top: Math.max(11, point.y / 10.24) + '%' }}>
-          {grid(point)} · {count}{labels.tx(' 次投掷', count === 1 ? ' throw' : ' throws')}
+          {grid(point)} · {t('throwView.nearby', { count })}
         </span>
       )}
     </>

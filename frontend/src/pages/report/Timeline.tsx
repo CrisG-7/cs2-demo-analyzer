@@ -7,18 +7,17 @@ import { useReport, type ReportContext } from './ReportPage'
 import { outcome, sectionRows } from './results'
 
 export function Timeline({ report, focus, focusName }: ReportContext) {
-  const { t, i18n } = useTranslation()
-  const zh = i18n.language === 'zh'
+  const { t } = useTranslation()
   return (
     <section aria-labelledby="timeline-title" className="report-timeline">
       <div className="timeline-bar">
         <h2 id="timeline-title">
-          <span aria-hidden="true">▶</span> {zh ? '回合回放' : 'Replays'} · {t('map.rounds', { count: report.rounds.length })}
+          <span aria-hidden="true">▶</span> {t('reportUi.replays')} · {t('map.rounds', { count: report.rounds.length })}
         </h2>
         <div className="timeline-key">
           <span className="text-side-ct">CT</span><span className="text-side-t">T</span>
-          <span><i/>{zh ? '赢' : 'Win'}</span>
-          <span><i className="lost"/>{zh ? '输' : 'Loss'}</span>
+          <span><i/>{t('brief.win')}</span>
+          <span><i className="lost"/>{t('brief.loss')}</span>
           <span><i className="pistol"/>{t('buy.pistol')}</span>
         </div>
       </div>
@@ -38,7 +37,7 @@ export function Timeline({ report, focus, focusName }: ReportContext) {
 }
 
 function Ticket({ item, focus }: { item: RoundSummary; focus: Team }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const side = item.teams[focus].side
   const result = outcome(item, focus)
   const label = t(`outcome.${result}`)
@@ -48,7 +47,7 @@ function Ticket({ item, focus }: { item: RoundSummary; focus: Team }) {
   return (
     <li><button type="button" onClick={(e) => openReplay(item.round, e.currentTarget)}
       title={description}
-      aria-label={description + ' · 2D ' + (i18n.language === 'zh' ? '回放' : 'Replay')}
+      aria-label={t('reportUi.replayLabel', { description })}
       data-side={side} data-result={result} data-pistol={item.pistol}
     >
       {round}

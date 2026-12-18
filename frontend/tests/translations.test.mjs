@@ -24,6 +24,14 @@ test('中英文条目一一对应', () => {
   assert.deepEqual(keys(zh), keys(en))
 })
 
+test('中英文插值参数一一对应', () => {
+  const english = new Map(en)
+  const placeholders = (value) => (value.match(/{{[^{}]+}}/g) ?? []).sort()
+  for (const [key, text] of zh) {
+    assert.deepEqual(placeholders(text), placeholders(english.get(key)), key)
+  }
+})
+
 test('翻译没有空值', () => {
   const empty = [...zh, ...en].filter(([, value]) => typeof value !== 'string' || value.trim() === '')
   assert.deepEqual(empty, [])

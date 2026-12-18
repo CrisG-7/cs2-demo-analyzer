@@ -111,7 +111,6 @@ function Loaded(props: Props) {
 
 function ReportView({ report, id, layer, parents, visible, seen }: Props & { report: Report }) {
   const { t, i18n } = useTranslation()
-  const zh = i18n.language === 'zh'
   const teamName = useTeamName()
   const navigate = useNavigate()
   const { focus } = report
@@ -243,7 +242,7 @@ function ReportView({ report, id, layer, parents, visible, seen }: Props & { rep
     observer.observe(bar)
     observer.observe(link)
     return () => observer.disconnect()
-  }, [tab, zh, visible])
+  }, [tab, i18n.language, visible])
   const back = () => void navigate(-1)
   useEffect(() => {
     if (!visible || opened || !parents.length) return
@@ -266,8 +265,7 @@ function ReportView({ report, id, layer, parents, visible, seen }: Props & { rep
             <nav ref={navigation} className="analysis-tabs grow" aria-label={t('report.sections')}>
               {tabs.map((key) => <Link key={key} to={routes.reportTabs[key](id, focus)} preventScrollReset
                 replace={parents.length > 0} state={{ parents, options: layer }} aria-current={tab === key ? 'page' : undefined}>
-                {key === 'throws' ? (zh ? '道具' : 'Utility') :
-                  key === 'positions' && !zh ? 'Positions & routes' : t(`report.${key}`)}
+                {key === 'throws' || key === 'positions' ? t(`reportUi.tabs.${key}`) : t(`report.${key}`)}
               </Link>)}
             </nav>
             <div ref={setHelpHost} />

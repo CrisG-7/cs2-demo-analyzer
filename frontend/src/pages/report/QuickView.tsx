@@ -37,8 +37,7 @@ function SymbolIcon({ wallet = false }: { wallet?: boolean }) {
 }
 
 export function QuickView() {
-  const { t, i18n } = useTranslation()
-  const zh = i18n.language === 'zh'
+  const { t } = useTranslation()
   const { report, focus, opponent, focusName, openTab, openPlayer } = useReport()
   const name = useRouteName()
   const label = useLabel()
@@ -56,15 +55,18 @@ export function QuickView() {
   const first = Math.max(0, ...report.players.map((p) => p.kills ?? 0))
   const complete = report.players.length && report.players.every((p) => p.kills !== null)
   const leaders = report.players.filter((p) => first && p.kills === first)
-  const tCounts: [string, number][] = [[zh ? '进攻 A' : 'Attack A', totals('A')], [zh ? '进攻 B' : 'Attack B', totals('B')],
+  const tCounts: [string, number][] = [
+    [t('brief.attackSite', { site: 'A' }), totals('A')],
+    [t('brief.attackSite', { site: 'B' }), totals('B')],
     [t('map.no_entry'), attacks.filter((r) => r.entry.reason === 'no_entry').length]]
   for (const key of ['unknownSite', 'missing']) {
     const n = attacks.filter(({ entry: e }) => key === 'missing' ? e.reason === 'missing'
       : !e.site && e.reason !== 'missing' && e.reason !== 'no_entry').length
     if (n) tCounts.push([key === 'missing' ? missing : t('map.unknownSite'), n])
   }
-  const ctCounts: [string, number][] = (['team', 'solo', 'none', 'missing'] as const).map((key, i) =>
-    [[zh ? '团队' : 'Team', zh ? '仅单人' : 'Solo only', zh ? '无前压' : 'None', missing][i], defense.filter((r) => r.push.reason === key).length])
+  const pushLabels = { team: t('map.team'), solo: t('map.onlySolo'), none: t('brief.none'), missing }
+  const ctCounts: [string, number][] = (['team', 'solo', 'none', 'missing'] as const).map(key =>
+    [pushLabels[key], defense.filter((r) => r.push.reason === key).length])
   if (!ctCounts[3][1]) ctCounts.pop()
   const empty = report.advanced.unavailable ? missing : t('map.noSide')
   const rounds = (n: number) => t('map.rounds', { count: n })
@@ -72,37 +74,33 @@ export function QuickView() {
     openTab('positions', opener, { filters: { side: 'CT', pace: true, buy: 'all' }, pushZone: zone })
   }
   return <>
-    <ReportHint name="overview" text={zh ? '点时间线回看当局，点逐局表的局号看数据。' :
-      'Select a round on the timeline for a replay or a round number in the table for its stats.'}
-      help={zh ? '攻方按首次进点统计。防守同一局只计一次，团队前压优先。首杀按整场统计。' :
-        'Attacks use first entries. Each CT round counts once, with team pushes first. Opening kills cover the whole match.'} />
+    <ReportHint name="overview" text={t('brief.overviewTip')} help={t('brief.overviewHelp')} />
     <section className="brief">
-      <h2>{zh ? '本场速览' : 'At a glance'} <small>{focusName}</small></h2>
+      <h2>{t('brief.title')} <small>{focusName}</small></h2>
       <div className="brief-grid">
         <article className="brief-card" data-side="T">
-          <div className="brief-title"><b><em>T</em>{zh ? '进攻' : 'Attack'} · {rounds(attacks.length)}</b>
+          <div className="brief-title"><b><em>T</em>{t('brief.attack')} · {rounds(attacks.length)}</b>
             <button onClick={e => openTab('positions', e.currentTarget, { filters: { side: 'T', pace: true, buy: 'all' } })}>
-              {zh ? '看进攻路线' : 'View routes'} ↗</button></div>
+              {t('brief.viewRoutes')} ↗</button></div>
           {main.map(({ key, rows }) => {
             const site = rows[0].entry.site!
             const n = totals(site)
             return <strong key={key}>{name(rows[0].entry, 'group')}
-              <small>{zh ? `进攻 ${site} 的 ${n} 局中占 ${rows.length} 局` : `${rows.length} of ${n} attacks on ${site}`}</small>
+              <small>{t('brief.routeShare', { site, total: n, rounds: rows.length })}</small>
             </strong>
           })}
           {!main.length && <strong>{!attacks.length ? empty : attacks.every(r => r.entry.reason === 'missing') ? missing :
-            zh ? '暂无可识别路线' : 'No identified routes'}</strong>}
+            t('brief.noRoutes')}</strong>}
           {!!attacks.length && <Stats categories={tCounts} />}
         </article>
         <article className="brief-card" data-side="CT">
-          <div className="brief-title"><b><em>CT</em>{zh ? '防守' : 'Defense'} · {rounds(defense.length)}</b>
+          <div className="brief-title"><b><em>CT</em>{t('brief.defense')} · {rounds(defense.length)}</b>
             <button onClick={e => pushes(e.currentTarget, zones.length > 1 ? 'team' : zones[0]?.key)}>
-              {zh ? '看前压分布' : 'View pushes'} ↗</button></div>
+              {t('brief.viewPushes')} ↗</button></div>
           {!zones.length && <strong>{!defense.length ? empty : ctCounts[3]?.[1] ? missing :
-            ctCounts[1][1] ? (zh ? '仅有单人前压' : 'Solo pushes only') : (zh ? '无前压' : 'No pushes')}</strong>}
+            ctCounts[1][1] ? t('brief.soloOnly') : t('brief.noPushes')}</strong>}
           {zones.map(({ key, rows }) => {
-            const info = <strong>{zh ? label(key) + '团队前压 ' + rows.length + ' 局' :
-              rows.length + (rows.length === 1 ? ' team push in ' : ' team pushes in ') + label(key)}
+            const info = <strong>{t('brief.teamPushes', { count: rows.length, zone: label(key) })}
               <small>{rows.map(r => roundTag(r.round)).join(' · ')}</small></strong>
             return zones.length === 1 ? <div key={key}>{info}</div> :
               <button key={key} className="brief-zone" onClick={e => pushes(e.currentTarget, key)}>{info}</button>
@@ -110,33 +108,33 @@ export function QuickView() {
           {!!defense.length && <Stats categories={ctCounts} />}
         </article>
         <article className="brief-card">
-          <div className="brief-title"><b><SymbolIcon wallet/>{zh ? '输掉手枪局后' : 'After losing the pistol'}</b>
-            <button onClick={e => openTab('economy', e.currentTarget)}>{zh ? '看经济决策' : 'View economy'} ↗</button></div>
+          <div className="brief-title"><b><SymbolIcon wallet/>{t('brief.lostPistol')}</b>
+            <button onClick={e => openTab('economy', e.currentTarget)}>{t('brief.viewEconomy')} ↗</button></div>
           {!lost.length && <strong>{!report.pistols.length || report.pistols.some(p => !p.winner) ? missing :
-            zh ? '未输掉手枪局' : 'No pistol losses'}</strong>}
+            t('brief.noPistolLosses')}</strong>}
           {lost.map(({ round, next }) => {
-            if (!next) return <p key={round}>{roundTag(round)} · {zh ? '本段无后续局' : 'No following round in this half'}</p>
+            if (!next) return <p key={round}>{roundTag(round)} · {t('brief.noNextRound')}</p>
             const result = outcome(next, focus)
             return <div key={round} className="brief-buy">
               <strong><BuyName value={next.teams[focus].buy} full/>
                 <small>{result === 'won' || result === 'lost'
-                  ? zh ? '下局' + t(`outcome.${result}`) : t(`outcome.${result}`) + ' the next round'
+                  ? t('brief.nextRound', { result: t(`outcome.${result}`) })
                   : t(`outcome.${result}`)}</small>
               </strong>
               <div>
                 <b>{roundTag(next.round)}</b>
-                <span>{zh ? '人均装备' : 'Avg. gear'} <b>{money(next.teams[focus].equipment)}</b></span>
-                <span>{zh ? '对方' : 'Vs.'} <BuyName value={next.teams[opponent].buy}/> <b>{money(next.teams[opponent].equipment)}</b></span>
+                <span>{t('brief.avgGear')} <b>{money(next.teams[focus].equipment)}</b></span>
+                <span>{t('brief.vs')} <BuyName value={next.teams[opponent].buy}/> <b>{money(next.teams[opponent].equipment)}</b></span>
               </div>
             </div>
           })}
         </article>
         <article className="brief-card">
-          <div className="brief-title"><b><SymbolIcon/>{zh ? '队内首杀榜' : 'Opening kills'}</b>
-            {!!complete && !!leaders.length && <span>{zh ? '选人看详情' : 'Pick a player'}</span>}</div>
-          <strong>{!complete ? missing : first + (zh ? ' 次首杀' : leaders.length > 1 ? ' opening kills each' :
-            first === 1 ? ' opening kill' : ' opening kills')}
-            {!!complete && leaders.length > 1 && <small>{zh ? '并列第一' : 'Tied for first'}</small>}</strong>
+          <div className="brief-title"><b><SymbolIcon/>{t('brief.openingKills')}</b>
+            {!!complete && !!leaders.length && <span>{t('brief.pickPlayer')}</span>}</div>
+          <strong>{!complete ? missing : leaders.length > 1
+            ? t('brief.openingsEach', { total: first }) : t('brief.openingCount', { count: first })}
+            {!!complete && leaders.length > 1 && <small>{t('brief.tied')}</small>}</strong>
           {!!complete && !!leaders.length && <div className="brief-leaders">{leaders.map(p => <button key={p.id}
             onClick={e => openPlayer(p.id, e.currentTarget)}>{p.name} ↗</button>)}</div>}
         </article>

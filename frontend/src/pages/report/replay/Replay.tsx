@@ -53,7 +53,7 @@ function LogEntry({ event, numbers, current, jump }: {
       </>}
       {event.type === 'blind' && <>
         <Equipment name="flashbang" className="size-4.5"/>
-        <span>{tx('闪白 ' + event.people.size + ' 人', event.people.size + ' blinded')}</span>
+        <span>{t('viewer.blinded', { count: event.people.size })}</span>
       </>}
       {item && <><Equipment name={item.weapon ?? 'fire'} className="size-5" />
         {item.weapon ? t(`gear.${item.weapon}`) : null}</>}
@@ -221,8 +221,8 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
     events: tx('开火、受闪和 C4 事件未记录', 'Shots, flash effects and C4 events unavailable'),
     kills: t('round.partial'), freeze: tx('冻结期未记录', 'Freeze time unavailable'),
   }
-  const playTitle = done ? tx('重播', 'Replay') : playing ? tx('暂停', 'Pause') : tx('播放', 'Play')
-  const eventTitle = tx('关键事件', 'Events')
+  const playTitle = done ? t('viewer.replay') : playing ? t('viewer.pause') : t('viewer.play')
+  const eventTitle = t('viewer.events')
   const helpTitle = tx('快捷键帮助', 'Keyboard shortcuts')
   const language = i18n.language === 'zh'
   const reimport = report.id !== 'example' && <button type="button" className="ar-link" onClick={reupload}>
@@ -232,15 +232,15 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
     <header className="ar-head">
       <button type="button" className="ar-back" aria-label={tx('返回', 'Back')} onClick={onBack}>←</button>
       <b className="ar-brand"><i aria-hidden="true"/>{mapTitle(report.map)}</b>
-      <button type="button" onClick={e => onData(e.currentTarget)}>{tx('回合数据', 'Details')}</button>
-      <strong aria-current="page">{tx('2D 回放', '2D REPLAY')}</strong>
+      <button type="button" onClick={e => onData(e.currentTarget)}>{t('viewer.details')}</button>
+      <strong aria-current="page">{t('viewer.replayHeading')}</strong>
       <select aria-label={tx('选择回合', 'Select round')} value={round} onChange={e => change(Number(e.target.value))}>
         {report.rounds.map(r => <option key={r.round} value={r.round}>{roundTag(r.round)}</option>)}
       </select>
-      {focus && <button type="button" className="ar-heat" aria-label={numbers[focus.id].name + ' · ' + tx('查看个人热力图', 'View player heatmap')} onClick={e => {
+      {focus && <button type="button" className="ar-heat" aria-label={t('viewer.playerHeatmap', { name: numbers[focus.id].name })} onClick={e => {
         setPlaying(false)
         openHeat(focus.id, focus.team, e.currentTarget)
-      }}>P{numbers[focus.id].no} {tx('热力图', 'Heatmap')} ↗</button>}
+      }}>P{numbers[focus.id].no} {t('viewer.heatmap')} ↗</button>}
       <button type="button" className="ar-events" disabled={!data} onClick={e => openPopup('events', e.currentTarget)}
         aria-expanded={popup === 'events'}>
         <svg aria-hidden="true" width="18" height="16" viewBox="0 0 18 16" stroke="currentColor" strokeWidth="1.4">
@@ -248,11 +248,10 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
         </svg>
         {eventTitle}
       </button>
-      <button type="button" onClick={() => switchLocale(language ? 'en' : 'zh')}>{language ? 'EN' : '中文'}</button>
+      <button type="button" onClick={() => switchLocale(language ? 'en' : 'zh')}>{t(language ? 'language.enShort' : 'language.zhName')}</button>
     </header>
     {hint && !playing && !popup && data && <div className="ar-notice">
-      <span>{tx('点地图或按空格播放和暂停。点选手跟踪位置，点「关键事件」跳到交火或投掷。',
-        'Click the map or press Space to play or pause. Select a player to track them, or open Events for fights and throws.')}</span>
+      <span>{t('viewer.playbackHint')}</span>
       <button onClick={acknowledge} aria-label={t('round.close')}>×</button>
     </div>}
     {data && frame ? <>
@@ -280,14 +279,14 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
                   <path d={playing && !done ? 'M4 3h4v14H4ZM12 3h4v14h-4Z' : 'M5 2l13 8-13 8Z'}/>
                 </svg>
               </button>
-              <button disabled={!previous} onClick={() => change(previous)} aria-label={tx('上一局', 'Previous round')}>
+              <button disabled={!previous} onClick={() => change(previous)} aria-label={t('viewer.previousRound')}>
                 <svg aria-hidden="true" width="14" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h2v12H2zM5 8l9-6v12z"/></svg>
-                <span>{tx('上一局', 'Prev')}</span>
+                <span>{t('viewer.previousShort')}</span>
               </button>
               <button onClick={() => step(-5)} aria-label={tx('后退 5 秒', 'Back 5s')}>−5s</button>
               <button onClick={() => step(5)} aria-label={tx('前进 5 秒', 'Forward 5s')}>+5s</button>
-              <button disabled={!next} onClick={() => change(next)} aria-label={tx('下一局', 'Next round')}>
-                <span>{tx('下一局', 'Next')}</span>
+              <button disabled={!next} onClick={() => change(next)} aria-label={t('viewer.nextRound')}>
+                <span>{t('viewer.nextShort')}</span>
                 <svg aria-hidden="true" width="14" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M12 2h2v12h-2zM11 8L2 2v12z"/></svg>
               </button>
               <select aria-label={tx('倍速', 'Playback speed')} value={speed} onChange={e => setSpeed(Number(e.target.value))}>
@@ -307,7 +306,7 @@ export function Replay({ round, initial, active, onRound, onData, onBack }: Prop
               <button onClick={closePopup} aria-label={t('round.close')}>×</button>
             </div>
             {popup === 'events' ? <>
-              <button className="ar-key" aria-current={time === 0 ? 'time' : undefined} onClick={() => jump({ seconds: 0 })}><span className="ar-time">00:00.00</span>{tx('冻结结束', 'Freeze ends')}</button>
+              <button className="ar-key" aria-current={time === 0 ? 'time' : undefined} onClick={() => jump({ seconds: 0 })}><span className="ar-time">00:00.00</span>{t('viewer.freezeEnd')}</button>
               {events.map((h, i) => <LogEntry key={i} numbers={numbers} event={h}
                 current={Math.abs(h.seconds - time) < 1 / data.rate} jump={() => jump(locate(data, h))} />)}
             </> : <ControlsHelp />}

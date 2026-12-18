@@ -10,7 +10,7 @@ import { entryInRound } from './timing'
 
 // 不论从哪种观察时刻打开，都读取所选回合双方第 20 秒的整组位置。
 export function RoundEvidence({ round }: { round: number }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { report } = useReport()
   const { names, evidence } = report.advanced
   const place = useLabel()
@@ -21,7 +21,7 @@ export function RoundEvidence({ round }: { round: number }) {
   const entry = entryInRound(data)
   return (
     <section>
-      <h3 className="rd-setup">{i18n.language === 'zh' ? '第 20 秒站位' : 'Positions at 00:20'}</h3>
+      <h3 className="rd-setup">{t('viewer.setup')}</h3>
       <div className="rd-columns">
         <Roster frame={setup.CT} side="CT" end={end} />
         <Roster frame={setup.T} side="T" end={end} />

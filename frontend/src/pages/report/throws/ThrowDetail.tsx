@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Loading, LoadFailed } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { GameIcon } from '@/components/ui/game-icon'
@@ -47,6 +48,7 @@ export function Selected(props: Props) {
 
 function Detail({ map, labels, modeLabel, name, item, source, onReturn, header }:
   Props & { item: ThrowDetail; header: React.ReactNode }) {
+  const { t } = useTranslation()
   const { tx } = labels
   const { active, openReplay, reupload, report } = useReport()
   const label = useLabel()
@@ -92,21 +94,21 @@ function Detail({ map, labels, modeLabel, name, item, source, onReturn, header }
         <strong>{caption}</strong>
         <small>{note}{multi && position && ' · ' + label(position.floor)}</small>
         {style === 'start' && !item.first && firstObserved && firstObserved.seconds !== seconds && (
-          <small className="throws-first">{tx('首帧', 'First frame')} · {time(firstObserved.seconds)}</small>
+          <small className="throws-first">{t('throwView.firstFrame')} · {time(firstObserved.seconds)}</small>
         )}
       </span>
       <span className="font-mono whitespace-nowrap">{time(stamp)}</span>
     </button>
   )
 
-  const origin = item.first ? tx('首帧', 'First frame') : tx('投掷点', 'Origin')
-  const target = item.confirmed ? tx('落点', 'Endpoint') : end ? tx('末帧', 'Last frame') : tx('位置未记录', 'Position unavailable')
-  const bounce = tx('推算反弹', 'Inferred bounce')
+  const origin = item.first ? t('throwView.firstFrame') : t('throwView.origin')
+  const target = item.confirmed ? t('throwView.endpoint') : end ? t('throwView.lastFrame') : t('throwView.unavailable')
+  const bounce = t('throwView.bounce')
   const weapon = labels.weapon(item)
   return <div className="throws-grid" data-kind={item.kind}>
     <MapPanel map={map} heading={<>
       <button className="throws-back" onClick={onReturn}>← {modeLabel}</button>
-      <span className="font-mono">{tx('飞行轨迹', 'Flight path')}</span>
+      <span className="font-mono">{t('throwView.flight')}</span>
     </>} legend={<span className="throws-legend">
       <span><i data-node="start"/>{origin}</span>
       {!!item.bounces.length && <span><i data-node="bounce"/>{bounce}</span>}
@@ -147,7 +149,7 @@ function Detail({ map, labels, modeLabel, name, item, source, onReturn, header }
             onClick={e => {
               setRunning(false)
               openReplay(item.round, e.currentTarget, { seconds, player: item.player, floor: item.first ? undefined : start?.floor })
-            }}><span>▶　{tx('2D 回放', '2D replay')}</span><span className="font-mono">{time(seconds)} ↗</span></Button>}
+            }}><span>▶　{t('viewer.replayTab')}</span><span className="font-mono">{time(seconds)} ↗</span></Button>}
           <div className="throws-diagram">
             {node(start, source(item), 'start', origin + ' · ' + grid(start), start?.seconds ?? seconds)}
             {item.bounces.map((p, i) => node(p, bounce + ' ' + (i + 1), 'bounce', grid(p), p.seconds))}

@@ -11,20 +11,16 @@ import { outcome } from './results'
 import './economy.css'
 
 export function EconomyTab() {
-  const { i18n, t } = useTranslation()
+  const { t } = useTranslation()
   const { report, focusName } = useReport()
-  const zh = i18n.language === 'zh'
   return <>
-    <ReportHint name="economy" text={zh ? '点局号看人均装备和余款，点 ▶ 回看当局。' :
-      'Select a round for gear and cash per player. Use ▶ to watch the round.'}
-      help={zh ? '依次精选强起或 eco 翻盘、失利后转 eco、买前人均 $2,500–$3,500 时的强起或半起。连 eco 只回看转 eco 前的失利局。' :
-        'Priorities are force or eco upsets, losses before an eco, then force or half buys with $2,500–$3,500 available. Consecutive ecos count once.'}/>
+    <ReportHint name="economy" text={t('brief.economyTip')} help={t('brief.economyHelp')} />
     <div className="economy-grid">
       <section className="match-panel">
-        <header><h3>{zh ? '他们怎么起' : 'Purchases'}</h3><span>{focusName}</span></header>
+        <header><h3>{t('brief.purchases')}</h3><span>{focusName}</span></header>
         {report.buys.map(({ buy, rounds, wins, losses }) => <div className="economy-buy" key={buy}>
           <div><b><BuyName value={buy}/></b>
-            <span>{t('map.rounds', { count: rounds.length })} · {wins} {zh ? '赢' : 'Win'} / {losses} {zh ? '输' : 'Loss'}</span>
+            <span>{t('map.rounds', { count: rounds.length })} · {wins} {t('brief.win')} / {losses} {t('brief.loss')}</span>
           </div>
           <RoundLinks rounds={rounds}/>
         </div>)}
@@ -36,8 +32,7 @@ export function EconomyTab() {
 
 function KeyRounds() {
   const { report, focus, opponent, openRound, focusName, opponentName, reupload, locateKeyRounds } = useReport()
-  const { t, i18n } = useTranslation()
-  const zh = i18n.language === 'zh'
+  const { t } = useTranslation()
   const [all, showAll] = useState(false)
   const panel = useRef<HTMLElement>(null)
   const segments = report.segments
@@ -56,41 +51,44 @@ function KeyRounds() {
     const info: string[] = []
     if (k.upset) {
       const winner = k.upset === focus ? focusName : opponentName
-      const difference = k.gap == null ? '' : (zh ? '，人均装备差 ' : ' · gear gap ') + money(k.gap)
-      info.push(winner + (zh ? ' 翻盘' : ' upset') + difference)
+      info.push(k.gap == null ? t('brief.upset', { winner }) :
+        t('brief.upsetWithGap', { winner, gap: money(k.gap) }))
     }
     if (k.eco_end) {
       const first = roundTag(k.round + 1)
       const n = k.eco_end - k.round
       const gear = report.rounds.find((r) => r.round === k.round + 1)?.teams[focus].equipment
-      const label = n === 1 ? first + (zh ? ' 转 eco' : ' eco next') :
-        first + '–' + roundTag(k.eco_end).slice(1) + (zh ? ' 连续 ' + n + ' 局 eco' : ' · ' + n + ' straight ecos')
-      info.push(n === 1 && gear != null ? label + (zh ? ' · 人均装备 ' : ' · gear ') + money(gear) : label)
+      if (n > 1) {
+        const range = first + '–' + roundTag(k.eco_end).slice(1)
+        info.push(t('brief.consecutiveEcos', { range, rounds: n }))
+      } else {
+        info.push(gear == null ? t('brief.nextEco', { first }) :
+          t('brief.nextEcoWithGear', { first, gear: money(gear) }))
+      }
     }
     if (k.cash != null) {
-      info.push((zh ? '买前人均 ' : 'Before buy ') + money(k.cash) + (zh ? ' · 买后人均余款 ' : ' · left ') + money(k.left ?? null))
+      info.push(t('brief.beforeAndAfter', { cash: money(k.cash), left: money(k.left ?? null) }))
     }
     return info
   }
 
   return <section className="match-panel key-rounds" ref={panel} tabIndex={-1}>
     <header>
-      <h3>{zh ? '关键经济局' : 'Key rounds'}</h3>
-      <span>{tooMany && !all ? (zh ? '精选 3 段' : 'Top 3') : zh ? '共 ' + segments.length + ' 段' :
-        segments.length + (segments.length === 1 ? ' sequence' : ' sequences')}</span>
+      <h3>{t('brief.keyRounds')}</h3>
+      <span>{tooMany && !all ? t('brief.topThree') : t('brief.sequences', { count: segments.length })}</span>
       {tooMany && <button type="button" aria-expanded={all} onClick={() => showAll(!all)}>
-        {all ? (zh ? '收起' : 'Show less') : zh ? '查看全部 ' + segments.length + ' 段' : 'See all ' + segments.length}
+        {all ? t('brief.showLess') : t('brief.seeAll', { total: segments.length })}
         <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16">
           <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.6"/>
         </svg>
       </button>}
     </header>
-    {!segments.length ? <p>{zh ? '没有符合条件的关键经济局' : 'No qualifying economy rounds'}</p> :
+    {!segments.length ? <p>{t('brief.noKeyRounds')}</p> :
       <div className="key-labels">
-        <span>{zh ? '回合' : 'Round'}</span>
-        {[focusName, opponentName].map((name, i) => <span key={i}>{name}<small> · {zh ? '人均装备' : 'Avg. gear'}</small></span>)}
-        <span>{zh ? '结果' : 'Result'}</span>
-        <span>{zh ? '回放' : 'Replay'}</span>
+        <span>{t('brief.round')}</span>
+        {[focusName, opponentName].map((name, i) => <span key={i}>{name}<small> · {t('brief.avgGear')}</small></span>)}
+        <span>{t('brief.result')}</span>
+        <span>{t('brief.replay')}</span>
       </div>}
     {visible.map(({ rows }) => {
       const first = rows[0].round
@@ -114,7 +112,7 @@ function KeyRounds() {
                 <b><BuyName value={r.teams[id].buy}/></b><span>{money(r.teams[id].equipment)}</span>
               </span>)}
               <span className="key-result" data-result={result}>
-                {result === 'won' ? (zh ? '赢' : 'Win') : result === 'lost' ? (zh ? '输' : 'Loss') : t(`outcome.${result}`)}
+                {result === 'won' ? t('brief.win') : result === 'lost' ? t('brief.loss') : t(`outcome.${result}`)}
               </span>
             </button>
             <ReplayButton round={key.round} economic/>
@@ -123,9 +121,9 @@ function KeyRounds() {
       </article>
     })}
     {!!report.cash_missing.length && <p>
-      {zh ? '买前现金未记录，以下回合无法判定购买决策' : 'Pre-buy cash unavailable for these decisions'} · {report.cash_missing.map(roundTag).join(' · ')}
+      {t('brief.cashMissing')} · {report.cash_missing.map(roundTag).join(' · ')}
       {report.id !== 'example' && <button type="button" onClick={reupload} className="report-link ml-2">
-        {zh ? '重新上传原 demo' : 'Re-upload original demo'}
+        {t('brief.reupload')}
       </button>}
     </p>}
   </section>

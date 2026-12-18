@@ -31,7 +31,7 @@ export function ThrowsTab() {
 
 function Explorer({ data }: { data: ThrowIndex }) {
   const { initialThrow, initialThrowPlayer, transfer, report, active, roster, reupload } = useReport()
-  const { i18n } = useTranslation()
+  const { i18n, t } = useTranslation()
   const teamName = useTeamName()
   const format = usePlaceName()
   const labels = useLabels(i18n.language === 'en')
@@ -125,9 +125,8 @@ function Explorer({ data }: { data: ThrowIndex }) {
   }, [current, map.setFloor, map.setHidden])
 
   return <section className="throws positions">
-    <ReportHint name="throws" text={tx('点地图筛附近记录，再点记录查看轨迹。', 'Pick a map area to filter throws. Select a throw to see its path.')}
-      help={tx('落点分布显示生效位置或末帧。投掷点分布显示出手位置或首帧。2D 回放从实际出手时刻开始。',
-        'Landings show effect positions or last observations. Origins show releases or first observations. 2D replay begins at release.')}/>
+    <ReportHint name="throws" text={t('throwView.hint')}
+      help={t('throwView.help')}/>
     <div className="throws-filters">
       <select value={player} aria-label={tx('选手', 'Player')} onChange={e => change({ player: e.target.value })}>
         <option value="">{tx('全部选手', 'All players')}</option>
@@ -143,7 +142,7 @@ function Explorer({ data }: { data: ThrowIndex }) {
       </div>
       <Button variant="secondary" className="throws-refine" aria-expanded={more} onClick={() => setMore(!more)}>
         <FilterIcon/>
-        {more ? tx('收起筛选', 'Hide filters') : tx('更多筛选', 'More filters')}
+        {more ? t('reportUi.filters.less') : t('reportUi.filters.more')}
       </Button>
       {canReset && <button className="throws-back" onClick={() => change(defaults)}>↺ {reset}</button>}
     </div>
@@ -192,22 +191,21 @@ function Explorer({ data }: { data: ThrowIndex }) {
                 {modes.map(key => <button key={key} aria-pressed={mode === key}
                   onClick={() => { setMode(key); circle(null) }}>{labels.modes[key]}</button>)}
               </div>
-              <span className="font-mono">{all.length}{tx(' 次投掷', ' THROWS')}</span>
+              <span className="font-mono">{t('throwView.total', { count: all.length })}</span>
             </>}
             legend={<span className="throws-legend">
-              <span>{mode === 'end' ? tx('点选落点，查看附近记录', 'Select a landing to filter') :
-                tx('点选投掷位置，查看附近记录', 'Select an origin to filter')}</span>
+              <span>{mode === 'end' ? t('throwView.landingHint') : t('throwView.originHint')}</span>
               <span>{mode === 'end' && all.some(item => item.end && !item.confirmed) ?
-                tx('空心点为末帧', 'Hollow · last frame') : tx('网格 A–P / 1–16', 'Grid A–P / 1–16')}</span>
+                t('throwView.hollow') : t('throwView.grid')}</span>
             </span>}>
-            <Distribution labels={labels} floor={map.floor ?? ''} items={all} pin={pin}
+            <Distribution floor={map.floor ?? ''} items={all} pin={pin}
               mode={mode} onPin={circle} onOpen={open} hover={hover}/>
           </MapPanel>
           <section className="throws-side">
             <div className="throws-bar">
               {pin && <button className="throws-back" onClick={() => circle(null)}>← {tx('全图', 'Full map')}</button>}
               <strong>{pin ? grid(pin) + tx(' 附近', ' area') : tx('投掷记录', 'Throws')}</strong>
-              <span className="font-mono">{rows.length}{tx(' 条', rows.length === 1 ? ' throw' : ' throws')}</span>
+              <span className="font-mono">{t('throwView.records', { count: rows.length })}</span>
             </div>
             <div className="throws-scroll">
               <div className="throws-list" ref={list}>
@@ -224,14 +222,14 @@ function Explorer({ data }: { data: ThrowIndex }) {
                   </span>
                   <span className="min-w-0 flex-1">
                     <strong>{source(item)} → {grid(item.end)}</strong>
-                    {item.end && !item.confirmed && ' · ' + tx('末帧', 'Last frame')}
+                    {item.end && !item.confirmed && ' · ' + t('throwView.lastFrame')}
                     {item.late && ' · ' + tx('局后', 'Post-round')}
                     <small>{labels.weapon(item)} · <b className={item.side === 'CT' ? 'text-side-ct' : 'text-side-t'}>{item.side}</b>
-                      {' · '}{names.get(item.player) ?? '—'}{item.first && ' · ' + tx('首帧', 'First frame')}
+                      {' · '}{names.get(item.player) ?? '—'}{item.first && ' · ' + t('throwView.firstFrame')}
                       {item.minimum && ' · ' + minimum(item)}</small>
                   </span>
                   <span className="text-right font-mono whitespace-nowrap">
-                    <strong>{roundLabel(item.round)}</strong><small>{item.seconds == null ? tx('未记录', 'Unknown') : time(item.seconds)}</small>
+                    <strong>{roundLabel(item.round)}</strong><small>{item.seconds == null ? t('throwView.unknown') : time(item.seconds)}</small>
                   </span>
                   <span aria-hidden="true">›</span>
                 </button>)}
@@ -239,10 +237,10 @@ function Explorer({ data }: { data: ThrowIndex }) {
             </div>
             <div className="throws-foot">
               <span>{[
-                lastOnly && lastOnly + tx(' 颗仅有末帧', ' last frame only'),
-                late && late + tx(' 颗局后生效', ' after round end'),
-              ].filter(Boolean).join(' · ') || tx('按投掷时间排序', 'In match order')}</span>
-              <span>{totalRounds} {tx('局', totalRounds === 1 ? 'round' : 'rounds')}</span>
+                lastOnly && t('throwView.lastOnly', { count: lastOnly }),
+                late && t('throwView.late', { count: late }),
+              ].filter(Boolean).join(' · ') || t('throwView.order')}</span>
+              <span>{t('map.rounds', { count: totalRounds })}</span>
             </div>
           </section>
         </div>

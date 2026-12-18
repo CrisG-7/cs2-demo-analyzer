@@ -50,12 +50,12 @@ type Props = {
 
 // 整局分类与上方区域或通道的选择相互独立。同局多区事件只计入一个分类。
 export function RoundTypes({ rows, defense = false }: { rows: MapRound[]; defense?: boolean }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { openRound } = useReport()
   const category = (r: MapRound) => defense ? r.push.reason : r.entry.pace
   const known = rows.filter(r => category(r) !== 'missing').length
   const kinds = defense ? ['solo', 'team', 'none', 'missing'] : ['fast', 'normal', 'slow', 'no_entry', 'missing']
-  const title = defense ? (i18n.language === 'zh' ? '整局分类' : 'Round types') : t('map.pace')
+  const title = defense ? t('reportUi.positions.roundTypes') : t('map.pace')
   const labels: Record<string, string> = { solo: 'onlySolo', team: 'hasTeam', none: 'noPush' }
   return (
     <Card className="map-card map-types">

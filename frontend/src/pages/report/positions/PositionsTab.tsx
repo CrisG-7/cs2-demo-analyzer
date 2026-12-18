@@ -12,8 +12,7 @@ import { Setups } from './Setups'
 import './positions.css'
 
 export function PositionsTab() {
-  const { t, i18n } = useTranslation()
-  const zh = i18n.language === 'zh'
+  const { t } = useTranslation()
   const [more, setMore] = useState(false)
   const { report, filters, setFilters, opponent, opponentName } = useReport()
   const { side, pace, buy } = filters
@@ -29,8 +28,8 @@ export function PositionsTab() {
 
   return (
     <section className="positions map-analysis" data-side={side}>
-      <ReportHint name="positions" text={zh ? '切到 T 看进攻路线，切到 CT 看前压。选地图标记或列表可查对应回合。' : 'Choose T for routes or CT for pushes. Select a marker or list row to find rounds.'}
-        help={zh ? '站位默认看第 20 秒。开局 20 秒内至少两名存活 CT 同时出现在同层同一前压区，才算团队前压。具体路线中的播放键直达回放。' : 'Setups default to 20s. A team push requires two or more living CTs in one zone on the same floor at the same time in the first 20s. Play a specific route round to watch it.'} />
+      <ReportHint name="positions" text={t('reportUi.positions.hint')}
+        help={t('reportUi.positions.help')} />
       <div className="map-controls">
         <div className="map-controls">
           <div role="group" aria-label={t('map.side')} className="map-segment map-side">
@@ -56,7 +55,7 @@ export function PositionsTab() {
             {t(`map.${buy}`)} ×
           </Button>}
           <Button variant="secondary" className="min-h-11" aria-expanded={more} onClick={() => setMore(!more)}>
-            <FilterIcon />{more ? (zh ? '收起筛选' : 'Hide filters') : (zh ? '更多筛选' : 'More filters')}
+            <FilterIcon />{more ? t('reportUi.filters.less') : t('reportUi.filters.more')}
           </Button>
         </div>
       </div>

@@ -111,7 +111,7 @@ export function Arena({ data, time, frame, floor, numbers, names, selected, play
   const [failed, setFailed] = useState<string>()
   const [retry, setRetry] = useState(0)
   const done = time >= data.end
-  const action = done ? tx('重播', 'Replay') : playing ? tx('暂停', 'Pause') : tx('播放', 'Play')
+  const action = done ? t('viewer.replay') : playing ? t('viewer.pause') : t('viewer.play')
   const win = report.rounds.find(r => r.round === data.round)!
   const bomb = frame.bomb
   const map = useRef<HTMLButtonElement>(null)

@@ -21,13 +21,13 @@ const playerClass = 'rd-fighter'
 const sideClass = { CT: 'text-side-ct', T: 'text-side-t' }
 
 export function KillFeed({ detail, watch }: { detail: RoundDetail; watch: (target: Target, opener: HTMLButtonElement) => void }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   return (
     <section className="rd-kills">
       <div className="rd-kill-title">
-        <h3>{i18n.language === 'zh' ? '击杀顺序' : 'Kill feed'}</h3>
+        <h3>{t('viewer.killFeed')}</h3>
         {detail.kill_targets?.some(Boolean) && <span>
-          {i18n.language === 'zh' ? '点击从击杀前 5 秒回放' : 'Replay from 5s before a kill'}
+          {t('viewer.killHint')}
         </span>}
       </div>
       {detail.kills.length > 0 && (

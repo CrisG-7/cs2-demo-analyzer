@@ -27,7 +27,7 @@ function Controls({ filters, change }: { filters: Filters; change: Change }) {
   }
   const applied = [
     round ? { label: roundTag(round), clear: () => change({ round: 0 }) } : null,
-    buy !== 'all' ? { label: l.vs + buys[buy], clear: () => change({ buy: 'all' }) } : null,
+    buy !== 'all' ? { label: t('reportUi.heat.opposingBuy', { buy: buys[buy] }), clear: () => change({ buy: 'all' }) } : null,
   ]
   return (
     <>
@@ -73,7 +73,7 @@ function Controls({ filters, change }: { filters: Filters; change: Change }) {
         <div className="heat-tags">
           {applied.map((f) => f && (
             <Button key={f.label} variant="secondary" className="min-h-11" onClick={f.clear}
-              aria-label={l.clear + f.label}>{f.label}　×</Button>
+              aria-label={t('reportUi.filters.clear', { label: f.label })}>{f.label}　×</Button>
           ))}
         </div>
       )}
@@ -129,7 +129,7 @@ function HeatPanel({ data, filters, change }: { data: HeatData; filters: Filters
               ))}
             </div>
             <span aria-live="polite" className="heat-count">
-              {count}{l.rounds}
+              {t('reportUi.heat.roundCount', { count })}
             </span>
           </div>
           {data.radar && radar && radar.floors.length > 1 && (
