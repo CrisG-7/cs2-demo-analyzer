@@ -17,6 +17,7 @@ import polars as pl
 from analysis import rules
 from analysis.death_events import FLAGS, group_deaths, read_deaths, round_events
 from analysis.plant import plant_info
+from analysis.radar import MAPS
 from analysis.weapons import weapon_key, weapon_name
 
 # 报告里购买类型的排列顺序
@@ -220,10 +221,15 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
     r = found.row(0, named=True)
     meta = read_meta(d)
 
+    zero, end = r.get("freeze_end_tick"), r.get("end_tick")
+    hz = meta.get("tick_rate")
+    version = (meta.get("map_version") or {}).get("build_num")
+    radar = MAPS.get(meta.get("map")) if version in (None, 10955) else None
+
     def seconds(tick: int | None) -> float | None:
-        if tick is None:
+        if tick is None or zero is None or not hz or hz <= 0:
             return None
-        elapsed = Decimal(tick - r["freeze_end_tick"]) / Decimal(str(meta["tick_rate"]))
+        elapsed = Decimal(tick - zero) / Decimal(str(hz))
         return float(elapsed.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
     teams = {
@@ -248,15 +254,17 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
     incomplete = False
     fields = meta.get("kill_fields", {})
     kills = []
+    targets = []
+    untimed = []
     for k in round_events(r, events, meta):
-        if k["round_num"] is None or k["tick"] is None:
+        if k["round_num"] is None:
             incomplete = True
             continue
         cause = k["cause"]
         if not k["victim_steam_id"] or (cause == "kill" and not k["attacker_steam_id"]):
             incomplete = True
         raw = k.get("weapon") if cause == "kill" else None
-        kills.append({
+        event = {
             "seq": k["seq"],
             **({"order_unknown": True} if k.get("order_unknown") else {}),
             "seconds": seconds(k["tick"]),
@@ -266,7 +274,25 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
             "weapon": weapon_name(raw) or None,
             "weapon_key": weapon_key(raw) or None,
             **{key: k.get(key) if cause == "kill" and fields.get(key, True) else None for key in FLAGS},
-        })
+        }
+        if event["seconds"] is None:
+            # 局号明确但时刻缺失的事件单列，不能塞入已排序的击杀流。
+            incomplete = True
+            untimed.append(event)
+            continue
+        kills.append(event)
+        target = None
+        if end is not None and zero <= k["tick"] <= end:
+            target = {
+                "seconds": (k["tick"] - zero) / hz,
+                "player": k["attacker_steam_id"] if cause == "kill" else None,
+            }
+            if radar and radar.split is not None:
+                prefix = "attacker_" if target["player"] else "victim_"
+                point = radar.project(*(k.get(prefix + axis) for axis in "xyz"))
+                if point:
+                    target["eventFloor"] = point[2]
+        targets.append(target)
     plant = plant_info(r)
     return {
         "round": round_num,
@@ -282,5 +308,7 @@ def round_detail(match_dir: str | Path, round_num: int) -> dict[str, Any] | None
         "teams": teams,
         "kills_recorded": table is not None,
         "kills_incomplete": incomplete,
+        "kill_targets": targets,
+        "untimed_kills": untimed,
         "kills": kills,
     }

@@ -42,6 +42,14 @@ def test_one_missing_key_does_not_break_other_events_or_confirm_a_drop(tmp_path,
     detail = round_detail(tmp_path, 1)
     assert detail["kills_incomplete"] == (field != "round_num")
     assert len(detail["kills"]) == (2 if field == "tick" else 3)
+    assert len(detail["kill_targets"]) == len(detail["kills"])
+    if field == "tick":
+        row, = detail["untimed_kills"]
+        assert row["attacker"] and row["victim"] and row["weapon"] == "AK-47"
+        assert row["seconds"] is None
+    else:
+        assert not detail["untimed_kills"]
+        assert detail["kill_targets"][2]["seconds"] == 19
     assert not round_detail(tmp_path, 2)["kills_incomplete"]
     if field != "tick":
         row = detail["kills"][2]

@@ -1,7 +1,6 @@
 """解析一场 CS2 demo，写出比赛明细（SPEC-002 命令 1）。
 
-输出按 SPEC-002 和 SPEC-004 的比赛明细：
-rounds、team_rounds、kills、grenades、positions、equipment、utility 七个 Parquet 文件和 meta.json。
+输出基础比赛明细，以及按局回放、投掷轨迹与个人分析所需的证据。
 
 约定：
 - 队伍用 A / B：第一回合打 CT 的一方是 A，整场不变。
@@ -42,7 +41,8 @@ CT = "CT"
 T = "T"
 _SIDE = {"counter-terrorist": CT, "terrorist": T}
 
-PARQUET_FILES = ("rounds", "team_rounds", "kills", "grenades", "positions", "equipment", "utility")
+PARQUET_FILES = ("rounds", "team_rounds", "kills", "grenades", "positions", "equipment", "utility",
+                 "replay_frames", "replay_events", "throws", "flights")
 NO_BOMBSITE_NOTE = "这张地图的 demo 里没有包点地点名（BombsiteA、BombsiteB），T 方进点只按下包时间判断"
 # m_nWhichBombZone：0 不在包点范围里，1 是 A 点，2 是 B 点（用下包完成时下包人所在的包点核对过）
 BOMB_ZONE_SITE = {1: "A", 2: "B"}
@@ -355,8 +355,23 @@ def _int_convar(convars: dict[str, str], name: str, default: int) -> int:
     return value if value > 0 else default
 
 
+def opening_balances(snaps, starts, roster, team_of):
+    """同一队用当局实际出场名单。任一人缺失或同刻重复时，放弃该队的 P3 判断。"""
+    balances = {}
+    for tick, sid, amount in snaps.select("tick", "steamid", "money").iter_rows():
+        key = tick, str(sid)
+        balances[key] = amount if key not in balances else None
+    totals = {}
+    for rn, sid in roster.select("round_num", "steam_id").unique().iter_rows():
+        key = rn, team_of.get(sid)
+        amount = balances.get((starts.get(rn), sid))
+        prior = totals.get(key, 0)
+        totals[key] = None if prior is None or amount is None or amount < 0 else prior + amount
+    return totals
+
+
 def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any], ParseResult]:
-    """解析 demo，返回 (七张表, meta, 摘要)。不写文件。"""
+    """解析 demo，返回 (明细表, meta, 摘要)。不写文件。"""
     demo = open_demo(demo_path)
     header = _load(demo, "header")
     map_name = header.get("map_name") or ""
@@ -412,7 +427,11 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
 
     # 地点名和所在包点（demo 自带）：只保留需要的时刻
     kills_raw = _load(demo, "kills")
-    need_ticks = pl.concat([samples.select("tick"), kills_raw.select(pl.col("tick").cast(pl.Int32))]).unique()
+    shots = _load(demo, "shots")
+    utility_ticks = shots.filter(pl.col("weapon").is_in([
+        "weapon_flashbang", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", "weapon_hegrenade"
+    ])).select(pl.col("tick").cast(pl.Int32))
+    need_ticks = pl.concat([samples.select("tick"), kills_raw.select(pl.col("tick").cast(pl.Int32)), utility_ticks]).unique()
     places = (
         _call(demo, "ticks", props=["m_szLastPlaceName", "m_nWhichBombZone"])
         .with_columns(pl.col("tick").cast(pl.Int32), pl.col("steamid").cast(pl.String).alias("steam_id"))
@@ -553,6 +572,10 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             .iter_rows()
         )
     }
+    # 冻结开始已发放新一局的现金。首购事件可能晚于实际扣款，不能取首购前一帧。
+    starts = dict(rounds.select("round_num", "start_tick").iter_rows())
+    before = _call(demo, "snapshots", ticks=list(starts.values()))
+    cash = opening_balances(before, starts, freeze_rows, team_of)
     tr_rows, gear = [], []
     winner_of = dict(rounds_df.select("round_num", "winner").iter_rows())
     for rn, side in a_side.items():
@@ -561,7 +584,7 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             tr_rows.append(
                 {
                     "round_num": rn, "team": team, "side": team_side, "player_count": players, "equipment_value": value,
-                    "money": money,
+                    "money": money, "cash_before": cash.get((rn, team)),
                     "buy_type": rules.classify_buy(rn, value, money, players, rules.won_previous_pistol(rn, team, winner_of)),
                 }
             )
@@ -570,7 +593,7 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         tr_rows,
         schema={
             "round_num": pl.Int32, "team": pl.String, "side": pl.String, "player_count": pl.Int32,
-            "equipment_value": pl.Int32, "money": pl.Int32, "buy_type": pl.String,
+            "equipment_value": pl.Int32, "money": pl.Int32, "cash_before": pl.Int32, "buy_type": pl.String,
         },
     )
 
@@ -618,6 +641,8 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
             *FLAGS,
             "attacker_area",
             "victim_area",
+            *[pl.col(k).cast(pl.Float32) if k in kills.columns else pl.lit(None, dtype=pl.Float32).alias(k)
+              for k in ("attacker_x", "attacker_y", "attacker_z")],
             "victim_x",
             "victim_y",
             "victim_z",
@@ -709,7 +734,7 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
 
     # 主动事件和真实轨迹分开存放，换队和重开报告无需读取原文件。
     raw = with_round(events["weapon_fire"], "tick") if "weapon_fire" in events.names else None
-    utility = active_throws(rounds_df, freeze_rows, with_round(_load(demo, "shots"), "tick"), raw)
+    utility = active_throws(rounds_df, freeze_rows, with_round(shots, "tick"), raw)
 
     # ---- 名单和队名 ----
     names: dict[str, str] = {}
@@ -758,6 +783,12 @@ def build_match(demo_path: Path) -> tuple[dict[str, pl.DataFrame], dict[str, Any
         "equipment": equipment,
         "utility": utility,
     }
+    # 共用同一个 demo、同一份位置和事件基线。清理上传文件前，四张新表一起落盘。
+    from analysis.replay import capture_replay
+    from analysis.throws import capture_throws
+
+    tables.update(capture_replay(demo, tables, meta, snaps))
+    tables.update(capture_throws(demo, tables, meta, places))
     result = ParseResult(
         out_dir=Path(),
         map_name=map_name,

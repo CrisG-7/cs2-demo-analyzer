@@ -30,7 +30,7 @@ SCHEMA = {
     },
     "team_rounds": {
         "round_num": pl.Int32, "team": pl.String, "side": pl.String, "player_count": pl.Int32,
-        "equipment_value": pl.Int32, "money": pl.Int32, "buy_type": pl.String,
+        "equipment_value": pl.Int32, "money": pl.Int32, "cash_before": pl.Int32, "buy_type": pl.String,
     },
     "kills": {
         "tick": pl.Int32, "round_num": pl.Int32, "attacker_steam_id": pl.String, "victim_steam_id": pl.String,
@@ -38,6 +38,7 @@ SCHEMA = {
         "assister_steam_id": pl.String, "assist_recorded": pl.Boolean,
         "headshot": pl.Boolean, "thrusmoke": pl.Boolean, "airborne": pl.Boolean, "attackerblind": pl.Boolean,
         "noscope": pl.Boolean, "penetrated": pl.Boolean, "attacker_area": pl.String, "victim_area": pl.String,
+        "attacker_x": pl.Float32, "attacker_y": pl.Float32, "attacker_z": pl.Float32,
         "victim_x": pl.Float32, "victim_y": pl.Float32, "victim_z": pl.Float32, "is_first_kill": pl.Boolean,
     },
     "equipment": {
@@ -106,7 +107,7 @@ def test_every_demo_has_a_result(measured, demos):
     assert all(r.ok for r in results), [(r.file, r.error) for r in results if not r.ok]
     for r in results:
         d = out / "matches" / Path(r.file).stem
-        assert sorted(p.name for p in d.iterdir()) == sorted([f"{n}.parquet" for n in SCHEMA] + ["meta.json"])
+        assert sorted(p.name for p in d.iterdir()) == sorted([f"{n}.parquet" for n in [*SCHEMA, "replay_frames", "replay_events", "throws", "flights"]] + ["meta.json"])
         assert (out / "核对表" / f"{Path(r.file).stem}.md").is_file()
 
 
@@ -116,7 +117,7 @@ def test_files_follow_the_schema(matches):
             assert dict(tables[table].schema) == schema, (name, table)
         meta = tables["meta"]
         # A8：meta.json 只写数据库文档列出的内容
-        assert set(meta) == {"map", "map_version", "parser", "kill_fields", "sample_rate_hz", "tick_rate", "teams", "players"}, name
+        assert set(meta) == {"map", "map_version", "parser", "kill_fields", "sample_rate_hz", "tick_rate", "teams", "players", "replay"}, name
         assert "build_num" in meta["map_version"], name
         assert meta["map"].startswith("de_") and meta["parser"].startswith("awpy ") and meta["sample_rate_hz"] == 8
         assert meta["tick_rate"] > 0
