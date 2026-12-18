@@ -7,7 +7,7 @@ import { roundTag } from '@/lib/format'
 import { useReport } from '../ReportPage'
 import { outcome } from '../results'
 import { revealPanel, type useMap } from './MapPanel'
-import { type Group, type MapRound, percent } from './model'
+import { type Group, type MapRound, percent, routePath } from './model'
 import { Coverage, PanelHeading, Ratio } from './shared'
 
 export function useSelection(map: ReturnType<typeof useMap>, initial?: string) {
@@ -74,7 +74,7 @@ export function RoundRows({ group, details }: { group: Group; details: Props['de
           <span>{t(`outcome.${outcome(row, focus)}`)}</span>
           <span className="map-chevron" aria-hidden="true">↗</span>
         </button>
-        {side === 'T' && <ReplayButton round={row.round} />}
+        {side === 'T' && routePath(row.entry) && <ReplayButton round={row.round} />}
         </div>
       ))}
     </>
