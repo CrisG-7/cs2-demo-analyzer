@@ -67,7 +67,7 @@ function SetupMap({ map, row, frame, children }: SetupProps) {
         <span className="flex flex-wrap items-center gap-x-2" key={id}>
           {state}
           <button type="button" className="map-link map-ink font-display text-lead font-semibold underline"
-            onClick={() => openPlayer(id)}>{name}</button>
+            onClick={(e) => openPlayer(id, e.currentTarget)}>{name}</button>
           {time && <span className="font-mono text-label whitespace-nowrap">{time}</span>}
           {place}
         </span>,
@@ -77,7 +77,7 @@ function SetupMap({ map, row, frame, children }: SetupProps) {
         key: id, point, kind: time ? 'dead' : 'alive',
         title: [t('map.goPlayer', { name }), place, state, time].filter(Boolean).join(' · '),
         text: <><span className="line-clamp-2">{name}</span>{time && <span className="font-mono text-label-sm whitespace-nowrap">{time}</span>}</>,
-        action: () => openPlayer(id),
+        action: (opener) => openPlayer(id, opener),
       })
     }
   }

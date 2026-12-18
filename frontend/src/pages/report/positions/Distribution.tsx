@@ -2,6 +2,7 @@ import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Card } from '@/components/ui/card'
+import { ReplayButton } from '../ReplayButton'
 import { roundTag } from '@/lib/format'
 import { useReport } from '../ReportPage'
 import { outcome } from '../results'
@@ -9,9 +10,9 @@ import { revealPanel, type useMap } from './MapPanel'
 import { type Group, type MapRound, percent } from './model'
 import { Coverage, PanelHeading, Ratio } from './shared'
 
-export function useSelection(map: ReturnType<typeof useMap>) {
+export function useSelection(map: ReturnType<typeof useMap>, initial?: string) {
   const panel = useRef<HTMLElement>(null)
-  const [selected, select] = useState<string>()
+  const [selected, select] = useState(initial)
 
   function reset() {
     select(undefined)
@@ -62,7 +63,8 @@ export function RoundRows({ group, details }: { group: Group; details: Props['de
         {!!unknown && ' · ' + t('outcome.unknown') + ' ' + unknown}
       </p>
       {group.rows.map((row) => (
-        <button type="button" key={row.round} className="map-line" aria-current={current === row.round}
+        <div key={row.round} className="flex items-stretch">
+        <button type="button" className="map-line min-w-0 flex-1" aria-current={current === row.round}
           onClick={(e) => {
             setCurrent(row.round)
             openRound(row.round, e.currentTarget, side === 'CT' ? 'ct' : 'entry')
@@ -72,6 +74,8 @@ export function RoundRows({ group, details }: { group: Group; details: Props['de
           <span>{t(`outcome.${outcome(row, focus)}`)}</span>
           <span className="map-chevron" aria-hidden="true">↗</span>
         </button>
+        {side === 'T' && <ReplayButton round={row.round} />}
+        </div>
       ))}
     </>
   )

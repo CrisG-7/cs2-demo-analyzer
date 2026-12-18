@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { QuickView } from './QuickView'
+import { RoundButton } from './RoundButton'
 
 import { BuyTag } from '@/components/BuyTag'
 import { SideTag } from '@/components/SideTag'
 import type { RoundSummary } from '@/lib/api'
 import { money, roundTag } from '@/lib/format'
-import * as routes from '@/lib/routes'
+
 import { useIsPhone } from '@/lib/useIsPhone'
 
 import { Panel, PanelTitle } from './Panel'
@@ -17,6 +18,8 @@ export function OverviewTab() {
   const context = useReport()
   const isPhone = useIsPhone()
   return (
+    <>
+    <QuickView />
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_256px] xl:grid-cols-[minmax(0,1fr)_320px]">
       <Panel>
         <PanelTitle note={t('overview.note')}>{t('overview.title')}</PanelTitle>
@@ -24,6 +27,7 @@ export function OverviewTab() {
       </Panel>
       <Summary {...context} />
     </div>
+    </>
   )
 }
 
@@ -44,7 +48,7 @@ function TeamBuy({ team }: { team: RoundSummary['teams']['A'] }) {
   )
 }
 
-function RoundTable({ report, focus, opponent, focusName, opponentName }: ReportContext) {
+function RoundTable({ report, focus, opponent, focusName, opponentName, openRound }: ReportContext) {
   const { t } = useTranslation()
   return (
     <table className="w-full border-collapse">
@@ -60,7 +64,7 @@ function RoundTable({ report, focus, opponent, focusName, opponentName }: Report
       <tbody>
         {report.rounds.map((item) => (
           <tr key={item.round} className="border-t border-border *:px-2.5 *:py-2.5 xl:*:px-4">
-            <th scope="row" className="text-left font-mono text-label font-normal">{roundTag(item.round)}</th>
+            <th scope="row" className="text-left font-mono text-label font-normal"><RoundButton round={item.round} className="min-h-11" onOpen={openRound} /></th>
             <td><Winner item={item} /></td>
             <td><TeamBuy team={item.teams[focus]} /></td>
             <td><TeamBuy team={item.teams[opponent]} /></td>
@@ -73,14 +77,14 @@ function RoundTable({ report, focus, opponent, focusName, opponentName }: Report
 }
 
 // 手机每局一行，两队金额和当局阵营都保留。
-function RoundList({ report, focus, opponent, focusName, opponentName }: ReportContext) {
+function RoundList({ report, focus, opponent, focusName, opponentName, openRound }: ReportContext) {
   const { t } = useTranslation()
   return (
     <ol className="divide-y divide-border">
       {report.rounds.map((item) => (
         <li key={item.round} className="grid gap-1.5 px-4 py-3 text-aux">
           <span className="flex flex-wrap items-center gap-x-2">
-            <strong className="font-mono text-label">{roundTag(item.round)}</strong>
+            <RoundButton round={item.round} onOpen={openRound} />
             <span>{t('overview.winner')} <Winner item={item} /></span>
             <span className="ml-auto text-text-2">{t(`reason.${item.win_reason ?? 'unknown'}`)}</span>
           </span>
@@ -96,7 +100,7 @@ function RoundList({ report, focus, opponent, focusName, opponentName }: ReportC
   )
 }
 
-function Summary({ report, focus, opponent }: ReportContext) {
+function Summary({ report, focus, opponent, openTab }: ReportContext) {
   const { t } = useTranslation()
   return (
     <Panel>
@@ -127,13 +131,11 @@ function Summary({ report, focus, opponent }: ReportContext) {
           </div>
         ))}
       </dl>
-      <Link
-        to={routes.reportTabs.economy(report.id, focus)}
-        preventScrollReset
+      <button type="button" onClick={(e) => openTab('economy', e.currentTarget)}
         className="inline-flex min-h-11 items-center px-4 text-aux text-accent-text hover:text-text"
       >
         {t('summary.link')}
-      </Link>
+      </button>
     </Panel>
   )
 }

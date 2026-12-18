@@ -89,7 +89,19 @@ export type Reason =
 
 export type KeyRound = { round: number; reasons: Reason[] }
 
+export type Decision = {
+  round: number
+  upset?: Team
+  gap?: number | null
+  eco_end?: number
+  cash?: number
+  left?: number | null
+}
+
 export type Report = Omit<MatchSummary, 'teams'> & {
+  roster: { id: string; team: Team; name: string }[]
+  segments: { rows: Decision[]; end: number; priority: number; gap: number; featured: boolean }[]
+  cash_missing: number[]
   map: string
   teams: Teams<TeamInfo & { score: number }>
   focus: Team
@@ -112,6 +124,8 @@ export type RoundDetail = {
   winner: Team | null
   win_reason: WinReason
   score: Teams<number>
+  kill_targets?: ({ seconds: number; player: string | null; eventFloor?: string } | null)[]
+  untimed_kills?: RoundDetail['kills']
   kills_recorded: boolean
   kills_incomplete?: boolean
   planted?: boolean
@@ -125,7 +139,7 @@ export type RoundDetail = {
   kills: {
     seq: number
     order_unknown?: boolean // 同刻先后无法确认时，仅该组首行标记
-    seconds: number
+    seconds: number | null
     cause: 'kill' | 'suicide' | 'c4'
     attacker: Player | null
     victim: Player | null
