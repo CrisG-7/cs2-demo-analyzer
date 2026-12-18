@@ -11,7 +11,7 @@ const details = b.rounds.map(({ round }) =>
   JSON.parse(readFileSync(new URL('../public' + roundData('example', round), import.meta.url), 'utf8')))
 
 test('示例走只读静态地址，两个视角都只出现代号', () => {
-  assert.equal(example, '/matches/example/b/positions')
+  assert.equal(example, '/matches/example/b')
   assert.equal(reportData('real', 'B'), '/api/matches/real/analyses/B/report')
   assert.equal(roundData('real', 8), '/api/matches/real/rounds/8')
   for (const report of [a, b]) {
@@ -35,14 +35,14 @@ test('首页五个代号的指标、到访和首杀来自同场 B 队', () => {
   assert.equal(roster.length, 5)
   for (const [i, p] of b.players.entries()) {
     const r = roster[i]
-    assert.deepEqual([r.name, r.k, r.d, r.fd, r.sniper, null], [p.name, p.k, p.d, p.deaths, p.sniper_kills, p.a])
+    assert.deepEqual([r.name, r.k, r.d, r.fd, r.sniper], [p.name, p.k, p.d, p.deaths, p.sniper_kills])
     assert.deepEqual(r.first, b.advanced.habits[p.id].kills)
     for (const side of ['CT', 'T']) {
       assert.deepEqual(r[side], p.visits[side].map((v) => b.advanced.labels[v.place]))
     }
   }
   const first = b.players[0]
-  assert.deepEqual([first.k, first.d, first.a], [16, 17, null])
+  assert.deepEqual([first.k, first.d, first.a], [16, 17, 4])
   assert.deepEqual(b.advanced.habits[first.id].kills, [2, 5, 14])
   assert.deepEqual(b.advanced.habits[first.id].deaths, [13, 18, 20])
   assert.equal(first.visits.CT[0].rounds.length, 4)

@@ -14,6 +14,10 @@ from sqlalchemy import Connection, Row, text
 
 from analysis.advanced import DETAIL_ERRORS, detail_revision, restore_advanced
 from analysis.report import round_detail, up_to_date
+from analysis.research import research
+from analysis.heat import heat_for_player
+from analysis.replay import replay_data
+from analysis.throws import throws_data, throw_data
 from app.errors import AppError
 from db.engine import data_dir, transaction
 from worker import jobs, tasks
@@ -238,6 +242,7 @@ def report(public_id: str, team: Literal["A", "B"]) -> dict[str, Any]:
     overview = json.loads(match.overview_json)
     base = up_to_date(json.loads(analysis.report_json), overview, team)
     directory = data_dir() / match.parquet_dir if match.parquet_dir else None
+    summary.update(research(directory, overview, team))
     revision = detail_revision(directory)
     cached = base.pop("_details", None)
     base.pop("_v9", None)
@@ -271,3 +276,38 @@ def round_info(public_id: str, round_num: int) -> dict[str, Any]:
     if detail is None:
         raise AppError(404, "not_found")
     return detail
+
+
+def _analysis_data(public_id, read, *args):
+    """各页独立按需读取，客户端的局号、身份和投掷标识均不参与路径拼接。"""
+    with transaction() as connection:
+        match = find_match(connection, public_id)
+    if not match.parquet_dir:
+        raise AppError(409, "not_ready")
+    try:
+        result = read(data_dir() / match.parquet_dir, *args)
+    except DETAIL_ERRORS as exc:
+        raise AppError(503, "not_ready") from exc
+    if result is None:
+        raise AppError(404, "not_found")
+    return result
+
+
+@router.get("/{public_id}/replay/{round_num}")
+def replay(public_id: str, round_num: int):
+    return _analysis_data(public_id, replay_data, round_num)
+
+
+@router.get("/{public_id}/heat/{sid}")
+def heat(public_id: str, sid: str):
+    return _analysis_data(public_id, heat_for_player, sid)
+
+
+@router.get("/{public_id}/throws")
+def throw_list(public_id: str):
+    return _analysis_data(public_id, throws_data)
+
+
+@router.get("/{public_id}/throws/{throw_id}")
+def trajectory(public_id: str, throw_id: str):
+    return _analysis_data(public_id, throw_data, throw_id)

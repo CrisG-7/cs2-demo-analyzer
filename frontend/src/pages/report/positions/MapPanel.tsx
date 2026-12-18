@@ -15,9 +15,9 @@ export function revealPanel(node: HTMLElement | null, narrowOnly = false) {
 }
 
 export function useMap() {
-  const { report } = useReport()
+  const { report, pushZone } = useReport()
   const { radar } = report.advanced
-  const [floor, setFloor] = useState(radar?.floors[0]?.id)
+  const [floor, setFloor] = useState(radar?.pushes.find((z) => z.id === pushZone)?.floor ?? radar?.floors[0]?.id)
   const [hidden, setHidden] = useState(false)
   const [failure, setFailure] = useState<string>()
   const ref = useRef<HTMLElement>(null)

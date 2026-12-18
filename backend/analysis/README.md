@@ -6,7 +6,12 @@
 |---|---|
 | `rules.py` | 购买类型、手枪局和 T 方节奏的判断标准，阈值只写在这里 |
 | `demo_parser.py` | 解析一场 demo，写出比赛明细（Parquet 和 meta.json） |
-| `report.py` | 报告页的数据：概览、每种买法、关键经济局和原因、回合详情 |
+| `report.py` | 概览、每种买法、兼容旧版的关键局、回合详情及击杀定位 |
+| `research.py` | 研究名单、关键经济段及买前现金缺失局 |
+| `replay_capture.py`、`replay.py` | 采集回放帧和事件，按局读取时钟、状态、累计统计和单颗投掷 |
+| `heat.py` | 按实际身份核对到访、有效样本、停留时间和交火位置 |
+| `throws_capture.py`、`throws.py` | 关联主动投掷、飞行和生效事件，按投掷标识读取详情，兼容旧明细 |
+| `export_example.py` | 用本地身份代号表生成只读示例，禁止输出原始身份和路径 |
 | `advanced.py` | 构造报告的选手卡和逐回合索引，检查旧明细与雷达是否匹配 |
 | `utility.py` | 在 `utility.parquet` 按回合、选手和类别保存主动投出的 tick 列表与记录完整性，保留 `grenades.parquet` 的原始轨迹供独立核对 |
 | `observations.py` | 取同一时刻的站位，汇集装备、道具、阵亡、前压和进点依据 |

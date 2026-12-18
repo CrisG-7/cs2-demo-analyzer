@@ -1,18 +1,26 @@
+import { useState } from 'react'
+import { SideTag } from '@/components/SideTag'
+import { money, roundTag } from '@/lib/format'
+import { ReportHint } from './ReportHint'
+import { ReplayButton } from './ReplayButton'
 import { useTranslation } from 'react-i18next'
 
 import { BuyTag } from '@/components/BuyTag'
-import type { KeyRound, Report, RoundSummary } from '@/lib/api'
+import type { Decision, Report } from '@/lib/api'
 import { useIsPhone } from '@/lib/useIsPhone'
 
 import { Panel, PanelTitle } from './Panel'
 import { outcome } from './results'
 import { type ReportContext, useReport } from './ReportPage'
-import { RoundButton, RoundLinks } from './RoundButton'
+import { RoundLinks } from './RoundButton'
 
 export function EconomyTab() {
   const context = useReport()
+  const zh = useTranslation().i18n.language === 'zh'
   return (
     <>
+      <ReportHint name="economy" text={zh ? '点局号或关键局行看经济，点播放键从当局开局回看。金额为人均值。' : 'Select a round for economy details or play it from the start. Values are per player.'}
+        help={zh ? '依次精选强起或 eco 翻盘、失利后转 eco、买前人均 $2,500–$3,500 时的强起或半起。连 eco 只回看转 eco 前的失利局。' : 'Priorities are force or eco upsets, losses before an eco, then force or half buys with $2,500–$3,500 available. Consecutive ecos count once.'} />
       <Buys {...context} />
       <KeyRounds {...context} />
     </>
@@ -110,118 +118,75 @@ function BuyList({ report }: ReportContext) {
 // 关键经济局
 // ---------------------------------------------------------------------------
 
-function KeyRounds(context: ReportContext) {
-  const { t } = useTranslation()
-  const isPhone = useIsPhone()
-  const { report } = context
-  const byNumber = new Map(report.rounds.map((round) => [round.round, round]))
-  const items = report.key_rounds.map(({ round, reasons }) => ({ ...byNumber.get(round)!, reasons }))
-  return (
-    <Panel>
-      <PanelTitle>{t('economy.keyTitle')}</PanelTitle>
-      {items.length === 0 ? (
-        <p className="p-4 text-text-2">{t('economy.none')}</p>
-      ) : (
-        <>
-          {isPhone ? <KeyRoundCards items={items} {...context} /> : <KeyRoundTable items={items} {...context} />}
-          <p className={NOTE_CLASS}>{t('economy.keyNote')}</p>
-        </>
-      )}
-    </Panel>
-  )
-}
+function KeyRounds({ report, focus, opponent, openRound, focusName, opponentName, reupload }: ReportContext) {
+  const { t, i18n } = useTranslation()
+  const zh = i18n.language === 'zh'
+  const [all, showAll] = useState(false)
+  const segments = report.segments
+  const visible = all ? segments : segments.filter((s) => s.featured)
+  const tooMany = segments.length > 3
 
-type Item = RoundSummary & Pick<KeyRound, 'reasons'>
-type KeyRoundsProps = ReportContext & { items: Item[] }
+  function reasons(k: Decision) {
+    const info: string[] = []
+    if (k.upset) {
+      const winner = k.upset === focus ? focusName : opponentName
+      const difference = k.gap == null ? '' : (zh ? '，人均装备差 ' : ' · gear gap ') + money(k.gap)
+      info.push(winner + (zh ? ' 翻盘' : ' upset') + difference)
+    }
+    if (k.eco_end) {
+      const first = roundTag(k.round + 1)
+      const n = k.eco_end - k.round
+      const gear = report.rounds.find((r) => r.round === k.round + 1)?.teams[focus].equipment
+      const label = n === 1 ? first + (zh ? ' 转 eco' : ' eco next') :
+        first + '–' + roundTag(k.eco_end).slice(1) + (zh ? ' 连续 ' + n + ' 局 eco' : ' · ' + n + ' straight ecos')
+      info.push(n === 1 && gear != null ? label + (zh ? ' · 人均装备 ' : ' · gear ') + money(gear) : label)
+    }
+    if (k.cash != null) {
+      info.push((zh ? '买前人均 ' : 'Before buy ') + money(k.cash) + (zh ? ' · 买后人均余款 ' : ' · left ') + money(k.left ?? null))
+    }
+    return info
+  }
 
-function KeyRoundTable({ items, focus, opponent, focusName, opponentName, openRound }: KeyRoundsProps) {
-  const { t } = useTranslation()
-  return (
-    <div className={TABLE_BOX_CLASS}>
-      <table className="w-full min-w-160 border-collapse">
-        <thead>
-          <tr className={HEAD_ROW_CLASS}>
-            <th scope="col">{t('economy.round')}</th>
-            <th scope="col">{focusName}</th>
-            <th scope="col">{opponentName}</th>
-            <th scope="col">{t('economy.result')}</th>
-            <th scope="col" className="w-2/5">
-              {t('economy.why')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.round} className={ROW_CLASS}>
-              <td>
-                <RoundButton round={item.round} onOpen={openRound} />
-              </td>
-              <td>
-                <BuyTag buy={item.teams[focus].buy} />
-              </td>
-              <td>
-                <BuyTag buy={item.teams[opponent].buy} />
-              </td>
-              <td className="whitespace-nowrap">
-                <Result item={item} focus={focus} />
-              </td>
-              <td>
-                <Reasons reasons={item.reasons} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+  return <Panel>
+    <PanelTitle note={<span className="inline-flex flex-wrap items-center gap-3">
+      {tooMany && !all ? (zh ? '精选 3 段' : 'Top 3') : zh ? '共 ' + segments.length + ' 段' : segments.length + ' sequences'}
+      {tooMany && <button type="button" className="report-link" aria-expanded={all} onClick={() => showAll(!all)}>
+        {all ? (zh ? '收起' : 'Show less') : zh ? '查看全部 ' + segments.length + ' 段' : 'View all ' + segments.length + ' sequences'}
+      </button>}
+    </span>}>{t('economy.keyTitle')}</PanelTitle>
+    {!segments.length && <p className="p-4 text-text-2">{zh ? '没有符合条件的关键经济局' : 'No qualifying economy rounds'}</p>}
+    <div className="grid gap-3 px-3 py-3 sm:px-4">
+      {visible.map((segment) => <article key={segment.rows[0].round} className="economic-sequence">
+        {segment.rows.map((key) => {
+          const r = report.rounds.find((r) => r.round === key.round)!
+          const team = r.teams[focus]
+          const result = outcome(r, focus)
+          return <div className="flex" key={key.round}>
+            <button type="button" className="decision" aria-haspopup="dialog" onClick={(e) => openRound(key.round, e.currentTarget)}>
+              <span className="flex flex-wrap items-center gap-2">
+                <b className="font-mono whitespace-nowrap">{roundTag(key.round)}</b>
+                <SideTag side={team.side} />
+                <b className={result === 'won' ? 'text-success' : result === 'lost' ? 'text-danger' : ''}>{t(`outcome.${result}`)}</b>
+              </span>
+              <span className="flex flex-wrap gap-x-4 gap-y-1">
+                {[focus, opponent].map((id) => <span key={id} className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span className="text-label text-text-3 wrap-anywhere">{id === focus ? focusName : opponentName}</span>
+                  <BuyTag buy={r.teams[id].buy}/><b className="font-mono whitespace-nowrap">{money(r.teams[id].equipment)}</b>
+                </span>)}
+              </span>
+              <span className="grid min-w-0 gap-1">{reasons(key).map((line) =>
+                <span className="text-text-2" key={line}>{line}</span>)}</span>
+            </button>
+            <ReplayButton round={key.round} economic />
+          </div>
+        })}
+      </article>)}
     </div>
-  )
-}
-
-function KeyRoundCards({ items, focus, opponent, openRound }: KeyRoundsProps) {
-  const { t } = useTranslation()
-  return (
-    <ul className="divide-y divide-border">
-      {items.map((item) => (
-        <li key={item.round} className="flex flex-col gap-2 px-3.5 py-3">
-          <span className="flex flex-wrap items-center gap-2">
-            <RoundButton round={item.round} onOpen={openRound} />
-            <BuyTag buy={item.teams[focus].buy} />
-            <span className="text-label text-text-3">{t('overview.opponent')}</span>
-            <BuyTag buy={item.teams[opponent].buy} />
-            <span className="ml-auto">
-              <Result item={item} focus={focus} />
-            </span>
-          </span>
-          <Reasons reasons={item.reasons} />
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function Result({ item, focus }: { item: RoundSummary; focus: ReportContext['focus'] }) {
-  const { t } = useTranslation()
-  const result = outcome(item, focus)
-  return result === 'draw' ? '—' : t(`outcome.${result}`)
-}
-
-// 原因是从前几回合推算的，所以用虚线边框。
-function Reasons({ reasons }: Pick<KeyRound, 'reasons'>) {
-  const { t } = useTranslation()
-  if (reasons.length === 0) return <span className="text-text-2">—</span>
-  return (
-    <span className="flex flex-wrap gap-1.5">
-      {reasons.map((reason) => (
-        <span
-          key={reason.key}
-          className="border border-dashed border-border-strong px-2 py-px text-label wrap-anywhere text-text-2"
-        >
-          {reason.key === 'upset_by'
-            ? t(`economy.reason.upset_by.${reason.buy}`)
-            : reason.key === 'losing_streak'
-              ? t('economy.reason.losing_streak', { rounds: reason.count })
-              : t(`economy.reason.${reason.key}`)}
-        </span>
-      ))}
-    </span>
-  )
+    {!!report.cash_missing.length && <div className={NOTE_CLASS}>
+      {zh ? '买前现金未记录，以下回合无法判定购买决策' : 'Pre-buy cash unavailable for these decisions'} · {report.cash_missing.map(roundTag).join(' · ')}
+      {report.id !== 'example' && <button type="button" onClick={reupload} className="report-link ml-2">
+        {zh ? '重新上传原 demo' : 'Re-upload original demo'}
+      </button>}
+    </div>}
+  </Panel>
 }

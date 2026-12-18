@@ -1,3 +1,6 @@
+import { useRef, type RefObject } from 'react'
+import { LanguageSwitch } from '@/components/LanguageSwitch'
+import type { Target } from './RoundViewer'
 import { useTranslation } from 'react-i18next'
 
 import { BuyTag } from '@/components/BuyTag'
@@ -17,15 +20,37 @@ import { outcome } from './results'
 import { RoundEvidence } from './RoundEvidence'
 import { plantLabels } from './timing'
 
-type RoundDialogProps = ReportContext & { source?: EvidenceSource; round: number; opener: HTMLElement; onClose: () => void }
+export type PanelState = { y: number; index: number; detail?: RoundDetail }
 
-export function RoundDialog({ round, opener, source, onClose, ...context }: RoundDialogProps) {
-  const { t } = useTranslation()
+type RoundDialogProps = ReportContext & {
+  source?: EvidenceSource
+  round: number
+  opener: HTMLElement
+  onClose: () => void
+  watch: (target?: Target) => void
+  position: RefObject<PanelState>
+}
+
+export function RoundDialog({ round, opener, source, onClose, watch, position, ...context }: RoundDialogProps) {
+  const { t, i18n } = useTranslation()
+  const zh = i18n.language === 'zh'
+  const panel = useRef<HTMLDivElement>(null)
   const { report, focus, focusName, opponent } = context
   // 经济入口不携带地图或选手来源。打开后不跟随背景标签变化。
   const economic = source === undefined
   const { data, error, retry } = useApi<RoundDetail>(roundData(report.id, round))
-  const detail = data?.round === round ? data : null
+  // 返回时先恢复原有内容，避免网络响应晚于焦点还原而把滚动位置截成 0。
+  const saved = position.current.detail
+  const detail = data?.round === round ? data : !error && saved?.round === round ? saved : null
+  function play(target: Target | undefined, button: HTMLButtonElement) {
+    const node = panel.current
+    if (node) position.current = {
+      y: node.scrollTop,
+      index: Array.from(node.querySelectorAll('button')).indexOf(button),
+      detail: detail ?? undefined,
+    }
+    watch(target)
+  }
   const summary = report.rounds.find((item) => item.round === round)!
   const result = outcome(detail ?? summary, focus)
   const side = summary.teams[focus].side
@@ -33,14 +58,25 @@ export function RoundDialog({ round, opener, source, onClose, ...context }: Roun
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         className="report-theme max-h-[calc(100dvh-32px)] overflow-y-auto overscroll-contain"
+        ref={panel}
         aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          requestAnimationFrame(() => {
+            const node = panel.current
+            if (!node) return
+            node.scrollTop = position.current.y
+            node.querySelectorAll('button')[Math.max(0, position.current.index)]?.focus({ preventScroll: true })
+          })
+        }}
         onCloseAutoFocus={(event) => {
           // Safari 点按钮时不会自动聚焦，显式回到原入口且不移动背景。
           event.preventDefault()
-          opener.focus({ preventScroll: true })
+          if (!document.querySelector('dialog[open]')) opener.focus({ preventScroll: true })
         }}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-2.5 border-b border-border-strong bg-panel px-3 py-2 sm:gap-4 sm:px-5">
+        <div className="sticky top-0 z-10 border-b border-border-strong bg-panel px-3 pt-2 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
           <DialogTitle className="flex min-w-0 grow items-center gap-2.5 sm:gap-4">
             <span className="shrink-0 font-display text-score-sm leading-none font-semibold whitespace-nowrap">{roundTag(round)}</span>
             <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -57,6 +93,7 @@ export function RoundDialog({ round, opener, source, onClose, ...context }: Roun
               )}
             </span>
           </DialogTitle>
+          <LanguageSwitch />
           <DialogClose
             aria-label={t('round.close')}
             className={cn(buttonVariants({ variant: 'secondary' }), 'size-11 shrink-0 p-0')}
@@ -65,12 +102,18 @@ export function RoundDialog({ round, opener, source, onClose, ...context }: Roun
               <path d="M3 3l10 10M13 3 3 13" />
             </svg>
           </DialogClose>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4">
+            <span className="inline-flex min-h-11 items-center border-b-2 border-brand font-semibold">{zh ? '回合数据' : 'Round data'}</span>
+            <button className="report-link font-semibold" type="button" onClick={(event) => play(undefined, event.currentTarget)}>▶ {zh ? '2D 回放' : '2D replay'}</button>
+            <span className="ml-auto py-1 text-label text-text-3">{economic ? (zh ? '双方经济' : 'Team economy') : t('report.positions')}</span>
+          </div>
         </div>
         {detail ? (
           <div className="flex flex-col gap-3 p-3 sm:gap-4 sm:px-5 sm:py-4">
             <Teams detail={detail} economic={economic} {...context} />
             {!economic && <RoundEvidence round={round} />}
-            <KillFeed detail={detail} />
+            <KillFeed detail={detail} watch={play} />
             {economic && <Plant detail={detail} />}
             <Result detail={detail} {...context} />
           </div>

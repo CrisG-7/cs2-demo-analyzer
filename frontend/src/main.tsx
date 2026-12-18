@@ -35,11 +35,11 @@ const router = createBrowserRouter([
         path: '/matches/:id/:team',
         lazy: async () => ({ Component: (await import('./pages/report/ReportPage')).ReportPage }),
         children: [
-          { index: true, lazy: async () => ({ Component: (await import('./pages/report/OverviewTab')).OverviewTab }) },
-          { path: 'economy', lazy: async () => ({ Component: (await import('./pages/report/EconomyTab')).EconomyTab }) },
-          // 地图由 ReportPage 保持挂载，便于点选手后返回继续比较。
-          { path: 'positions', element: <></> },
-          { path: 'players', lazy: async () => ({ Component: (await import('./pages/report/PlayersTab')).PlayersTab }) },
+          { index: true, element: null },
+          { path: 'economy', element: null },
+          { path: 'positions', element: null },
+          { path: 'players', element: null },
+          { path: 'throws', element: null },
         ],
       },
       { path: '*', element: <NotFound /> },

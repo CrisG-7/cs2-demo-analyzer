@@ -19,11 +19,11 @@ function center(polygon: Point[]): Point {
 
 export function Pushes({ rows }: { rows: MapRound[] }) {
   const { t } = useTranslation()
-  const { report: { advanced: { names } } } = useReport()
+  const { report: { advanced: { names } }, pushZone } = useReport()
   const label = useLabel()
   const map = useMap()
-  const selection = useSelection(map)
-  const [mode, setMode] = useState<Mode>('all')
+  const selection = useSelection(map, pushZone)
+  const [mode, setMode] = useState<Mode>(pushZone ? 'team' : 'all')
   const zones = map.radar?.pushes ?? []
   const { groups, known, hits, missing } = pushGroups(rows, zones.map((z) => z.id), mode)
   const shown = groups.filter((g) => mode === 'all' || g.rows.length)

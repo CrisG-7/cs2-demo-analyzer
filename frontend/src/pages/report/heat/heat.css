@@ -1,0 +1,117 @@
+.heat-root {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.heat-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.players-tabs.map-segment > button, .heat-root .map-segment > button { min-height: 44px; min-width: 44px; flex: 1 1 auto; white-space: nowrap; padding-inline: 12px; }
+.heat-root select {
+  cursor: pointer;
+  color: var(--text);
+  color-scheme: dark;
+  border: 1px solid var(--border-strong);
+  /* WebKit 原生选择器会把实际命中区压到字体高度。保留 select 交互，自绘箭头。 */
+  appearance: none;
+  height: 44px;
+  background-color: var(--panel);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 16px center, right 11px center;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+  padding-inline: 10px 28px;
+  text-overflow: ellipsis;
+  max-width: min(100%, 30ch);
+  font-size: var(--text-aux);
+}
+.heat-more {
+  background: var(--panel);
+  padding: 10px 12px;
+  gap: 20px;
+  border: 1px solid var(--border);
+}
+.heat-more label { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: var(--text-aux); }
+.heat-more select { background-color: var(--raised); min-width: 136px; }
+.heat-grid {
+  display: grid;
+  grid-template-columns: min(59%, max(510px, calc(100svh - 294px))) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.heat-header, .heat-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-inline: 14px;
+}
+.heat-header { min-height: 54px; border-bottom: 1px solid var(--border); }
+.heat-caption { min-height: 44px; padding-block: 8px; color: var(--text-2); font-size: var(--text-label); }
+.heat-modes { display: flex; align-self: stretch; gap: 16px; }
+.heat-modes button {
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: var(--text-point);
+  font-weight: 600;
+  padding-block-start: 3px;
+  color: var(--text-2);
+  border-bottom: 3px solid transparent;
+}
+.heat-modes button[aria-pressed="true"] { border-color: var(--brand); color: var(--text); }
+.heat-modes button:hover { color: var(--text); }
+.heat-field { width: 100%; position: relative; isolation: isolate; aspect-ratio: 1; background: var(--bg); }
+.heat-field img { width: 100%; filter: saturate(.29) brightness(.9) contrast(1.06); }
+.heat-scale {
+  width: clamp(64px, 8vw, 112px);
+  height: 7px;
+  background: linear-gradient(90deg, #224efc, #13e2f2, #59f4a7, #fedd2b, #ff7417, #f4141f);
+}
+.heat-scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.heat-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  min-height: 56px;
+  padding: 10px 16px;
+  text-align: left;
+  outline-offset: -2px;
+}
+.heat-row > b { white-space: nowrap; }
+button.heat-row { cursor: pointer; }
+button.heat-row:hover, button.heat-row:focus-visible { background: var(--raised); }
+.heat-place { color: var(--text-3); font: 700 var(--text-name)/1 var(--font-display); min-width: 22px; }
+.heat-bar { display: block; height: 100%; background: color-mix(in srgb, var(--accent-text), var(--panel) 40%); }
+.heat-row[data-top=true] .heat-bar { background: var(--brand); }
+.heat-row[data-top=true] .heat-place { color: var(--accent-text); }
+@media(max-width: 1023.98px) {
+  .heat-grid { grid-template-columns: 56% minmax(0,1fr); gap: 10px; }
+  .heat-row, .heat-header, .heat-caption { padding-inline: 10px; gap: 8px; }
+  .heat-modes { gap: 9px; }
+  .heat-modes button { font-size: var(--text-aux); }
+}
+@media(max-width: 767.98px) {
+  .heat-grid { grid-template-columns: minmax(0,1fr); }
+  .heat-results { min-height: 395px; }
+}
+@media(max-width: 550px) {
+  .heat-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  .players-tabs.map-segment > button, .heat-root .map-segment > button { padding-inline: 4px; }
+  .heat-root select { min-width: 0; max-width: 100%; width: 100%; padding-inline: 4px 24px; font-size: var(--text-label); }
+  .heat-more label { display: grid; min-width: 0; gap: 4px; }
+  .heat-more { padding: 8px; }
+  .heat-modes { gap: 6px; }
+  .heat-header { padding-block: 4px; }
+  .heat-header .heat-modes { width: 100%; justify-content: space-between; }
+}

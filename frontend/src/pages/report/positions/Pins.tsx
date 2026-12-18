@@ -7,7 +7,7 @@ export type Pin = {
   key: string
   point: Point
   text: ReactNode
-  action?: () => void
+  action?: (opener: HTMLElement) => void
   title?: string
   kind: 'alive' | 'dead' | 'zone' | 'route'
   selected?: boolean
@@ -101,7 +101,7 @@ export function Pins({ pins }: { pins: Pin[] }) {
               </span>
             )}
             {action ? (
-              <button type="button" {...props} title={title} aria-label={title} aria-pressed={selected} onClick={action}>
+              <button type="button" {...props} title={title} aria-label={title} aria-pressed={selected} onClick={(e) => action(e.currentTarget)}>
                 {text}
               </button>
             ) : <span {...props}>{text}</span>}

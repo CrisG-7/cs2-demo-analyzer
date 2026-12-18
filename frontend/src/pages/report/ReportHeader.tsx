@@ -1,12 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router'
 
 import { SectionLabel } from '@/components/SectionLabel'
 import { Button } from '@/components/ui/button'
-import { startAnalysis } from '@/lib/api'
+
 import { dateTime, mapTitle } from '@/lib/format'
-import * as routes from '@/lib/routes'
 
 import type { ReportContext } from './ReportPage'
 
@@ -49,30 +46,8 @@ export function ReportHeader(context: ReportContext) {
   )
 }
 
-function SwitchTeam({ report, opponent, opponentName, filters, tab }: ReportContext) {
+function SwitchTeam({ opponentName, switchTeam }: ReportContext) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const location = useLocation()
-  const [failed, setFailed] = useState(false)
-  const pending = useRef<AbortController | null>(null)
-  useEffect(() => () => pending.current?.abort(), [location, filters])
-
-  async function switchTeam() {
-    pending.current?.abort()
-    const request = new AbortController()
-    pending.current = request
-    setFailed(false)
-    try {
-      // 示例只读，不触发分析。真实比赛未分析的队先看进度。
-      const ready = report.id === 'example' || await startAnalysis(report.id, opponent, request.signal)
-      if (request.signal.aborted) return
-      const to = ready ? routes.reportTabs[tab](report.id, opponent) : routes.analysisProgress(report.id, opponent)
-      void navigate(to, { state: { tab, filters } })
-    } catch {
-      if (!request.signal.aborted) setFailed(true)
-    }
-  }
-
   return (
     <div className="flex min-w-0 flex-col gap-2 md:ml-auto">
       <Button variant="secondary" className="gap-2 max-md:min-h-11 en:uppercase" onClick={() => void switchTeam()}>
@@ -81,7 +56,6 @@ function SwitchTeam({ report, opponent, opponentName, filters, tab }: ReportCont
         </svg>
         <span className="min-w-0">{t('report.switch', { name: opponentName })}</span>
       </Button>
-      {failed && <p role="alert" className="text-aux text-danger">{t('common.loadFailed')}</p>}
     </div>
   )
 }
