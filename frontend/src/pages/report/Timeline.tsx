@@ -1,40 +1,35 @@
 import { useTranslation } from 'react-i18next'
 
-import { SectionLabel } from '@/components/SectionLabel'
 import type { RoundSummary, Team } from '@/lib/api'
 import { roundTag } from '@/lib/format'
-import { cn } from '@/lib/utils'
 
 import { useReport, type ReportContext } from './ReportPage'
 import { outcome, sectionRows } from './results'
 
-const SIDE = { CT: 'border-side-ct text-side-ct', T: 'border-side-t text-side-t' }
-const FILL = { CT: 'bg-side-ct', T: 'bg-side-t' }
-
 export function Timeline({ report, focus, focusName }: ReportContext) {
   const { t, i18n } = useTranslation()
+  const zh = i18n.language === 'zh'
   return (
-    <section aria-labelledby="timeline-title" className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 id="timeline-title" className="leading-none">
-          <SectionLabel>▶ {i18n.language === 'zh' ? '回合回放' : 'Round replays'} · {report.rounds.length}</SectionLabel>
+    <section aria-labelledby="timeline-title" className="report-timeline">
+      <div className="timeline-bar">
+        <h2 id="timeline-title">
+          <span aria-hidden="true">▶</span> {zh ? '回合回放' : 'Replays'} · {t('map.rounds', { count: report.rounds.length })}
         </h2>
-        <span className="text-aux wrap-anywhere text-text-3">
-          {t('timeline.legend', { name: focusName })}
-        </span>
+        <div className="timeline-key">
+          <span className="text-side-ct">CT</span><span className="text-side-t">T</span>
+          <span><i/>{zh ? '赢' : 'Win'}</span>
+          <span><i className="lost"/>{zh ? '输' : 'Loss'}</span>
+          <span><i className="pistol"/>{t('buy.pistol')}</span>
+        </div>
       </div>
-      <div className="flex min-w-0 gap-4 overflow-x-auto py-1">
+      <div className="timeline-track">
         {sectionRows(report.rounds, report.sections).map(({ items, half, overtime, sides }) => {
           const side = sides[focus]
+          const title = overtime ? t('timeline.overtime', { n: overtime, side }) : t(`summary.half${half}`, { side })
           return (
-            <div key={items[0]?.round} className="flex shrink-0 flex-col gap-1.5" style={{ flexGrow: items.length }}>
-              <span className={cn('font-mono text-label-sm wrap-anywhere en:tracking-label', SIDE[side])}>
-                {overtime ? t('timeline.overtime', { n: overtime, side }) : t(`summary.half${half}`, { side })}
-              </span>
-              <ol className="flex gap-1">
-                {items.map((item) => <Ticket key={item.round} item={item} focus={focus} />)}
-              </ol>
-            </div>
+            <ol key={items[0]?.round} style={{ flexGrow: items.length }} aria-label={focusName + ' · ' + title}>
+              {items.map(item => <Ticket key={item.round} item={item} focus={focus} />)}
+            </ol>
           )
         })}
       </div>
@@ -51,15 +46,10 @@ function Ticket({ item, focus }: { item: RoundSummary; focus: Team }) {
   const round = roundTag(item.round)
   const description = [round, side, label, item.pistol && t('buy.pistol')].filter(Boolean).join(' · ')
   return (
-    <li className="grow"><button type="button" onClick={(e) => openReplay(item.round, e.currentTarget)}
+    <li><button type="button" onClick={(e) => openReplay(item.round, e.currentTarget)}
       title={description}
       aria-label={description + ' · 2D ' + (i18n.language === 'zh' ? '回放' : 'Replay')}
-      className={cn(
-        'flex h-8.5 w-full min-w-11 focus-visible:-outline-offset-2 cursor-pointer hover:outline hover:outline-text max-md:h-11 flex-col items-center justify-center border font-mono text-label leading-tight',
-        SIDE[side],
-        result === 'won' && FILL[side] + ' text-bg',
-        item.pistol && 'border-t-[3px] border-t-brand',
-      )}
+      data-side={side} data-result={result} data-pistol={item.pistol}
     >
       {round}
       {(result === 'draw' || result === 'unknown') && <span className="text-label-sm">{label}</span>}

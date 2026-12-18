@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 
 import { LoadFailed, Loading, NotFound, Page } from '@/components/Page'
-import { TopNav } from '@/components/TopNav'
 import i18n from '@/i18n'
 import mapEn from '@/i18n/map.en.json'
 import mapZh from '@/i18n/map.zh.json'
@@ -34,6 +33,8 @@ type Options = {
   pushZone?: string
   player?: string
   heat?: boolean
+  fromReplay?: boolean
+  keyRounds?: boolean
   throwId?: string
   throwPlayer?: string
   transfer?: Record<string, unknown>
@@ -52,6 +53,7 @@ export type ReportContext = {
   openHeat: (id: string, team: Team, opener: HTMLElement) => void
   openThrows: (player: string, opener: HTMLElement, throwId?: string) => void
   openTab: (tab: Tab, opener: HTMLElement, options?: Options) => void
+  locateKeyRounds: boolean
   dialogOpen: boolean
   active: boolean
   tab: Tab
@@ -148,7 +150,7 @@ function ReportView({ report, id, layer, parents, visible, seen }: Props & { rep
   function go(to: Tab, opener: HTMLElement, options: Options = {}, team = focus) {
     restore.current = { opener, y: window.scrollY }
     void navigate(routes.reportTabs[to](id, team), {
-      state: { parents: [...parents, layer], options, fromMap: tab === 'positions' && to === 'players' },
+      state: { parents: [...parents, layer], options: { ...options, fromReplay: !!opened?.replay }, fromMap: tab === 'positions' && to === 'players' },
     })
   }
 
@@ -217,11 +219,31 @@ function ReportView({ report, id, layer, parents, visible, seen }: Props & { rep
     dismissHint: (key) => { seen.add(key) },
     reupload: () => void navigate(routes.UPLOAD),
     active: visible && !opened,
+    locateKeyRounds: !!layer.keyRounds && layer.tab === 'economy',
     dialogOpen: !!opened,
     mapActive: visible && tab === 'positions',
   }
 
   const notice = busy ? <Loading /> : failure ? <LoadFailed onRetry={failure} /> : null
+  const navigation = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (!visible) return
+    const bar = navigation.current
+    const link = bar?.querySelector<HTMLElement>('[aria-current=page]')
+    if (!bar || !link) return
+    // 帮助按钮挂载、字体加载和屏幕转向都会改变可见宽度。仅水平移动标签栏。
+    function reveal(container: HTMLElement, selected: HTMLElement) {
+      const bounds = container.getBoundingClientRect()
+      const item = selected.getBoundingClientRect()
+      if (item.right > bounds.right) container.scrollLeft += Math.ceil(item.right - bounds.right)
+      if (item.left < bounds.left) container.scrollLeft -= Math.ceil(bounds.left - item.left)
+    }
+    reveal(bar, link)
+    const observer = new ResizeObserver(() => reveal(bar, link))
+    observer.observe(bar)
+    observer.observe(link)
+    return () => observer.disconnect()
+  }, [tab, zh, visible])
   const back = () => void navigate(-1)
   useEffect(() => {
     if (!visible || opened || !parents.length) return
@@ -235,22 +257,20 @@ function ReportView({ report, id, layer, parents, visible, seen }: Props & { rep
   return (
     <CurrentReport value={context}>
       <div className="report-theme min-h-screen bg-bg">
-        <TopNav />
-        <ReportHeader {...context} />
-        <main className="page-container flex flex-col gap-4 pt-4 pb-12">
-          {!!parents.length && <button type="button" className="report-link self-start" onClick={back}>
-            ← {zh ? '返回' : 'Back'}
-          </button>}
+        <main className="match-report">
+          <ReportHeader context={context} back={parents.length ? back : undefined}
+            source={layer.fromReplay ? 'replay' : parents.at(-1)?.tab} />
           {!opened && notice}
           <Timeline {...context} />
-          <div className="flex min-w-0 border-b border-border-strong">
-          <nav className="analysis-tabs grow" aria-label={t('report.sections')}>
-            {tabs.map((key) => <Link key={key} to={routes.reportTabs[key](id, focus)} preventScrollReset
-              replace={parents.length > 0} state={{ parents, options: layer }} aria-current={tab === key ? 'page' : undefined}>
-              {key === 'throws' ? (zh ? '道具' : 'Utility') : t(`report.${key}`)}
-            </Link>)}
-          </nav>
-          <div ref={setHelpHost} />
+          <div className="report-nav">
+            <nav ref={navigation} className="analysis-tabs grow" aria-label={t('report.sections')}>
+              {tabs.map((key) => <Link key={key} to={routes.reportTabs[key](id, focus)} preventScrollReset
+                replace={parents.length > 0} state={{ parents, options: layer }} aria-current={tab === key ? 'page' : undefined}>
+                {key === 'throws' ? (zh ? '道具' : 'Utility') :
+                  key === 'positions' && !zh ? 'Positions & routes' : t(`report.${key}`)}
+              </Link>)}
+            </nav>
+            <div ref={setHelpHost} />
           </div>
           {tabs.map((key) => {
             if (tab !== key && !visited.has(key)) return null
