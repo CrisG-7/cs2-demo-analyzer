@@ -30,10 +30,10 @@ export function Selected(props: Props) {
   const { data, error, retry } = useApi<ThrowDetail>(throwData(report.id, item.id))
   const header = <div className="throws-bar">
     <button className="throws-back" onClick={onReturn}>← {tx('投掷记录', 'Throws')}</button>
-    <div className="flex items-center">
+    <div className="throws-sequence">
       <Button variant="secondary" disabled={index === 0} onClick={() => onChange(items[index - 1])}
         aria-label={tx('上一颗', 'Previous throw')}>‹</Button>
-      <span className="px-2 font-mono text-label">{index + 1} / {items.length}</span>
+      <span className="font-mono">{index + 1} / {items.length}</span>
       <Button variant="secondary" disabled={index === items.length - 1} onClick={() => onChange(items[index + 1])}
         aria-label={tx('下一颗', 'Next throw')}>›</Button>
     </div>
@@ -87,25 +87,30 @@ function Detail({ map, labels, modeLabel, name, item, source, onReturn, header }
         if (stamp != null) setAt(stamp)
         if (position) map.setFloor(position.floor)
       }}>
-      <span><strong>{caption}</strong> · {grid(position)}
-        {multi && position && ' · ' + label(position.floor)}
-        {note && <small>{note}</small>}
+      <i aria-hidden="true"/>
+      <span>
+        <strong>{caption}</strong>
+        <small>{note}{multi && position && ' · ' + label(position.floor)}</small>
+        {style === 'start' && !item.first && firstObserved && firstObserved.seconds !== seconds && (
+          <small className="throws-first">{tx('首帧', 'First frame')} · {time(firstObserved.seconds)}</small>
+        )}
       </span>
       <span className="font-mono whitespace-nowrap">{time(stamp)}</span>
     </button>
   )
 
   const origin = item.first ? tx('首帧', 'First frame') : tx('投掷点', 'Origin')
-  const target = item.confirmed ? tx('落点', 'Landing') : end ? tx('末帧', 'Last frame') : tx('位置未记录', 'Position unavailable')
+  const target = item.confirmed ? tx('落点', 'Endpoint') : end ? tx('末帧', 'Last frame') : tx('位置未记录', 'Position unavailable')
   const bounce = tx('推算反弹', 'Inferred bounce')
   const weapon = labels.weapon(item)
   return <div className="throws-grid" data-kind={item.kind}>
     <MapPanel map={map} heading={<>
       <button className="throws-back" onClick={onReturn}>← {modeLabel}</button>
-      <strong>{tx('飞行轨迹', 'Flight path')}</strong>
-    </>} legend={<span className="flex flex-wrap gap-x-3">
-      <span>○ {origin}</span>{!!item.bounces.length && <span>◇ {bounce}</span>}
-      <span>{item.confirmed ? '●' : '○'} {target}</span>
+      <span className="font-mono">{tx('飞行轨迹', 'Flight path')}</span>
+    </>} legend={<span className="throws-legend">
+      <span><i data-node="start"/>{origin}</span>
+      {!!item.bounces.length && <span><i data-node="bounce"/>{bounce}</span>}
+      <span><i data-node={item.confirmed ? 'effect' : 'last'}/>{target}</span>
     </span>}>
       <Flight item={item} floor={map.floor ?? ''} at={at} labels={labels}/>
     </MapPanel>
@@ -113,24 +118,24 @@ function Detail({ map, labels, modeLabel, name, item, source, onReturn, header }
       {header}
       <div className="throws-scroll">
         <div className="throws-content">
-          <div className="flex items-center gap-3">
-            {item.weapon && <GameIcon asset={item.weapon} label={weapon} className="size-12"/>}
+          <div className="throws-title">
+            {item.weapon && <GameIcon asset={item.weapon} label={weapon}/>}
             <div className="min-w-0 flex-1">
-              <strong className="text-card">{weapon}</strong>
-              <small><b className={item.side === 'CT' ? 'text-ct' : 'text-t'}>{item.side}</b> · {name}</small>
+              <strong>{weapon}</strong>
+              <div className="font-mono">
+                <span className={item.side === 'CT' ? 'text-side-ct' : 'text-side-t'}>{item.side} · {name}</span>
+                <span className="whitespace-nowrap"> · {time(seconds)}</span>
+              </div>
             </div>
-            <div className="text-right font-mono">
-              {roundLabel(item.round)}
-              <small>{time(seconds)}</small>
-            </div>
+            <b>{roundLabel(item.round)}</b>
           </div>
           {playable && <>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="throws-control">
               <Button variant="secondary" onClick={() => {
                 if (at === until) setAt(from)
                 setRunning(!running)
               }}>{running ? tx('暂停', 'Pause') : at === until ? tx('重播轨迹', 'Replay flight') : tx('播放轨迹', 'Play flight')}</Button>
-              <span className="font-mono text-label">{(at - from).toFixed(2)} / {(until - from).toFixed(2)}s</span>
+              <span className="font-mono">{(at - from).toFixed(2)} / {(until - from).toFixed(2)}s</span>
             </div>
             <input type="range" min={0} max={until - from} step="any" value={at - from} className="h-11 w-full cursor-pointer"
               aria-label={tx('飞行进度', 'Flight time')} onChange={e => {
@@ -138,18 +143,15 @@ function Detail({ map, labels, modeLabel, name, item, source, onReturn, header }
                 setAt(from + Number(e.currentTarget.value))
               }}/>
           </>}
-          {seconds != null && <Button variant="primary" className="my-3 w-full justify-between gap-3"
+          {seconds != null && <Button variant="primary" className="throws-replay"
             onClick={e => {
               setRunning(false)
               openReplay(item.round, e.currentTarget, { seconds, player: item.player, floor: item.first ? undefined : start?.floor })
-            }}><span>▶　{tx('2D 回放', '2D replay')}</span><span>{time(seconds)} ↗</span></Button>}
-          <div className="border-t border-border">
-            {node(start, origin, 'start', source(item), start?.seconds ?? seconds)}
-            {!item.first && firstObserved && firstObserved.seconds !== seconds && (
-              <small>{tx('首帧', 'First frame')} · {time(firstObserved.seconds)}</small>
-            )}
-            {item.bounces.map((p, i) => node(p, bounce + ' ' + (i + 1), 'bounce', '', p.seconds))}
-            {node(end, target, item.confirmed ? 'effect' : 'last',
+            }}><span>▶　{tx('2D 回放', '2D replay')}</span><span className="font-mono">{time(seconds)} ↗</span></Button>}
+          <div className="throws-diagram">
+            {node(start, source(item), 'start', origin + ' · ' + grid(start), start?.seconds ?? seconds)}
+            {item.bounces.map((p, i) => node(p, bounce + ' ' + (i + 1), 'bounce', grid(p), p.seconds))}
+            {node(end, end ? target + ' · ' + grid(end) : target, item.confirmed ? 'effect' : 'last',
               item.late ? tx('回合结束后', 'After round end') : item.confirmed ? tx('生效位置', 'Effect position') :
                 tx('未记录生效位置', 'Effect position unavailable'), end?.seconds ?? endSeconds)}
           </div>

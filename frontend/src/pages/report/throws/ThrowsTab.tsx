@@ -9,6 +9,7 @@ import { useTeamName } from '@/lib/useTeamName'
 import { MapPanel, useMap } from '../positions/MapPanel'
 import { usePlaceName } from '../positions/shared'
 import { useReport } from '../ReportPage'
+import { FilterIcon } from '../FilterIcon'
 import { ReportHint } from '../ReportHint'
 import { defaults, grid, inCircle, matches, phase, roundLabel, time, useLabels, type Filters, type Mode } from './model'
 import { Distribution } from './ThrowMap'
@@ -17,6 +18,7 @@ import type { Origin, Throw, ThrowIndex } from './types'
 import './throws.css'
 
 const kinds = ['', 'smoke', 'flash', 'fire', 'he'] as const
+const icons = { smoke: 'smokegrenade', flash: 'flashbang', fire: 'molotov', he: 'hegrenade' }
 const modes = ['end', 'start'] as const
 type Carry = Pick<Filters, 'side' | 'phase' | 'kind'> & { mode: Mode }
 
@@ -73,7 +75,7 @@ function Explorer({ data }: { data: ThrowIndex }) {
     format({ area: item.area, place: item.place, floor: item.start?.floor }, places) : grid(item.start)
   const reset = tx('重置筛选', 'Reset filters')
   const range = tx('投掷时刻', 'Throw time')
-  const canReset = !!(side || kind || round || filters.phase || player || pin || current)
+  const canReset = !!(side || kind || round || filters.phase || player || pin)
   const total = (n: number) => tx(n + ' 颗', n + (n === 1 ? ' throw' : ' throws'))
 
   useEffect(() => {
@@ -111,7 +113,7 @@ function Explorer({ data }: { data: ThrowIndex }) {
       const point = current.start || current.end
       if (point) map.setFloor(point.floor)
       area.current?.focus({ preventScroll: true })
-      if (window.matchMedia('(max-width: 767px)').matches) area.current?.scrollIntoView({ block: 'start' })
+      if (window.matchMedia('(max-width: 735px)').matches) area.current?.scrollIntoView({ block: 'start' })
     } else if (fromList.current && list.current) {
       const saved = fromList.current
       list.current.scrollTop = saved.top
@@ -123,7 +125,7 @@ function Explorer({ data }: { data: ThrowIndex }) {
   }, [current, map.setFloor, map.setHidden])
 
   return <section className="throws positions">
-    <ReportHint name="throws" text={tx('点地图筛附近记录，再点记录查看轨迹。', 'Pick a map location to filter nearby throws, then choose a record.')}
+    <ReportHint name="throws" text={tx('点地图筛附近记录，再点记录查看轨迹。', 'Pick a map area to filter throws. Select a throw to see its path.')}
       help={tx('落点分布显示生效位置或末帧。投掷点分布显示出手位置或首帧。2D 回放从实际出手时刻开始。',
         'Landings show effect positions or last observations. Origins show releases or first observations. 2D replay begins at release.')}/>
     <div className="throws-filters">
@@ -139,8 +141,10 @@ function Explorer({ data }: { data: ThrowIndex }) {
         {(['', 'CT', 'T'] as const).map(value => <Button key={value} variant="segment" aria-pressed={value === side}
           onClick={() => change({ side: value })}>{value || labels.kinds['']}</Button>)}
       </div>
-      <Button variant="secondary" aria-expanded={more} onClick={() => setMore(!more)}>
-        {tx('更多筛选', 'More filters')} {more ? '⌃' : '⌄'}</Button>
+      <Button variant="secondary" className="throws-refine" aria-expanded={more} onClick={() => setMore(!more)}>
+        <FilterIcon/>
+        {more ? tx('收起筛选', 'Hide filters') : tx('更多筛选', 'More filters')}
+      </Button>
       {canReset && <button className="throws-back" onClick={() => change(defaults)}>↺ {reset}</button>}
     </div>
     {more ? <div className="throws-options">
@@ -164,7 +168,8 @@ function Explorer({ data }: { data: ThrowIndex }) {
         const set = byTime.filter(item => !k || item.kind === k)
         const lower = uncertain.some(item => !k || item.kind === k) || set.some(item => item.minimum)
         return <button key={k} data-kind={k} aria-pressed={k === kind} onClick={() => change({ kind: k })}>
-          {k && <i/>}<span>{labels.kinds[k]}</span>
+          {k && <><i/><GameIcon asset={icons[k]} label=""/></>}
+          <span>{labels.kinds[k]}</span>
           <strong>{lower ? set.length ? '≥' + set.length : '—' : set.length}</strong>
         </button>
       })}
@@ -187,10 +192,14 @@ function Explorer({ data }: { data: ThrowIndex }) {
                 {modes.map(key => <button key={key} aria-pressed={mode === key}
                   onClick={() => { setMode(key); circle(null) }}>{labels.modes[key]}</button>)}
               </div>
-              <span className="text-label font-mono">{total(all.length)}</span>
+              <span className="font-mono">{all.length}{tx(' 次投掷', ' THROWS')}</span>
             </>}
-            legend={mode === 'end' ? tx('● 生效位置　○ 末帧', '● Effect　○ Last frame') :
-              tx('投掷位置', 'Release positions')}>
+            legend={<span className="throws-legend">
+              <span>{mode === 'end' ? tx('点选落点，查看附近记录', 'Select a landing to filter') :
+                tx('点选投掷位置，查看附近记录', 'Select an origin to filter')}</span>
+              <span>{mode === 'end' && all.some(item => item.end && !item.confirmed) ?
+                tx('空心点为末帧', 'Hollow · last frame') : tx('网格 A–P / 1–16', 'Grid A–P / 1–16')}</span>
+            </span>}>
             <Distribution labels={labels} floor={map.floor ?? ''} items={all} pin={pin}
               mode={mode} onPin={circle} onOpen={open} hover={hover}/>
           </MapPanel>
@@ -198,7 +207,7 @@ function Explorer({ data }: { data: ThrowIndex }) {
             <div className="throws-bar">
               {pin && <button className="throws-back" onClick={() => circle(null)}>← {tx('全图', 'Full map')}</button>}
               <strong>{pin ? grid(pin) + tx(' 附近', ' area') : tx('投掷记录', 'Throws')}</strong>
-              <span className="font-mono text-label">{total(rows.length)}</span>
+              <span className="font-mono">{rows.length}{tx(' 条', rows.length === 1 ? ' throw' : ' throws')}</span>
             </div>
             <div className="throws-scroll">
               <div className="throws-list" ref={list}>
@@ -211,27 +220,29 @@ function Explorer({ data }: { data: ThrowIndex }) {
                   onMouseEnter={() => setHover(item)} onMouseLeave={() => setHover(undefined)}
                   onFocus={() => setHover(item)} onBlur={() => setHover(undefined)} onClick={() => open(item)}>
                   <span className="throws-icon">
-                    {item.weapon && <GameIcon asset={item.weapon} label={labels.weapon(item)} className="h-8 w-6"/>}
+                    {item.weapon && <GameIcon asset={item.weapon} label={labels.weapon(item)}/>}
                   </span>
                   <span className="min-w-0 flex-1">
                     <strong>{source(item)} → {grid(item.end)}</strong>
                     {item.end && !item.confirmed && ' · ' + tx('末帧', 'Last frame')}
                     {item.late && ' · ' + tx('局后', 'Post-round')}
-                    <small>{labels.weapon(item)} · <b className={item.side === 'CT' ? 'text-ct' : 'text-t'}>{item.side}</b>
+                    <small>{labels.weapon(item)} · <b className={item.side === 'CT' ? 'text-side-ct' : 'text-side-t'}>{item.side}</b>
                       {' · '}{names.get(item.player) ?? '—'}{item.first && ' · ' + tx('首帧', 'First frame')}
                       {item.minimum && ' · ' + minimum(item)}</small>
                   </span>
                   <span className="text-right font-mono whitespace-nowrap">
-                    {roundLabel(item.round)}<small>{item.seconds == null ? tx('未记录', 'Unknown') : time(item.seconds)}</small>
+                    <strong>{roundLabel(item.round)}</strong><small>{item.seconds == null ? tx('未记录', 'Unknown') : time(item.seconds)}</small>
                   </span>
                   <span aria-hidden="true">›</span>
                 </button>)}
               </div>
             </div>
             <div className="throws-foot">
-              <span>{totalRounds} {tx('回合', totalRounds === 1 ? 'round' : 'rounds')}</span>
-              {!!lastOnly && <span>{lastOnly} {tx('颗仅有末帧', 'last frame only')}</span>}
-              {!!late && <span>{late} {tx('颗局后生效', 'post-round')}</span>}
+              <span>{[
+                lastOnly && lastOnly + tx(' 颗仅有末帧', ' last frame only'),
+                late && late + tx(' 颗局后生效', ' after round end'),
+              ].filter(Boolean).join(' · ') || tx('按投掷时间排序', 'In match order')}</span>
+              <span>{totalRounds} {tx('局', totalRounds === 1 ? 'round' : 'rounds')}</span>
             </div>
           </section>
         </div>
