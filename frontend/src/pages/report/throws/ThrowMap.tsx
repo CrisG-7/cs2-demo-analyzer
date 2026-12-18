@@ -71,7 +71,8 @@ export function Distribution({ items, floor, labels, mode, pin, hover, onPin, on
           </g>
         })}
         {pin?.floor === floor && <Ring point={pin} radius={36}/>}
-        {point?.floor === floor && <g data-kind={active?.kind}>
+        {/* 列表失焦时会撤下高亮，点按从始至终交给下方的分布图。 */}
+        {point?.floor === floor && <g data-kind={active?.kind} pointerEvents="none">
           <Ring point={point} radius={21}/>
           <circle cx={point.x} cy={point.y} r="9" fill="var(--ink)" stroke="#0a0b0ced" strokeWidth="2"/>
         </g>}
