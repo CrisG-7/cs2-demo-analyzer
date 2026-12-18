@@ -6,6 +6,10 @@ import sys
 from pathlib import Path
 
 from analysis.advanced import build_advanced
+from analysis.research import research
+from analysis.heat import heat_for_player
+from analysis.replay import replay_data
+from analysis.throws import throws_data, throw_details
 from analysis.report import build_overview, build_report, read_meta, round_detail
 
 
@@ -38,11 +42,11 @@ def export(directory, mapping, target):
     for team in "AB":
         cards, advanced = build_advanced(directory, team)
         cards.sort(key=lambda card: mapping[card["id"]])
-        for card in cards:
-            card["a"] = None  # 原型未收录助攻
+        extra = research(directory, overview, team)
+        extra["roster"].sort(key=lambda p: mapping[p["id"]])
         store(target / f"{team}.json", {
             "id": "example", "map": "de_mirage", "filename": "", "uploaded_at": "", "focus": team,
-            "teams": teams, **overview, **build_report(overview, team), "players": cards, "advanced": advanced,
+            "teams": teams, **overview, **extra, **build_report(overview, team), "players": cards, "advanced": advanced,
         })
         if team == "B":
             store(target.parent.parent / "src/pages/home/roster.json", [{
@@ -54,6 +58,14 @@ def export(directory, mapping, target):
     for r in overview["rounds"]:
         rn = r["round"]
         store(target / "rounds" / f"{rn}.json", round_detail(directory, rn))
+        replay = replay_data(directory, rn)
+        replay["roster"].sort(key=lambda p: mapping[p["id"]])
+        store(target / "replay" / f"{rn}.json", replay)
+    for sid in mapping:
+        store(target / "heat" / f"{aliases[sid]}.json", heat_for_player(directory, sid))
+    store(target / "throws.json", throws_data(directory))
+    for record in throw_details(directory):
+        store(target / "throws" / f"{record['id']}.json", record)
 
 
 if __name__ == "__main__":
