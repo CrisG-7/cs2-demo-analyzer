@@ -255,6 +255,16 @@ button.map-pin:is(:hover, :focus-visible) { z-index: 2; outline: 2px solid white
   color: var(--side);
   font: 700 17px/1.2 var(--font-display);
 }
+.map-roster[data-fallback=true] { grid-template-columns: minmax(0, 1fr); }
+.map-roster[data-fallback=true] button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding-inline: var(--map-x);
+  text-align: left;
+}
+.map-roster[data-fallback=true] .map-note { margin-left: auto; }
 .map-roster button > span:first-child::after { content: ' ↗'; font: 11px var(--font-mono); color: #a7a7ab; }
 .map-roster-id { white-space: nowrap; }
 .map-roster button[data-dead=true] { color: #adadb3; }
