@@ -275,3 +275,8 @@ button.map-pin:is(:hover, :focus-visible) { z-index: 2; outline: 2px solid white
   .map-roster button > span:first-child::after { content: none; }
   .map-pin[data-pin=route], .map-pin[data-pin=zone] { font-size: 12px; padding-inline: 5px; }
 }
+@media (max-width: 450px) {
+  .map-controls { column-gap: 4px; }
+  .map-controls .map-segment button { padding-inline: 6px; }
+  .map-filters button[aria-expanded] { padding-inline: 6px; gap: 4px; }
+}
