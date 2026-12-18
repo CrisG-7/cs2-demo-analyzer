@@ -62,7 +62,8 @@ function SetupMap({ map, row, frame, children }: SetupProps) {
     const time = death === undefined ? '' : exactClock(death)
     const state = time ? t('map.eliminated') : t('map.alive')
     const validFloor = map.radar?.floors.some((f) => f.id === floor)
-    const missing = map.failed || !point || !xyz || !validFloor
+    // 底图与标定决定能否画点，个人记录只看当前帧和阵亡证据。
+    const projected = xyz && validFloor ? point : null
     const place = locationName(player)
     const title = [number, t('map.goPlayer', { name }), place, state, time].filter(Boolean).join(' · ')
     const open = (opener: HTMLElement) => openPlayer(id, opener)
@@ -71,11 +72,15 @@ function SetupMap({ map, row, frame, children }: SetupProps) {
         onClick={e => open(e.currentTarget)}>
         <span>{time && '× '}{!(report.id === 'example' && name.endsWith(' ' + number)) && <span className="map-roster-id">{number} </span>}{name}</span>
         {time && <span className="map-death-time">{time}</span>}
-        {missing && <span className="map-note">{place} · {t('map.unplaced')}</span>}
+        {(map.failed || !projected) && (
+          <span className="map-note block">
+            {place}{!xyz && <> · {t('map.unplaced')}</>}{map.failed && <> · {state}</>}
+          </span>
+        )}
       </button>
     )
-    if (!missing && floor === map.floor) {
-      pins.push({ key: id, point, kind: time ? 'dead' : 'alive', title, action: open,
+    if (projected && floor === map.floor) {
+      pins.push({ key: id, point: projected, kind: time ? 'dead' : 'alive', title, action: open,
         text: <span className="map-number">{time && '×'}{number}</span> })
     }
   }
@@ -89,8 +94,8 @@ function SetupMap({ map, row, frame, children }: SetupProps) {
   for (const player of members) add(player, index(player), player.seconds)
 
   return (
-    <MapPanel map={map} heading={children} legend={<Evidence row={row} />}
-      roster={people.length > 0 && <div className="map-roster">{people}</div>}
+    <MapPanel map={map} heading={children} legend={<Evidence row={row} />} keepLegendOnError
+      roster={people.length > 0 && <div className="map-roster" data-fallback={map.failed}>{people}</div>}
       footer={
         <>
           {status !== 'ok' && (
